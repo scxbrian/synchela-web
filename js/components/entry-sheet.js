@@ -4,6 +4,8 @@ import { api } from "../api/client.js";
 import { showToast } from "./toast.js";
 import { trackImportJob } from "../lib/import-jobs.js";
 
+const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
 const KINDS = [
   ["expense", "Expense"],
   ["income", "Income"],
@@ -11,12 +13,35 @@ const KINDS = [
   ["import", "Import PDF"],
 ];
 
-const STATEMENT_PROVIDERS = [
-  { id: "auto", name: "Auto-detect", tag: "Smart match", keywords: "auto detect any" },
-  { id: "mpesa", name: "Safaricom M-Pesa", tag: "Mobile money", keywords: "safaricom mpesa m-pesa till paybill" },
-  { id: "coop", name: "Co-operative Bank", tag: "Bank", keywords: "co-op coop cooperative yea app bank" },
-  { id: "equity", name: "Equity Bank", tag: "Bank", keywords: "equity equitel eazzy bank" },
-  { id: "etica", name: "Etica Capital MMF", tag: "MMF", keywords: "etica mmf wealth money market" },
+const STATEMENT_TYPES = [
+  {
+    id: "mobile_money",
+    label: "Mobile Money (M-Pesa, Airtel)",
+    institutions: [
+      { id: "mpesa", label: "Safaricom M-Pesa" },
+      { id: "airtel", label: "Airtel Money" },
+    ],
+  },
+  {
+    id: "bank",
+    label: "Bank Statement",
+    institutions: [
+      { id: "equity", label: "Equity Bank" },
+      { id: "coop", label: "Co-operative Bank" },
+      { id: "kcb", label: "KCB Bank" },
+      { id: "ncba", label: "NCBA Bank" },
+    ],
+  },
+  {
+    id: "mmf",
+    label: "Money Market Fund (MMF)",
+    institutions: [
+      { id: "etica", label: "Etica Capital MMF" },
+      { id: "ziidi", label: "Ziidi MMF" },
+      { id: "sanlam", label: "Sanlam MMF" },
+      { id: "cytonn", label: "Cytonn MMF" },
+    ],
+  },
 ];
 
 function todayIso() {
@@ -27,10 +52,11 @@ function todayIso() {
   return `${y}-${m}-${d}`;
 }
 
-function runBackgroundStatementImport(file, { provider, accountId }) {
+function runBackgroundStatementImport(file, { provider, pdfPassword, accountId }) {
   const fd = new FormData();
   fd.append("file", file);
   fd.append("provider_key", provider || "auto");
+  if (pdfPassword) fd.append("password", pdfPassword);
   if (accountId) fd.append("account_id", accountId);
 
   showToast("Uploading statement…");
@@ -41,6 +67,10 @@ function runBackgroundStatementImport(file, { provider, accountId }) {
       if (res?.job_id) {
         trackImportJob(res);
         showToast("Processing in background — keep browsing.");
+      } else if (typeof res?.imported === "number") {
+        const dupNote = res.duplicates_skipped ? ` (${res.duplicates_skipped} duplicates skipped)` : "";
+        showToast(`Imported ${res.imported} entries${dupNote}.`);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
       } else {
         showToast("Statement finished processing.");
         window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -72,6 +102,7 @@ export async function openEntrySheet(prefill = {}) {
   const expenseCats = accounts.filter((a) => a.kind === "expense");
   const incomeCats = accounts.filter((a) => a.kind === "income");
 
+  const initialType = STATEMENT_TYPES[0];
   const draft = {
     kind: prefill.kind || prefill.defaultKind || "expense",
     title: prefill.title || "",
@@ -82,8 +113,9 @@ export async function openEntrySheet(prefill = {}) {
     categoryId: prefill.categoryId || "",
     fee: prefill.fee != null ? String(prefill.fee) : "",
     note: prefill.note || "",
-    provider: prefill.provider || "auto",
-    providerQuery: "",
+    statementType: prefill.statementType || initialType.id,
+    institution: prefill.institution || initialType.institutions[0].id,
+    pdfPassword: "",
     pdfFile: null,
   };
 
@@ -100,54 +132,33 @@ export async function openEntrySheet(prefill = {}) {
     draft.note = form.elements.note?.value ?? draft.note;
   }
 
-  function renderProviderOptions() {
-    const listEl = sheet.querySelector("#provider-list");
-    if (!listEl) return;
-    const q = draft.providerQuery.trim().toLowerCase();
-    const filtered = q
-      ? STATEMENT_PROVIDERS.filter(
-          (p) =>
-            p.name.toLowerCase().includes(q) ||
-            p.tag.toLowerCase().includes(q) ||
-            p.keywords.includes(q),
-        )
-      : STATEMENT_PROVIDERS;
-
-    if (filtered.length === 0) {
-      setHTML(listEl, html`<p class="eyebrow" style="padding: 8px 10px;">No matching bank or MMF found.</p>`);
-      return;
-    }
-
-    setHTML(
-      listEl,
-      filtered
-        .map(
-          (p) => html`
-            <button
-              type="button"
-              class="provider-option"
-              data-provider-id="${p.id}"
-              aria-selected="${draft.provider === p.id ? "true" : "false"}"
-            >
-              <span>${p.name}</span>
-              <span class="provider-tag">${p.tag}</span>
-            </button>
-          `,
-        )
-        .join(""),
-    );
+  function captureImportForm() {
+    const form = sheet.querySelector("#import-form");
+    if (!form) return;
+    if (form.elements.statement_type) draft.statementType = form.elements.statement_type.value;
+    if (form.elements.institution) draft.institution = form.elements.institution.value;
+    if (form.elements.pdf_password) draft.pdfPassword = form.elements.pdf_password.value;
   }
 
   function renderImportForm() {
-    const selectedProvider =
-      STATEMENT_PROVIDERS.find((p) => p.id === draft.provider) || STATEMENT_PROVIDERS[0];
+    const activeType =
+      STATEMENT_TYPES.find((t) => t.id === draft.statementType) || STATEMENT_TYPES[0];
+    const institutions = activeType.institutions;
+    const validInstitution =
+      institutions.find((inst) => inst.id === draft.institution)?.id || institutions[0].id;
+    draft.institution = validInstitution;
 
     setHTML(
       sheet,
       html`
         <div class="sheet-body stack">
           <div class="sheet-head">
-            <h2 class="sheet-title">Import PDF statement</h2>
+            <div>
+              <h2 class="sheet-title">Import statement PDF</h2>
+              <p class="eyebrow">
+                Backfill history chronologically without altering today's live balance. Same-source SMS rows update cleanly.
+              </p>
+            </div>
             <button type="button" id="sheet-close" class="icon-btn" aria-label="Close">✕</button>
           </div>
 
@@ -162,51 +173,63 @@ export async function openEntrySheet(prefill = {}) {
 
           <form id="import-form" class="stack" novalidate>
             <label class="field">
-              <span>Search bank, mobile money, or MMF</span>
-              <input
-                class="input"
-                id="provider-search"
-                type="search"
-                placeholder="Type M-Pesa, Co-op, Etica, Cytonn…"
-                value="${draft.providerQuery}"
-                autocomplete="off"
-              >
+              <span>1. Statement type</span>
+              <select class="input" name="statement_type">
+                ${STATEMENT_TYPES.map(
+                  (t) => html`
+                    <option value="${t.id}" ?selected="${t.id === activeType.id}">${t.label}</option>
+                  `,
+                )}
+              </select>
             </label>
 
-            <div id="provider-list" class="provider-list" role="listbox" aria-label="Statement provider"></div>
-
-            <p class="eyebrow">Selected parser: <strong>${selectedProvider.name}</strong></p>
-
-            ${wallets.length
-              ? html`
-                  <label class="field">
-                    <span>Target wallet / MMF (optional)</span>
-                    <select class="input" name="import_account_id">
-                      <option value="">Auto-match or create from statement</option>
-                      ${wallets.map(
-                        (w) => html`<option value="${w.id}">${w.name}</option>`,
-                      )}
-                    </select>
-                  </label>
-                `
-              : ""}
+            <label class="field">
+              <span>2. Supported institution</span>
+              <select class="input" name="institution">
+                ${institutions.map(
+                  (inst) => html`
+                    <option value="${inst.id}" ?selected="${inst.id === validInstitution}">
+                      ${inst.label}
+                    </option>
+                  `,
+                )}
+              </select>
+            </label>
 
             <label class="file-drop" for="pdf-file-input">
               <strong id="pdf-file-label">
-                ${draft.pdfFile ? draft.pdfFile.name : "Choose PDF statement"}
+                ${draft.pdfFile
+                  ? `${draft.pdfFile.name} (${Math.max(1, Math.round(draft.pdfFile.size / 1024))} KB)`
+                  : "3. Choose statement PDF (max 10 MB)…"}
               </strong>
               <span class="eyebrow">
                 ${draft.pdfFile
-                  ? `${(draft.pdfFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload`
-                  : "Runs in the background so you can keep using SyncHela"}
+                  ? "Ready to upload and parse"
+                  : "Backfills statement entries in the background"}
               </span>
               <input id="pdf-file-input" name="file" type="file" accept="application/pdf,.pdf">
+            </label>
+
+            <label class="field">
+              <span>PDF password (optional — e.g. National ID)</span>
+              <input
+                class="input"
+                type="password"
+                name="pdf_password"
+                placeholder="Leave blank if unencrypted"
+                value="${draft.pdfPassword}"
+                autocomplete="off"
+              >
             </label>
 
             <p id="import-err" class="form-error" role="alert" hidden></p>
 
             <button type="submit" id="import-submit" class="btn btn-primary btn-block">
-              Start background import
+              Upload &amp; import statement
+            </button>
+
+            <button type="button" id="request-provider-btn" class="btn btn-soft btn-block">
+              Don't see your bank or MMF? Request support
             </button>
           </form>
         </div>
@@ -217,48 +240,79 @@ export async function openEntrySheet(prefill = {}) {
 
     sheet.querySelectorAll("[data-entry-kind]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        captureImportForm();
         draft.kind = btn.dataset.entryKind;
         renderCurrent();
       });
     });
 
-    renderProviderOptions();
+    const importForm = sheet.querySelector("#import-form");
+    const errEl = sheet.querySelector("#import-err");
 
-    const searchInput = sheet.querySelector("#provider-search");
-    searchInput?.addEventListener("input", (e) => {
-      draft.providerQuery = e.target.value;
-      renderProviderOptions();
+    importForm?.elements.statement_type?.addEventListener("change", (e) => {
+      draft.statementType = e.target.value;
+      const nextType = STATEMENT_TYPES.find((t) => t.id === draft.statementType) || STATEMENT_TYPES[0];
+      draft.institution = nextType.institutions[0].id;
+      draft.pdfPassword = importForm.elements.pdf_password?.value || "";
+      renderImportForm();
     });
 
-    sheet.querySelector("#provider-list")?.addEventListener("click", (e) => {
-      const opt = e.target.closest("[data-provider-id]");
-      if (!opt) return;
-      draft.provider = opt.dataset.providerId;
-      renderImportForm();
+    importForm?.elements.institution?.addEventListener("change", (e) => {
+      draft.institution = e.target.value;
     });
 
     const fileInput = sheet.querySelector("#pdf-file-input");
     fileInput?.addEventListener("change", () => {
       const picked = fileInput.files?.[0] || null;
+      if (picked && picked.size > MAX_PDF_BYTES) {
+        errEl.textContent = "Statement PDF must be 10 MB or smaller.";
+        errEl.hidden = false;
+        fileInput.value = "";
+        draft.pdfFile = null;
+        return;
+      }
+      if (errEl) errEl.hidden = true;
       draft.pdfFile = picked;
       const labelEl = sheet.querySelector("#pdf-file-label");
-      if (labelEl && picked) labelEl.textContent = picked.name;
+      if (labelEl && picked) {
+        labelEl.textContent = `${picked.name} (${Math.max(1, Math.round(picked.size / 1024))} KB)`;
+      }
     });
 
-    const importForm = sheet.querySelector("#import-form");
-    const errEl = sheet.querySelector("#import-err");
+    sheet.querySelector("#request-provider-btn")?.addEventListener("click", () => {
+      showToast("Support request noted — include bank/MMF name in Settings.");
+    });
+
     importForm?.addEventListener("submit", (e) => {
       e.preventDefault();
+      captureImportForm();
+
       if (!draft.pdfFile) {
         errEl.textContent = "Select a PDF statement first.";
         errEl.hidden = false;
         return;
       }
-      const accountId = importForm.elements.import_account_id?.value || "";
+      if (draft.pdfFile.size > MAX_PDF_BYTES) {
+        errEl.textContent = "Statement PDF must be 10 MB or smaller.";
+        errEl.hidden = false;
+        return;
+      }
+
+      const matchingAccount = wallets.find(
+        (w) =>
+          String(w.subtype || "").toLowerCase() === draft.institution.toLowerCase() ||
+          String(w.name || "").toLowerCase().includes(draft.institution.toLowerCase()),
+      );
+
       const fileToUpload = draft.pdfFile;
+      const providerKey = draft.institution;
+      const pdfPassword = draft.pdfPassword.trim();
+      const accountId = matchingAccount?.id || "";
+
       close();
       runBackgroundStatementImport(fileToUpload, {
-        provider: draft.provider,
+        provider: providerKey,
+        pdfPassword,
         accountId,
       });
     });

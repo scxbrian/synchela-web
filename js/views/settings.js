@@ -6,6 +6,7 @@ import { showToast } from "../components/toast.js";
 import { icon } from "../components/icon.js";
 import { formatKES } from "../lib/money.js";
 import { formatDayLong } from "../lib/dates.js";
+import { openEntrySheet } from "../components/entry-sheet.js";
 
 const THEME_KEY = "ft-theme";
 
@@ -199,7 +200,10 @@ export async function render(outlet, { signal } = {}) {
             <h2 class="card-title">Sync &amp; Tools</h2>
           </div>
           <div class="stack">
-            <a href="#import" class="btn btn-primary btn-block">Import Statement PDF &amp; Receipts</a>
+            <button type="button" id="settings-add-btn" class="btn btn-primary btn-block">
+              ${icon("plus")}
+              <span>Add Entry or Import PDF</span>
+            </button>
             <a href="#onboarding" class="btn btn-soft btn-block">SMS Token &amp; Forwarder Setup</a>
           </div>
         </section>
@@ -224,6 +228,10 @@ export async function render(outlet, { signal } = {}) {
   const themeLabel = outlet.querySelector("#theme-state-label");
   const logoutBtn = outlet.querySelector("#account-logout-btn");
   const deleteBtn = outlet.querySelector("#account-delete-btn");
+
+  outlet.querySelector("#settings-add-btn")?.addEventListener("click", () => {
+    openEntrySheet();
+  });
 
   outlet.querySelector("#settings-back-btn")?.addEventListener("click", () => {
     if (window.history.length > 1) window.history.back();
