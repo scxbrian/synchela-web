@@ -1,137 +1,35 @@
-import { errorNotice } from "./components/notice.js";
-import { mountMonthNav } from "./components/month-nav.js";
-import { setHTML } from "./lib/dom.js";
-import { getState, subscribe } from "./state.js";
-import { skeletonScreen } from "./components/skeleton.js";
+import { currentMonth } from "./lib/dates.js";
 
-export const routes = {
-  login:      { title: "Sign in",     public: true,  load: () => import("./views/login.js") },
-  onboarding: { title: "Welcome",     bare: true,    load: () => import("./views/onboarding.js") },
-  overview:   { title: "Home",        months: true,  load: () => import("./views/overview.js") },
-  ledger:     { title: "Ledger",      months: true,  load: () => import("./views/ledger.js") },
-  tx:         { title: "Transaction", bare: true,    load: () => import("./views/transaction-detail.js") },
-  import:     { title: "Import",                     load: () => import("./views/import.js") },
-  scan:       { title: "Import",                     load: () => import("./views/import.js") },
-  insights:   { title: "Insights",    months: true,  load: () => import("./views/insights.js") },
-  scores:     { title: "Insights",    months: true,  load: () => import("./views/insights.js") },
-  categories: { title: "Categories",                 load: () => import("./views/categories.js") },
-  category:   { title: "Category",    bare: true,    load: () => import("./views/category-detail.js") },
-  account:    { title: "Account",                    load: () => import("./views/account.js") },
-  settings:   { title: "Settings",                   load: () => import("./views/settings.js") },
-  budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
+function todayISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+const state = {
+  month: currentMonth(),      // "YYYY-MM"
+  granularity: "month",       // "day" | "week" | "month" | "year" | "all"
+  anchorDate: todayISO(),     // "YYYY-MM-DD"
+  connection: "unknown",      // unknown | online | offline | unconfigured | mock
+  user: null,                 // the signed-in person, or null
 };
-const DEFAULT_ROUTE = "overview";
 
-export function isOnboardingPending(user) {
-  if (!user?.id) return false;
-  try {
-    return localStorage.getItem(`onboarding_pending:${user.id}`) === "1";
-  } catch {
-    return false;
-  }
+const listeners = new Set();
+
+export const getState = () => ({ ...state });
+
+export function setState(patch) {
+  const changed = Object.keys(patch).filter((key) => state[key] !== patch[key]);
+  if (changed.length === 0) return;
+
+  Object.assign(state, patch);
+  const snapshot = getState();
+  listeners.forEach((listener) => listener(snapshot, changed));
 }
 
-export function resolveRoute(hash, user, table = routes) {
-  const raw = hash.replace(/^#/, "");
-  const [base, subId] = raw.split("/");
-  const isTxDetail = base === "tx" && Boolean(subId);
-  const isCatDetail = base === "category" && Boolean(subId);
-  const name = isTxDetail ? "tx" : isCatDetail ? "category" : table[base] ? base : DEFAULT_ROUTE;
-  const params = isTxDetail || isCatDetail ? { id: decodeURIComponent(subId) } : {};
-
-  if (!table[name].public && !user) return { name: "login", params: {}, redirected: true };
-  if (user && table.onboarding && isOnboardingPending(user) && name !== "onboarding") {
-    return { name: "onboarding", params: {}, redirected: true };
-  }
-  if (name === "onboarding" && user && !isOnboardingPending(user)) {
-    return { name: DEFAULT_ROUTE, params: {}, redirected: true };
-  }
-  if (name === "login" && user) return { name: DEFAULT_ROUTE, params: {}, redirected: true };
-  return { name, params, redirected: !isTxDetail && !isCatDetail && name !== raw };
-}
-
-function markActive(name) {
-  const navName = name === "tx" ? "ledger" : name === "category" ? "categories" : name;
-  document.querySelectorAll("[data-route]").forEach((link) => {
-    if (link.dataset.route === navName) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  });
-}
-
-export function startRouter({ outlet, titleEl, announcer, controlsEl, table = routes }) {
-  let controller = null;
-  let teardown = null;
-  let teardownMonths = null;
-  let firstRender = true;
-  let active = null;
-
-  async function show() {
-    const { name, params, redirected } = resolveRoute(location.hash, getState().user, table);
-    const route = table[name];
-    if (redirected) history.replaceState(null, "", `#${name}`);
-
-    controller?.abort();
-    teardown?.();
-    teardown = null;
-    teardownMonths?.();
-    teardownMonths = null;
-    active = route;
-
-    controller = new AbortController();
-    const { signal } = controller;
-
-    if (document.body) document.body.dataset.view = name;
-
-    markActive(name);
-    const appName = window.FINANCE_CONFIG?.appName || "SyncHela";
-    titleEl.textContent = route.title;
-    document.title = `${route.title} · ${appName}`;
-    if (route.months) teardownMonths = mountMonthNav(controlsEl);
-    outlet.setAttribute("aria-busy", "true");
-
-    const root = document.createElement("div");
-    root.className = "view-root";
-    if (!route.public && !route.bare) {
-      setHTML(root, skeletonScreen());
-    }
-    outlet.replaceChildren(root);
-
-    try {
-      const view = await route.load();
-      if (signal.aborted) return;
-
-      const renderFn = view.render || view.default;
-      const result = await renderFn(root, { signal, params });
-      if (signal.aborted) {
-        if (typeof result === "function") result();
-        return;
-      }
-      teardown = typeof result === "function" ? result : null;
-    } catch (err) {
-      if (signal.aborted) return;
-      setHTML(root, errorNotice(err));
-    }
-
-    outlet.removeAttribute("aria-busy");
-    if (!firstRender) {
-      window.scrollTo(0, 0);
-      outlet.focus({ preventScroll: true });
-      announcer.textContent = route.title;
-    }
-    firstRender = false;
-  }
-
-  window.addEventListener("hashchange", show);
-  const unsubscribe = subscribe((_state, changed) => {
-    if (changed.includes("user") || (changed.includes("month") && active?.months)) show();
-  });
-  show();
-
-  return function stop() {
-    window.removeEventListener("hashchange", show);
-    unsubscribe();
-    controller?.abort();
-    teardown?.();
-    teardownMonths?.();
-  };
+export function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
