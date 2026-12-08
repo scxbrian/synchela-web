@@ -2,7 +2,7 @@ import { api, isAbort } from "../api/client.js";
 import { getState, subscribe } from "../state.js";
 import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
-import { formatRange, todayISO } from "../lib/dates.js";
+import { formatDayLong, formatRange, todayISO } from "../lib/dates.js";
 import { icon } from "../components/icon.js";
 import { errorNotice, notice } from "../components/notice.js";
 import { mountPeriodStepper } from "../components/month-nav.js";
@@ -41,6 +41,7 @@ function computeScoresFromOverview(ov, categories) {
     saved_minor: saved,
     categorisedPct,
     uncategorised: uncatCount,
+    uncatMinor,
   };
 }
 
@@ -51,13 +52,278 @@ function scoreGrade(score) {
   return "Tight";
 }
 
-function barRows(items, totalMinor, emptyText, { clickableCounterparty = false } = {}) {
-  if (!items || items.length === 0) {
+function enumerateDays(fromISO, toISO) {
+  if (!fromISO || !toISO || fromISO > toISO) return [];
+  const days = [];
+  const start = new Date(`${fromISO}T00:00:00`);
+  const end = new Date(`${toISO}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return [];
+
+  const diffDays = Math.round((end - start) / 86400000);
+  if (diffDays > 92) return [];
+
+  for (let i = 0; i <= diffDays; i += 1) {
+    const d = new Date(start.getTime() + i * 86400000);
+    const iso = d.toISOString().slice(0, 10);
+    days.push({ iso, dayNum: String(d.getDate()), outMinor: 0, inMinor: 0 });
+  }
+  return days;
+}
+
+function buildDailySeries(ov, transactions) {
+  const from = ov.period?.from;
+  const to = ov.period?.to;
+  const days = enumerateDays(from, to);
+
+  if (days.length > 0) {
+    const byDay = new Map(days.map((d) => [d.iso, d]));
+    for (const tx of transactions || []) {
+      const dayKey = String(tx.occurred_on || "").slice(0, 10);
+      const bucket = byDay.get(dayKey);
+      if (!bucket) continue;
+      const amt = Number(tx.amount_minor || 0);
+      const fee = Number(tx.fee_minor || 0);
+      if (tx.kind === "expense") bucket.outMinor += amt + fee;
+      else if (tx.kind === "income") bucket.inMinor += Math.max(0, amt - fee);
+    }
+    return days;
+  }
+
+  // Fallback for "all" or wide ranges: bucket by transaction day
+  const map = new Map();
+  for (const tx of transactions || []) {
+    const iso = String(tx.occurred_on || "").slice(0, 10);
+    if (!iso) continue;
+    if (!map.has(iso)) {
+      map.set(iso, { iso, dayNum: iso.slice(5), outMinor: 0, inMinor: 0 });
+    }
+    const bucket = map.get(iso);
+    const amt = Number(tx.amount_minor || 0);
+    const fee = Number(tx.fee_minor || 0);
+    if (tx.kind === "expense") bucket.outMinor += amt + fee;
+    else if (tx.kind === "income") bucket.inMinor += Math.max(0, amt - fee);
+  }
+  return [...map.values()].sort((a, b) => a.iso.localeCompare(b.iso)).slice(-31);
+}
+
+function cashflowGraphCard(ov, transactions) {
+  const series = buildDailySeries(ov, transactions);
+  const totalOut = series.reduce((s, d) => s + d.outMinor, 0);
+  const totalIn = series.reduce((s, d) => s + d.inMinor, 0);
+
+  if (series.length === 0 || (totalOut === 0 && totalIn === 0)) {
+    return "";
+  }
+
+  const peakDay = series.reduce(
+    (best, d) => (d.outMinor > best.outMinor ? d : best),
+    series[0],
+  );
+  const activeOutDays = series.filter((d) => d.outMinor > 0).length;
+  const avgPerDay = Math.round(totalOut / series.length);
+
+  const width = 360;
+  const height = 152;
+  const padLeft = 6;
+  const padRight = 6;
+  const padTop = 10;
+  const padBottom = 22;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const maxVal = Math.max(
+    1,
+    ...series.map((d) => Math.max(d.outMinor, d.inMinor)),
+  );
+
+  let runningOut = 0;
+  const cumPoints = series.map((d, idx) => {
+    runningOut += d.outMinor;
+    return { idx, cumMinor: runningOut };
+  });
+  const maxCum = Math.max(1, runningOut);
+
+  const slotW = plotW / series.length;
+  const barW = Math.max(2.5, Math.min(12, slotW * 0.52));
+
+  const xCenter = (idx) => padLeft + idx * slotW + slotW / 2;
+  const yOut = (minor) => padTop + plotH - (minor / maxVal) * plotH;
+  const yCum = (minor) => padTop + plotH - (minor / maxCum) * plotH;
+
+  const polylinePoints = cumPoints
+    .map((p) => `${xCenter(p.idx).toFixed(1)},${yCum(p.cumMinor).toFixed(1)}`)
+    .join(" ");
+
+  const firstLabel = series[0]?.dayNum || "";
+  const midLabel = series[Math.floor((series.length - 1) / 2)]?.dayNum || "";
+  const lastLabel = series[series.length - 1]?.dayNum || "";
+
+  return html`
+    <section class="card stack" aria-labelledby="ins-graph-title">
+      <div class="card-head">
+        <h2 id="ins-graph-title" class="card-title">Daily outflow &amp; pace</h2>
+        <span class="eyebrow">${series.length}d</span>
+      </div>
+
+      <div class="insight-graph-wrap">
+        <div class="insight-graph-legend">
+          <span class="insight-legend-item">
+            <span class="insight-legend-swatch insight-legend-swatch--out" aria-hidden="true"></span>
+            Outflow
+          </span>
+          <span class="insight-legend-item">
+            <span class="insight-legend-swatch insight-legend-swatch--in" aria-hidden="true"></span>
+            Inflow
+          </span>
+          <span class="insight-legend-item">
+            <span class="insight-legend-swatch insight-legend-swatch--pace" aria-hidden="true"></span>
+            Cumulative spend
+          </span>
+        </div>
+
+        <svg
+          class="insight-svg"
+          viewBox="0 0 ${width} ${height}"
+          role="img"
+          aria-label="Daily outflow, inflow, and cumulative spend chart"
+        >
+          <line class="insight-grid-line" x1="${padLeft}" y1="${padTop}" x2="${width - padRight}" y2="${padTop}" />
+          <line
+            class="insight-grid-line"
+            x1="${padLeft}"
+            y1="${(padTop + plotH / 2).toFixed(1)}"
+            x2="${width - padRight}"
+            y2="${(padTop + plotH / 2).toFixed(1)}"
+          />
+          <line class="insight-grid-line" x1="${padLeft}" y1="${padTop + plotH}" x2="${width - padRight}" y2="${padTop + plotH}" />
+
+          ${series.map((d, idx) => {
+            const cx = xCenter(idx);
+            const hOut = d.outMinor > 0 ? Math.max(2, (d.outMinor / maxVal) * plotH) : 0;
+            const hIn = d.inMinor > 0 ? Math.max(2, (d.inMinor / maxVal) * plotH) : 0;
+            const outX = cx - barW / 2;
+            const outY = padTop + plotH - hOut;
+            const inX = cx - barW * 0.25;
+            const inY = padTop + plotH - hIn;
+            return html`
+              ${hIn > 0
+                ? html`<rect class="insight-bar-in" x="${inX.toFixed(1)}" y="${inY.toFixed(1)}" width="${(barW * 0.5).toFixed(1)}" height="${hIn.toFixed(1)}" rx="1.5" />`
+                : ""}
+              ${hOut > 0
+                ? html`<rect class="insight-bar-out" x="${outX.toFixed(1)}" y="${outY.toFixed(1)}" width="${barW.toFixed(1)}" height="${hOut.toFixed(1)}" rx="1.5" />`
+                : ""}
+            `;
+          })}
+
+          ${cumPoints.length > 1
+            ? html`<polyline class="insight-pace-line" points="${polylinePoints}" />`
+            : ""}
+
+          <text class="insight-axis-label" x="${padLeft}" y="${height - 4}">${firstLabel}</text>
+          <text class="insight-axis-label" x="${(width / 2).toFixed(1)}" y="${height - 4}" text-anchor="middle">${midLabel}</text>
+          <text class="insight-axis-label" x="${width - padRight}" y="${height - 4}" text-anchor="end">${lastLabel}</text>
+        </svg>
+
+        <div class="insight-kpis">
+          <div class="insight-kpi">
+            <span class="eyebrow">Avg / day</span>
+            <span class="insight-stat-val">${formatKES(avgPerDay, { cents: false })}</span>
+          </div>
+          <div class="insight-kpi">
+            <span class="eyebrow">Peak day</span>
+            <span class="insight-stat-val">
+              ${peakDay.outMinor > 0 ? formatKES(peakDay.outMinor, { cents: false }) : "KES 0"}
+            </span>
+          </div>
+          <div class="insight-kpi">
+            <span class="eyebrow">Spend days</span>
+            <span class="insight-stat-val">${activeOutDays} / ${series.length}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function leakSignalsCard({ spent, fees, categories, channels, scores }) {
+  const signals = [];
+
+  if (scores.uncategorised > 0) {
+    signals.push({
+      title: `${scores.uncategorised} uncategorised ${scores.uncategorised === 1 ? "expense" : "expenses"}`,
+      meta: `${formatKES(scores.uncatMinor, { cents: false })} has no category yet`,
+      actionLabel: "Review",
+      hash: "#categories",
+    });
+  }
+
+  if (fees > 0 && spent > 0) {
+    const feePct = ((fees / spent) * 100).toFixed(1);
+    signals.push({
+      title: `Transaction fees: ${formatKES(fees)}`,
+      meta: `${feePct}% of period outflow went to transfer/paybill/withdrawal fees`,
+      actionLabel: "Ledger",
+      hash: "#ledger",
+    });
+  }
+
+  const topChannel = (channels || [])[0];
+  if (topChannel && spent > 0) {
+    const chPct = Math.round((topChannel.minor / spent) * 100);
+    signals.push({
+      title: `Top channel: ${topChannel.name}`,
+      meta: `${formatKES(topChannel.minor, { cents: false })} (${chPct}% of outflow)`,
+      actionLabel: "Filter",
+      query: topChannel.name,
+    });
+  }
+
+  const topCat = (categories || []).find((c) => c.name !== "Uncategorised") || (categories || [])[0];
+  if (topCat && spent > 0) {
+    const catPct = Math.round((topCat.minor / spent) * 100);
+    signals.push({
+      title: `Highest category: ${topCat.name}`,
+      meta: `${formatKES(topCat.minor, { cents: false })} across ${topCat.count} ${topCat.count === 1 ? "entry" : "entries"} (${catPct}%)`,
+      actionLabel: "Budgets",
+      hash: "#budgets",
+    });
+  }
+
+  if (signals.length === 0) return "";
+
+  return html`
+    <section class="card stack" aria-labelledby="ins-signals-title">
+      <div class="card-head">
+        <h2 id="ins-signals-title" class="card-title">Where money moved</h2>
+        <span class="eyebrow">Signals</span>
+      </div>
+      <ul class="insight-callout-list">
+        ${signals.slice(0, 4).map(
+          (sig) => html`
+            <li class="insight-callout-item">
+              <div class="row-main">
+                <span class="row-title">${sig.title}</span>
+                <span class="row-meta">${sig.meta}</span>
+              </div>
+              ${sig.query
+                ? html`<button type="button" class="chip-btn" data-cp-name="${sig.query}">${sig.actionLabel}</button>`
+                : html`<a class="chip-btn" href="${sig.hash}">${sig.actionLabel}</a>`}
+            </li>
+          `,
+        )}
+      </ul>
+    </section>
+  `;
+}
+
+function barRows(items, totalMinor, emptyText, { clickableCounterparty = false, maxItems = 4 } = {}) {
+  const list = (items || []).slice(0, maxItems);
+  if (list.length === 0) {
     return html`<p class="eyebrow">${emptyText}</p>`;
   }
   return html`
     <ul class="insight-bars">
-      ${items.map((item) => {
+      ${list.map((item) => {
         const pct = totalMinor > 0 ? Math.min(100, Math.round((item.minor / totalMinor) * 100)) : 0;
         const inner = html`
           <div class="insight-bar-top">
@@ -114,7 +380,7 @@ function scoresSection(s) {
   `;
 }
 
-function page(data) {
+function page(data, transactions) {
   const ov = data.overview;
   const st = getState();
   const granularity = ov.granularity || st.granularity || "month";
@@ -133,6 +399,7 @@ function page(data) {
   const walletTotal = wallets.reduce((acc, w) => acc + w.minor, 0) || spent;
   const channelTotal = channels.reduce((acc, ch) => acc + ch.minor, 0) || spent;
   const hasActivity = spent > 0 || income > 0 || categories.length > 0;
+  const scores = computeScoresFromOverview(ov, categories);
 
   return html`
     <div class="stack">
@@ -161,7 +428,11 @@ function page(data) {
         </div>
       </section>
 
-      ${scoresSection(computeScoresFromOverview(ov, categories))}
+      ${cashflowGraphCard(ov, transactions)}
+
+      ${leakSignalsCard({ spent, fees, categories, channels, scores })}
+
+      ${scoresSection(scores)}
 
       ${!hasActivity
         ? notice({
@@ -236,14 +507,25 @@ export async function render(outlet, { signal }) {
         : st.anchorDate || todayISO();
 
     try {
-      const data = await api.get("/insights", {
-        query: { granularity, date: dateParam },
-        signal: ctrl.signal,
-      });
+      const [data, txRes] = await Promise.all([
+        api.get("/insights", {
+          query: { granularity, date: dateParam },
+          signal: ctrl.signal,
+        }),
+        api
+          .get("/transactions", {
+            query:
+              granularity === "all"
+                ? { all_time: true, granularity: "all", limit: 500, offset: 0 }
+                : { granularity, date: dateParam, limit: 500, offset: 0 },
+            signal: ctrl.signal,
+          })
+          .catch(() => ({ transactions: [] })),
+      ]);
       if (signal.aborted || ctrl.signal.aborted) return;
 
       unmountStepper();
-      setHTML(outlet, page(data));
+      setHTML(outlet, page(data, txRes?.transactions || []));
       unmountStepper = mountPeriodStepper(outlet.querySelector("#insights-period-stepper"));
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;

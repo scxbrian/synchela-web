@@ -2,6 +2,24 @@
    SyncHela Motion, Depth & Micro-Interaction Polish
    ========================================================================== */
 
+/* Hide ugly scrollbars while preserving scrolling */
+html,
+body,
+.workspace,
+.view-root,
+.rows--scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.workspace::-webkit-scrollbar,
+.view-root::-webkit-scrollbar,
+.rows--scroll::-webkit-scrollbar {
+  display: none;
+}
+
 /* 1. Subtle ambient radial glow behind the active workspace */
 .workspace {
   position: relative;
@@ -110,7 +128,9 @@ a.hub-row:active,
 .account-tile-amount,
 .stat-value,
 .tx-amount,
-.cat-tile-meta {
+.cat-tile-meta,
+.insight-graph-legend,
+.insight-stat-val {
   font-variant-numeric: tabular-nums;
 }
 
@@ -455,7 +475,124 @@ a.hub-row:active,
   white-space: nowrap;
 }
 
-/* 12. Respect user reduced-motion accessibility setting */
+/* 12. Insights Graph & Actionable Signals */
+.insight-graph-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.insight-graph-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+.insight-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.insight-legend-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.insight-legend-swatch--out {
+  background: var(--neg, #ef4444);
+}
+
+.insight-legend-swatch--in {
+  background: var(--accent, #10b981);
+}
+
+.insight-legend-swatch--pace {
+  background: #38bdf8;
+}
+
+.insight-svg {
+  width: 100%;
+  height: 152px;
+  display: block;
+  overflow: visible;
+}
+
+.insight-grid-line {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.insight-axis-label {
+  fill: var(--ink-2);
+  font-size: 10px;
+}
+
+.insight-bar-out {
+  fill: color-mix(in srgb, var(--neg, #ef4444) 78%, transparent);
+}
+
+.insight-bar-in {
+  fill: color-mix(in srgb, var(--accent, #10b981) 55%, transparent);
+}
+
+.insight-pace-line {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.insight-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.insight-kpi {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.insight-stat-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.insight-callout-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.insight-callout-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line);
+}
+
+/* 13. Respect user reduced-motion accessibility setting */
 @media (prefers-reduced-motion: reduce) {
   .view-root,
   .view-root .stack > * {
