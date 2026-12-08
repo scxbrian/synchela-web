@@ -1,0 +1,88 @@
+:root {
+  --skel-base: rgb(18 26 22 / 0.07);
+  --skel-highlight: rgb(18 26 22 / 0.14);
+}
+
+:root[data-theme="dark"] {
+  --skel-base: rgb(238 245 241 / 0.07);
+  --skel-highlight: rgb(238 245 241 / 0.15);
+}
+
+@keyframes synchela-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-tile, 14px);
+  background: linear-gradient(
+    90deg,
+    var(--skel-base) 25%,
+    var(--skel-highlight) 50%,
+    var(--skel-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: synchela-shimmer 1.35s ease-in-out infinite;
+  pointer-events: none;
+  user-select: none;
+}
+
+.skel-shell {
+  display: grid;
+  gap: var(--s-4, 1rem);
+  padding: var(--s-2, 0.5rem) 0;
+}
+
+.skel-hero {
+  height: 156px;
+  border-radius: var(--r-card, 24px);
+}
+
+.skel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--s-3, 0.75rem);
+}
+
+.skel-stat {
+  height: 88px;
+  border-radius: var(--r-card, 24px);
+}
+
+.skel-list {
+  display: grid;
+  gap: var(--s-3, 0.75rem);
+}
+
+.skel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3, 0.75rem);
+  padding: 8px 0;
+}
+
+.skel-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-tile, 14px);
+  flex-shrink: 0;
+}
+
+.skel-lines {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+
+.skel-line {
+  height: 13px;
+  border-radius: 6px;
+}
+
+.skel-amt {
+  width: 68px;
+  height: 14px;
+  border-radius: 6px;
+}

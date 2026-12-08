@@ -2,6 +2,7 @@ import { errorNotice } from "./components/notice.js";
 import { mountMonthNav } from "./components/month-nav.js";
 import { setHTML } from "./lib/dom.js";
 import { getState, subscribe } from "./state.js";
+import { skeletonScreen } from "./components/skeleton.js";
 
 export const routes = {
   login:      { title: "Sign in",     public: true,  load: () => import("./views/login.js") },
@@ -90,6 +91,9 @@ export function startRouter({ outlet, titleEl, announcer, controlsEl, table = ro
 
     const root = document.createElement("div");
     root.className = "view-root";
+    if (!route.public && !route.bare) {
+      setHTML(root, skeletonScreen());
+    }
     outlet.replaceChildren(root);
 
     try {

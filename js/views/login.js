@@ -356,7 +356,9 @@ export function render(outlet) {
               <h1 class="auth-heading">${isSignUp ? "Create account" : "Log in"}</h1>
               <p class="auth-legal">
                 By ${isSignUp ? "creating an account" : "logging in"}, you agree to ${brand}'s
-                <a href="#settings">Terms of Service</a>.
+                <a href="assets/SyncHela%20Terms%20of%20Service.pdf" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+                and
+                <a href="assets/SyncHela%20Privacy%20Policy.pdf" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
               </p>
             </div>
 
