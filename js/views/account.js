@@ -1,5 +1,5 @@
 import { $, html, setHTML } from "../lib/dom.js";
-import { api, isAbort } from "../api/client.js";
+import { api } from "../api/client.js";
 import { signOut } from "../api/auth.js";
 import { getState, setState } from "../state.js";
 import { showToast } from "../components/toast.js";
@@ -135,18 +135,7 @@ export async function render(outlet, { signal } = {}) {
   const email = user?.email || "";
   const avatarUrl = user?.avatar_url || getStoredAvatar(user?.id);
 
-  let mismatchCount = 0;
-  try {
-    const reconcileData = await api.get("/reconcile", { signal });
-    for (const p of reconcileData?.providers || []) {
-      if (Array.isArray(p.mismatches)) mismatchCount += p.mismatches.length;
-    }
-  } catch (err) {
-    if (isAbort(err)) return;
-  }
   if (signal?.aborted) return;
-
-  window.dispatchEvent(new Event("reconcile:updated"));
 
   setHTML(
     outlet,
@@ -188,20 +177,6 @@ export async function render(outlet, { signal } = {}) {
               </div>
             </div>
           </div>
-
-          <a href="#settings" class="hub-row hub-row--inset">
-            <span class="tile tile--circle" data-cat-tone="purple">${icon("settings")}</span>
-            <div class="row-main">
-              <span class="row-title">App settings</span>
-              <span class="row-meta">
-                ${mismatchCount > 0
-                  ? `${mismatchCount} balance ${mismatchCount === 1 ? "discrepancy" : "discrepancies"} · Theme, import & data reset`
-                  : "Theme, import data, SMS token, policies & data reset"}
-              </span>
-            </div>
-            ${mismatchCount > 0 ? html`<span class="hub-badge">${mismatchCount}</span>` : ""}
-            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
-          </a>
         </section>
 
         <section class="card hub-menu" aria-label="Account session and deletion">

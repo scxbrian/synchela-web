@@ -74,10 +74,22 @@
             aria-label="Balance discrepancy detected"
             hidden
           ></span>
-        </div>
         <h1 id="page-title" class="page-title visually-hidden">Home</h1>
         <div id="topbar-controls" class="topbar-controls"></div>
-        <span id="conn-status" class="conn" data-state="unknown">Checking…</span>
+        <div class="topbar-end">
+          <span id="conn-status" class="conn" data-state="unknown" title="Checking…">
+            <span class="conn-label">Checking…</span>
+          </span>
+          <a
+            href="#settings"
+            id="topbar-settings-btn"
+            class="topbar-icon-btn"
+            aria-label="Settings"
+            title="Settings"
+          >
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg>
+          </a>
+        </div>
       </header>
       <!-- Each screen gets its own container inside here. tabindex lets the router move focus here. -->
       <main id="view" class="content" tabindex="-1"></main>

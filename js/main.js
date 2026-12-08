@@ -29,16 +29,34 @@ function greetingForHour() {
 function bindConnectionStatus() {
   const el = $("#conn-status");
   if (!el) return;
-  const paint = ({ connection }) => {
-    el.dataset.state = connection;
-    el.textContent = STATUS_LABELS[connection] ?? connection;
-  };
-  paint(getState());
-  subscribe(paint);
-}
+  let collapseTimer = null;
 
-async function refreshConnection() {
-  setState({ connection: await checkConnection() });
+  const showAndCollapse = (connection) => {
+    const label = STATUS_LABELS[connection] ?? connection;
+    el.dataset.state = connection;
+    el.title = label;
+    el.setAttribute("aria-label", `Server status: ${label}`);
+    el.innerHTML = `<span class="conn-label">${label}</span>`;
+    el.classList.remove("is-collapsed");
+
+    clearTimeout(collapseTimer);
+    if (connection !== "unknown") {
+      collapseTimer = setTimeout(() => {
+        el.classList.add("is-collapsed");
+      }, 2500);
+    }
+  };
+
+  el.addEventListener("click", () => {
+    showAndCollapse(el.dataset.state || "unknown");
+  });
+
+  showAndCollapse(getState().connection);
+  subscribe(({ connection }) => {
+    if (connection !== el.dataset.state) {
+      showAndCollapse(connection);
+    }
+  });
 }
 
 export async function handleSignOut() {

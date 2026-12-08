@@ -177,6 +177,7 @@
   border-radius: var(--r-pill);
   font-size: var(--fs-base);
   font-weight: 700;
+  text-decoration: none;
   transition: transform 0.1s ease, background-color 0.15s ease;
 }
 
@@ -211,14 +212,51 @@
   color: var(--ink);
 }
 
-/* ---------- Connection status ---------- */
+/* ---------- Topbar right cluster: collapsible connection dot + Settings button ---------- */
 
-.conn {
+.topbar-end {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 8px;
+}
+
+.topbar-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-tile);
+  color: var(--ink);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.topbar-icon-btn:hover,
+.topbar-icon-btn[aria-current="page"] {
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.topbar-icon-btn:active {
+  transform: scale(0.96);
+}
+
+.topbar-icon-btn .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.conn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 12px;
   border-radius: var(--r-pill);
   background: var(--surface);
   box-shadow: var(--shadow-tile);
@@ -226,14 +264,19 @@
   font-size: var(--fs-xs);
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  transition: padding 260ms ease, background-color 180ms ease;
 }
 
 .conn::before {
   content: "";
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: var(--ink-3);
+  flex-shrink: 0;
+  background: var(--warn);
+  transition: background-color 180ms ease;
 }
 
 .conn[data-state="online"]::before {
@@ -244,12 +287,28 @@
   background: var(--neg);
 }
 
-.conn[data-state="unconfigured"]::before {
+.conn[data-state="unconfigured"]::before,
+.conn[data-state="mock"]::before {
   background: var(--warn);
 }
 
-.conn[data-state="mock"]::before {
-  background: var(--accent);
+.conn-label {
+  display: inline-block;
+  max-width: 110px;
+  margin-left: 7px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-width 260ms ease, opacity 180ms ease, margin-left 260ms ease;
+}
+
+.conn.is-collapsed {
+  padding: 0 13.5px;
+}
+
+.conn.is-collapsed .conn-label {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
 }
 
 /* ---------- Notices (empty states, warnings, errors) ---------- */
