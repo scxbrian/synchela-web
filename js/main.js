@@ -7,11 +7,11 @@ import { getState, setState, subscribe } from "./state.js";
 import { startRouter } from "./router.js";
 import { api } from "./api/client.js";
 import { resumeImportJobs } from "./lib/import-jobs.js";
-import { paintAvatarElement } from "./lib/avatar.js";
 
 const IDLE_LIMIT_MS = 15 * 60 * 1000;
 const LAST_ACTIVE_KEY = "synchela_last_active";
 const PRIVACY_KEY = "synchela_hide_balances";
+const AVATAR_PREFIX = "synchela_avatar_";
 
 const STATUS_LABELS = {
   unknown: "Checking…",
@@ -26,6 +26,27 @@ function greetingForHour() {
   if (h < 12) return "Good morning";
   if (h < 18) return "Good afternoon";
   return "Good evening";
+}
+
+function getSavedAvatar(user) {
+  if (user?.avatar_url) return user.avatar_url;
+  try {
+    return localStorage.getItem(`${AVATAR_PREFIX}${user?.id || user?.email || "default"}`) || "";
+  } catch {
+    return "";
+  }
+}
+
+function paintAvatarElement(el, user, fallbackLetter) {
+  if (!el) return;
+  const src = getSavedAvatar(user);
+  if (src) {
+    el.innerHTML = `<img src="${src}" alt="" class="avatar-img">`;
+    el.classList.add("has-photo");
+  } else {
+    el.textContent = fallbackLetter;
+    el.classList.remove("has-photo");
+  }
 }
 
 function bindConnectionStatus() {
