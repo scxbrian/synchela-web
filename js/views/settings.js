@@ -60,7 +60,7 @@ function renderMismatchItem(m) {
   `;
 
   if (m.transaction_id) {
-    return html`<li class="row" data-tx-id="${m.transaction_id}" style="cursor:pointer;">${body}</li>`;
+    return html`<li class="row row--pointer" data-tx-id="${m.transaction_id}">${body}</li>`;
   }
   return html`<li class="row">${body}</li>`;
 }
@@ -80,8 +80,8 @@ function reconciliationCard(reconcileData) {
     const reported = formatKES(latest.reported_minor);
 
     return html`
-      <div class="stack" style="padding-top:var(--s-3);border-top:1px solid var(--line);">
-        <div class="row" style="padding:0;">
+      <div class="stack stack--divider-top">
+        <div class="row row--flush">
           <div class="row-main">
             <span class="row-title">${label} · Reported ${reported}</span>
             <span class="row-meta">
@@ -99,7 +99,7 @@ function reconciliationCard(reconcileData) {
           </button>
         </div>
 
-        <ul class="rows" style="max-height:22rem;overflow-y:auto;padding-right:var(--s-1);">
+        <ul class="rows rows--scroll">
           ${mismatches.map(renderMismatchItem)}
         </ul>
       </div>
@@ -155,12 +155,12 @@ function openResetDataSheet({ onConfirm }) {
             clean statement uploads. Your <strong>account, login, and SMS forwarder token</strong> remain intact.
           </p>
 
-          <label class="ref-consent-row" style="margin:12px 0;">
+          <label class="ref-consent-row ref-consent-row--spaced">
             <input type="checkbox" id="keep-structure-box" checked />
             <span>Keep my accounts (M-Pesa, Bank, MMF) and custom categories—only wipe transactions, import history, and reset balances to KES 0.</span>
           </label>
 
-          <label class="ref-field" style="margin-top:12px;">
+          <label class="ref-field ref-field--mt12">
             <span>Type <strong>RESET</strong> to confirm</span>
             <input
               id="reset-confirm-input"
@@ -176,8 +176,7 @@ function openResetDataSheet({ onConfirm }) {
           <button
             type="button"
             id="reset-confirm-submit"
-            class="btn btn-danger btn-block"
-            style="margin-top:16px;"
+            class="btn btn-danger btn-block mt16"
             disabled
           >
             Wipe financial data
@@ -317,7 +316,7 @@ export async function render(outlet, { signal } = {}) {
           <button type="button" id="ledger-reset-btn" class="hub-row hub-row--btn">
             <span class="tile tile--circle" data-cat-tone="coral">${icon("settings")}</span>
             <span class="row-main">
-              <span class="row-title" style="color:var(--neg-ink);">Reset financial data</span>
+              <span class="row-title row-title--danger">Reset financial data</span>
               <span class="row-meta">Delete all transactions &amp; uploads without deleting your account</span>
             </span>
           </button>

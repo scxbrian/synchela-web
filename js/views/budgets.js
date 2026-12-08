@@ -387,7 +387,8 @@ export async function render(outlet, { signal }) {
                                 <div class="budget-tile-meter">
                                   <div
                                     class="budget-tile-bar"
-                                    style="width:${meta.widthPct}%;background:${meta.barColor};"
+                                    data-width-pct="${meta.widthPct}"
+                                    data-bar-color="${meta.barColor}"
                                   ></div>
                                 </div>
                                 <span class="budget-tile-status">${meta.badge}</span>
@@ -402,6 +403,11 @@ export async function render(outlet, { signal }) {
         </div>
       `,
     );
+
+    outlet.querySelectorAll(".budget-tile-bar[data-width-pct]").forEach((bar) => {
+      bar.style.width = `${bar.dataset.widthPct}%`;
+      if (bar.dataset.barColor) bar.style.background = bar.dataset.barColor;
+    });
 
     outlet.querySelector("#budget-add-cat-btn")?.addEventListener("click", () => {
       openCreateExpenseCategorySheet({ onCreated: load });

@@ -8,8 +8,8 @@ export function skeletonRows(count = 5) {
           <div class="skel-row">
             <div class="skeleton skel-avatar"></div>
             <div class="skel-lines">
-              <div class="skeleton skel-line" style="width: 56%;"></div>
-              <div class="skeleton skel-line" style="width: 34%; height: 10px;"></div>
+              <div class="skeleton skel-line skel-line--w56"></div>
+              <div class="skeleton skel-line skel-line--w34-sm"></div>
             </div>
             <div class="skeleton skel-amt"></div>
           </div>

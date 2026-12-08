@@ -50,9 +50,11 @@ function renderBar(job) {
         <span class="import-bar-pct">${pct}%</span>
       </div>
       <div class="import-bar-track">
-        <div class="import-bar-fill" style="width:${pct}%"></div>
+        <div class="import-bar-fill"></div>
       </div>
     `;
+    const fillEl = el.querySelector(".import-bar-fill");
+    if (fillEl) fillEl.style.width = `${pct}%`;
     return;
   }
 

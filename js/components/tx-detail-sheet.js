@@ -104,7 +104,7 @@ export async function openTxDetailSheet(tx, { onUpdated } = {}) {
 
           ${ruleTarget
             ? html`
-                <label class="field" style="flex-direction: row; align-items: center; gap: 0.6rem;">
+                <label class="field field--row">
                   <input type="checkbox" name="remember_rule" checked>
                   <span>Always categorize <strong>${ruleTarget.label}</strong> this way</span>
                 </label>

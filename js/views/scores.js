@@ -110,7 +110,7 @@ export async function render(outlet, { signal }) {
               <h2 class="card-title">Savings score</h2>
               <span class="amount num">${s.savingsScore} / 100</span>
             </div>
-            <div class="insight-track"><div class="insight-fill" style="width: ${s.savingsScore}%"></div></div>
+            <div class="insight-track"><div class="insight-fill" data-fill="${s.savingsScore}"></div></div>
             <ul class="rows">
               <li class="row">
                 <div class="row-main">
@@ -127,7 +127,7 @@ export async function render(outlet, { signal }) {
               <h2 class="card-title">Spend discipline</h2>
               <span class="amount num">${s.spendScore} / 100</span>
             </div>
-            <div class="insight-track"><div class="insight-fill" style="width: ${s.spendScore}%"></div></div>
+            <div class="insight-track"><div class="insight-fill" data-fill="${s.spendScore}"></div></div>
             <ul class="rows">
               <li class="row">
                 <div class="row-main">
@@ -157,4 +157,9 @@ export async function render(outlet, { signal }) {
       </div>
     `,
   );
+
+  outlet.querySelectorAll(".insight-fill[data-fill]").forEach((fillEl) => {
+    const pct = Math.max(0, Math.min(100, Number(fillEl.dataset.fill) || 0));
+    fillEl.style.width = `${pct}%`;
+  });
 }

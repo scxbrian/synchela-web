@@ -292,7 +292,114 @@ a.hub-row:active,
   opacity: 0.55;
 }
 
-/* 10. Picker Spacing & Separation in Category Detail */
+/* 10. CSP-Safe Helpers (replaces inline style= attributes) */
+.sprite-host {
+  position: absolute;
+}
+
+.skel-line--w56 {
+  width: 56%;
+}
+
+.skel-line--w34-sm {
+  width: 34%;
+  height: 10px;
+}
+
+.field--row {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.form-stack--mt4 {
+  margin-top: var(--s-4);
+}
+
+.sheet-title--danger {
+  color: var(--neg-ink);
+}
+
+.row-meta--loose {
+  line-height: 1.5;
+}
+
+.btn--danger-solid {
+  background: var(--neg-ink);
+  color: #ffffff;
+}
+
+.btn--compact-sm {
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--fs-xs);
+}
+
+.stack--gap2 {
+  gap: var(--s-2);
+}
+
+.eyebrow--pad-x4 {
+  padding-inline: 4px;
+}
+
+.card-head--pad-x2 {
+  padding-inline: 2px;
+}
+
+.hub-row--pointer {
+  cursor: pointer;
+}
+
+.hub-row--danger {
+  color: var(--neg-ink);
+}
+
+.tile--danger {
+  background: var(--neg-wash);
+  color: var(--neg-ink);
+}
+
+.row-action--danger {
+  color: var(--neg-ink);
+}
+
+.row--pointer {
+  cursor: pointer;
+}
+
+.stack--divider-top {
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+
+.row--flush {
+  padding: 0;
+}
+
+.rows--scroll {
+  max-height: 22rem;
+  overflow-y: auto;
+  padding-right: var(--s-1);
+}
+
+.ref-consent-row--spaced {
+  margin: 12px 0;
+}
+
+.ref-field--mt12 {
+  margin-top: 12px;
+}
+
+.mt16 {
+  margin-top: 16px;
+}
+
+.row-title--danger {
+  color: var(--neg-ink);
+}
+
+/* 11. Picker Spacing & Separation in Category Detail */
 .cat-picker-panel {
   display: flex;
   flex-direction: column;
@@ -348,7 +455,7 @@ a.hub-row:active,
   white-space: nowrap;
 }
 
-/* 11. Respect user reduced-motion accessibility setting */
+/* 12. Respect user reduced-motion accessibility setting */
 @media (prefers-reduced-motion: reduce) {
   .view-root,
   .view-root .stack > * {

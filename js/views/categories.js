@@ -25,7 +25,7 @@ function openCreateCategorySheet(kind, onCreated) {
           <h2 class="sheet-title">${title}</h2>
           <button type="button" class="sheet-close" data-close>Close</button>
         </div>
-        <form id="sheet-cat-form" class="stack" style="margin-top: var(--s-4);" novalidate>
+        <form id="sheet-cat-form" class="stack form-stack--mt4" novalidate>
           <p id="sheet-cat-err" class="form-error" role="alert" hidden></p>
           <label class="field">
             <span>Category name</span>
@@ -178,7 +178,7 @@ export async function render(outlet, { signal }) {
       outlet,
       html`
         <div class="stack">
-          <div class="card-head" style="padding-inline: 2px;">
+          <div class="card-head card-head--pad-x2">
             <span class="eyebrow">Tap a category to view entries</span>
             <button type="button" id="retro-cat-btn" class="chip-btn">Auto-categorize past</button>
           </div>

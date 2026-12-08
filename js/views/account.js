@@ -103,7 +103,7 @@ function openNameSheet(user, onSaved) {
         <h2 class="sheet-title">Edit Display Name</h2>
         <button type="button" class="sheet-close" data-close>Close</button>
       </div>
-      <form id="edit-name-form" class="stack" style="margin-top: var(--s-4);">
+      <form id="edit-name-form" class="stack form-stack--mt4">
         <label class="field">
           <span>Display name</span>
           <input class="input" type="text" name="display_name" value="${esc(current)}" maxlength="60" required placeholder="e.g. Brian Kennedy">
@@ -150,7 +150,7 @@ function openPasswordSheet() {
         <h2 class="sheet-title">Change Password</h2>
         <button type="button" class="sheet-close" data-close>Close</button>
       </div>
-      <form id="change-pw-form" class="stack" style="margin-top: var(--s-4);">
+      <form id="change-pw-form" class="stack form-stack--mt4">
         <div id="pw-error" class="form-error" hidden></div>
         <label class="field">
           <span>Current password</span>
@@ -199,12 +199,12 @@ function openDeleteAccountSheet(user) {
   sheet.innerHTML = `
     <div class="sheet-body">
       <div class="sheet-head">
-        <h2 class="sheet-title" style="color: var(--neg-ink);">Delete Account</h2>
+        <h2 class="sheet-title sheet-title--danger">Delete Account</h2>
         <button type="button" class="sheet-close" data-close>Close</button>
       </div>
-      <form id="delete-account-form" class="stack" style="margin-top: var(--s-4);">
+      <form id="delete-account-form" class="stack form-stack--mt4">
         <div id="del-acc-error" class="form-error" hidden></div>
-        <p class="row-meta" style="line-height: 1.5;">
+        <p class="row-meta row-meta--loose">
           This permanently deletes your SyncHela profile, connected wallets, transactions, budgets, and uploaded statements. This action cannot be undone.
         </p>
         <label class="field">
@@ -215,7 +215,7 @@ function openDeleteAccountSheet(user) {
           <span>Current password (if set)</span>
           <input class="input" type="password" name="password" autocomplete="current-password" placeholder="Optional for Google sign-in">
         </label>
-        <button type="submit" class="btn btn-block" style="background: var(--neg-ink); color: #ffffff;">
+        <button type="submit" class="btn btn-block btn--danger-solid">
           Permanently Delete Account
         </button>
       </form>
@@ -296,7 +296,7 @@ export async function renderAccount(target) {
             <div class="row-meta">${esc(user.email || "Signed in")}</div>
           </div>
 
-          <button type="button" id="edit-name-btn" class="btn btn-soft" style="height: 36px; padding: 0 14px; font-size: var(--fs-xs);">
+          <button type="button" id="edit-name-btn" class="btn btn-soft btn--compact-sm">
             Edit
           </button>
         </div>
@@ -309,8 +309,8 @@ export async function renderAccount(target) {
         </div>
       </section>
 
-      <div class="stack" style="gap: var(--s-2);">
-        <span class="eyebrow" style="padding-inline: 4px;">Account & Preferences</span>
+      <div class="stack stack--gap2">
+        <span class="eyebrow eyebrow--pad-x4">Account & Preferences</span>
         <section class="card hub-menu">
           <div class="hub-row">
             <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#wallet"></use></svg></span>
@@ -321,7 +321,7 @@ export async function renderAccount(target) {
             <span class="chip" data-tone="flat">KES</span>
           </div>
 
-          <label class="hub-row" style="cursor: pointer;">
+          <label class="hub-row hub-row--pointer">
             <span class="tile">
               <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
@@ -336,7 +336,7 @@ export async function renderAccount(target) {
             <input id="toggle-privacy" type="checkbox" class="hub-switch" ${hideBalances ? "checked" : ""}>
           </label>
 
-          <label class="hub-row" style="cursor: pointer;">
+          <label class="hub-row hub-row--pointer">
             <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg></span>
             <span class="row-main">
               <span class="row-title">Dark Appearance</span>
@@ -347,8 +347,8 @@ export async function renderAccount(target) {
         </section>
       </div>
 
-      <div class="stack" style="gap: var(--s-2);">
-        <span class="eyebrow" style="padding-inline: 4px;">Security & Account</span>
+      <div class="stack stack--gap2">
+        <span class="eyebrow eyebrow--pad-x4">Security & Account</span>
         <section class="card hub-menu">
           <button type="button" id="change-password-btn" class="hub-row hub-row--btn">
             <span class="tile">
@@ -387,8 +387,8 @@ export async function renderAccount(target) {
             </span>
           </button>
 
-          <button type="button" id="delete-account-btn" class="hub-row hub-row--btn hub-row--inset" style="color: var(--neg-ink);">
-            <span class="tile" style="background: var(--neg-wash); color: var(--neg-ink);">
+          <button type="button" id="delete-account-btn" class="hub-row hub-row--btn hub-row--inset hub-row--danger">
+            <span class="tile tile--danger">
               <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="3 6 5 6 21 6"/>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -400,7 +400,7 @@ export async function renderAccount(target) {
               <span class="row-title">Delete Account</span>
               <span class="row-meta">Permanently erase your profile and financial data</span>
             </span>
-            <span class="row-action" aria-hidden="true" style="color: var(--neg-ink);">›</span>
+            <span class="row-action row-action--danger" aria-hidden="true">›</span>
           </button>
         </section>
       </div>
