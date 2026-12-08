@@ -29,6 +29,7 @@
 }
 
 .topbar-brand {
+  grid-row: 1;
   grid-column: 2;
   justify-self: center;
   display: none;
@@ -54,6 +55,7 @@ body[data-view="overview"] .topbar-brand {
 }
 
 .page-title {
+  grid-row: 1;
   grid-column: 2;
   justify-self: center;
   margin: 0;
@@ -72,6 +74,7 @@ body[data-view="overview"] .page-title {
 }
 
 .topbar-controls {
+  grid-row: 2;
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
