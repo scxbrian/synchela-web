@@ -178,7 +178,7 @@ export async function render(outlet, { signal }) {
         : st.anchorDate || todayISO();
 
     const summaryGrid = outlet.querySelector(".summary-grid");
-    if (summaryGrid) summaryGrid.style.opacity = "0.55";
+    if (summaryGrid) summaryGrid.classList.add("is-loading");
 
     try {
       const nextData = await api.get("/overview", {
@@ -201,6 +201,7 @@ export async function render(outlet, { signal }) {
     } finally {
       signal.removeEventListener("abort", onOuterAbort);
       if (activeFetch === ctrl) activeFetch = null;
+      outlet.querySelector(".summary-grid")?.classList.remove("is-loading");
     }
   };
 

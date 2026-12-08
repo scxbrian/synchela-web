@@ -206,7 +206,7 @@ export function render(outlet, { signal }) {
           })}
           ${!filtered
             ? html`
-                <div style="margin-top: var(--s-3);">
+                <div class="ledger-empty-action">
                   <button type="button" id="ledger-empty-add" class="btn btn-primary btn-block">
                     Record entry
                   </button>
@@ -229,7 +229,7 @@ export function render(outlet, { signal }) {
               : `${net > 0 ? "+" : "-"}${formatKES(Math.abs(net), { cents: false })}`;
           return html`
             <section class="day">
-              <div class="day-head" style="display:flex;align-items:baseline;justify-content:space-between;gap:var(--s-2);">
+              <div class="day-head">
                 <h3 class="day-title">${formatDayLong(group.day)}</h3>
                 ${netLabel
                   ? html`<span class="eyebrow num" data-tone="${net > 0 ? "pos" : "neg"}">${netLabel}</span>`

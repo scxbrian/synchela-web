@@ -115,27 +115,33 @@ a.hub-row:active,
 }
 
 /* 7. Kenyan financial provider badge tints */
+.account-tile-icon.tile[data-provider="mpesa"],
 .tile[data-provider="mpesa"] {
   background: rgba(16, 185, 129, 0.16);
   color: #10b981;
 }
 
+.account-tile-icon.tile[data-provider="equity"],
 .tile[data-provider="equity"] {
   background: rgba(220, 38, 38, 0.16);
   color: #ef4444;
 }
 
+.account-tile-icon.tile[data-provider="kcb"],
 .tile[data-provider="kcb"] {
   background: rgba(22, 163, 74, 0.16);
   color: #22c55e;
 }
 
+.account-tile-icon.tile[data-provider="ncba"],
+.account-tile-icon.tile[data-provider="coop"],
 .tile[data-provider="ncba"],
 .tile[data-provider="coop"] {
   background: rgba(14, 165, 233, 0.16);
   color: #38bdf8;
 }
 
+.account-tile-icon.tile[data-provider="airtel"],
 .tile[data-provider="airtel"] {
   background: rgba(239, 68, 68, 0.16);
   color: #f87171;
@@ -270,7 +276,23 @@ a.hub-row:active,
   text-overflow: ellipsis;
 }
 
-/* 9. Picker Spacing & Separation in Category Detail */
+/* 9. Ledger Day Header, Empty Action & Summary Loading */
+.day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.ledger-empty-action {
+  margin-top: var(--s-3);
+}
+
+.summary-grid.is-loading {
+  opacity: 0.55;
+}
+
+/* 10. Picker Spacing & Separation in Category Detail */
 .cat-picker-panel {
   display: flex;
   flex-direction: column;
@@ -326,7 +348,7 @@ a.hub-row:active,
   white-space: nowrap;
 }
 
-/* 10. Respect user reduced-motion accessibility setting */
+/* 11. Respect user reduced-motion accessibility setting */
 @media (prefers-reduced-motion: reduce) {
   .view-root,
   .view-root .stack > * {
