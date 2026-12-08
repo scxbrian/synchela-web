@@ -7,6 +7,7 @@ import { getState, setState, subscribe } from "./state.js";
 import { startRouter } from "./router.js";
 import { api } from "./api/client.js";
 import { resumeImportJobs } from "./lib/import-jobs.js";
+import { haptic } from "./lib/animate-number.js";
 
 const IDLE_LIMIT_MS = 15 * 60 * 1000;
 const LAST_ACTIVE_KEY = "synchela_last_active";
@@ -76,6 +77,7 @@ function bindConnectionStatus() {
   };
 
   el.addEventListener("click", () => {
+    haptic(6);
     showAndCollapse(el.dataset.state || "unknown", true);
   });
 
@@ -113,6 +115,18 @@ function bindProfilePill() {
   });
 
   syncRouteState();
+}
+
+function bindGlobalHaptics() {
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.target.closest(".nav-link, .btn, .hub-switch, #add-btn")) {
+        haptic(8);
+      }
+    },
+    { passive: true },
+  );
 }
 
 async function refreshConnection() {
@@ -285,12 +299,16 @@ function setupNavScrollBehavior() {
     }
   };
 
-  window.addEventListener("scroll", () => {
-    if (!ticking) {
-      ticking = true;
-      window.requestAnimationFrame(onScroll);
-    }
-  }, { passive: true });
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(onScroll);
+      }
+    },
+    { passive: true },
+  );
 
   window.visualViewport?.addEventListener("resize", () => {
     if (isZoomed()) setProgress(0);
@@ -312,6 +330,7 @@ async function boot() {
 
   bindConnectionStatus();
   bindProfilePill();
+  bindGlobalHaptics();
   setupIdleAutoLogout();
   setupNavScrollBehavior();
 
@@ -325,7 +344,12 @@ async function boot() {
 
   let sessionUser = null;
   try {
-    sessionUser = await fetchSession();
+    sessionUser = await Promise.race([
+      fetchSession(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Session check timed out")), 5000),
+      ),
+    ]);
   } catch (err) {
     console.error("Session check failed:", err);
   }
@@ -338,7 +362,10 @@ async function boot() {
   });
   window.addEventListener("reconcile:updated", refreshReconcileDot);
 
-  $("#add-btn")?.addEventListener("click", () => openEntrySheet());
+  $("#add-btn")?.addEventListener("click", () => {
+    haptic(10);
+    openEntrySheet();
+  });
 
   startRouter({
     outlet: $("#view"),

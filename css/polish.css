@@ -1,0 +1,155 @@
+/* ==========================================================================
+   SyncHela Motion, Depth & Micro-Interaction Polish
+   ========================================================================== */
+
+/* 1. Subtle ambient radial glow behind the active workspace */
+.workspace {
+  position: relative;
+}
+
+.workspace::before {
+  content: "";
+  position: fixed;
+  top: -130px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, 115vw);
+  height: 280px;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--accent) 13%, transparent) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 2. Crisp top-rim sheen on cards + smooth elevation */
+.card {
+  position: relative;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0) 38%
+  );
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.22s ease,
+              border-color 0.22s ease;
+}
+
+/* 3. Springy tactile press feedback on interactive rows & buttons */
+.hub-row,
+.nav-link,
+.btn,
+.profile-pill,
+.topbar-icon-btn,
+.icon-btn,
+.hub-pill-action {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.18s ease,
+              color 0.18s ease,
+              opacity 0.18s ease;
+}
+
+.hub-row--btn:active,
+a.hub-row:active,
+.nav-link:active,
+.btn:active,
+.profile-pill:active,
+.topbar-icon-btn:active,
+.icon-btn:active,
+.hub-pill-action:active {
+  transform: scale(0.97);
+}
+
+/* 4. Active route pill highlight in bottom bar & desktop sidebar */
+.nav-link[aria-current="page"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  border-radius: var(--r-pill);
+}
+
+/* 5. Smooth view entrance & staggered card cascade */
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.view-root {
+  animation: viewEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.view-root .stack > *:nth-child(1) {
+  animation: viewEnter 0.28s 0.02s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.view-root .stack > *:nth-child(2) {
+  animation: viewEnter 0.28s 0.06s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.view-root .stack > *:nth-child(3) {
+  animation: viewEnter 0.28s 0.10s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.view-root .stack > *:nth-child(4) {
+  animation: viewEnter 0.28s 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.view-root .stack > *:nth-child(5) {
+  animation: viewEnter 0.28s 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 6. Tabular numerals for aligned money figures */
+.hero-value,
+.account-tile-amount,
+.stat-value,
+.tx-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 7. Kenyan financial provider badge tints (data-provider="mpesa|equity|kcb|ncba|coop|airtel") */
+.tile[data-provider="mpesa"] {
+  background: rgba(16, 185, 129, 0.16);
+  color: #10b981;
+}
+
+.tile[data-provider="equity"] {
+  background: rgba(220, 38, 38, 0.16);
+  color: #ef4444;
+}
+
+.tile[data-provider="kcb"] {
+  background: rgba(22, 163, 74, 0.16);
+  color: #22c55e;
+}
+
+.tile[data-provider="ncba"],
+.tile[data-provider="coop"] {
+  background: rgba(14, 165, 233, 0.16);
+  color: #38bdf8;
+}
+
+.tile[data-provider="airtel"] {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+/* 8. Respect user reduced-motion accessibility setting */
+@media (prefers-reduced-motion: reduce) {
+  .view-root,
+  .view-root .stack > * {
+    animation: none !important;
+  }
+
+  .card,
+  .hub-row,
+  .nav-link,
+  .btn,
+  .profile-pill,
+  .topbar-icon-btn,
+  .icon-btn {
+    transition: none !important;
+  }
+}
