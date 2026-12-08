@@ -2,10 +2,17 @@ import { api, isAbort } from "../api/client.js";
 import { getState, subscribe } from "../state.js";
 import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
-import { formatDayLong, formatRange, todayISO } from "../lib/dates.js";
+import { formatRange, todayISO } from "../lib/dates.js";
 import { icon } from "../components/icon.js";
 import { errorNotice, notice } from "../components/notice.js";
 import { mountPeriodStepper } from "../components/month-nav.js";
+
+function toLocalISO(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 function outflowLabel(granularity, anchorDate) {
   if (granularity === "day") return anchorDate === todayISO() ? "Today's outflow" : "Daily outflow";
@@ -53,32 +60,44 @@ function scoreGrade(score) {
 }
 
 function enumerateDays(fromISO, toISO) {
-  if (!fromISO || !toISO || fromISO > toISO) return [];
-  const days = [];
-  const start = new Date(`${fromISO}T00:00:00`);
-  const end = new Date(`${toISO}T00:00:00`);
+  const cleanFrom = String(fromISO || "").slice(0, 10);
+  const cleanTo = String(toISO || "").slice(0, 10);
+  if (!cleanFrom || !cleanTo || cleanFrom > cleanTo) return [];
+
+  const start = new Date(`${cleanFrom}T12:00:00`);
+  const end = new Date(`${cleanTo}T12:00:00`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return [];
 
   const diffDays = Math.round((end - start) / 86400000);
   if (diffDays > 92) return [];
 
+  const days = [];
   for (let i = 0; i <= diffDays; i += 1) {
     const d = new Date(start.getTime() + i * 86400000);
-    const iso = d.toISOString().slice(0, 10);
-    days.push({ iso, dayNum: String(d.getDate()), outMinor: 0, inMinor: 0 });
+    days.push({
+      iso: toLocalISO(d),
+      dayNum: String(d.getDate()),
+      outMinor: 0,
+      inMinor: 0,
+    });
   }
   return days;
 }
 
 function buildDailySeries(ov, transactions) {
-  const from = ov.period?.from;
-  const to = ov.period?.to;
+  const from = ov.period?.from || `${(ov.month || todayISO().slice(0, 7))}-01`;
+  const to = ov.period?.to || todayISO();
   const days = enumerateDays(from, to);
+
+  const extractDay = (tx) => {
+    const raw = tx.occurred_on || tx.occurred_at || tx.date || tx.created_at || "";
+    return String(raw).slice(0, 10);
+  };
 
   if (days.length > 0) {
     const byDay = new Map(days.map((d) => [d.iso, d]));
     for (const tx of transactions || []) {
-      const dayKey = String(tx.occurred_on || "").slice(0, 10);
+      const dayKey = extractDay(tx);
       const bucket = byDay.get(dayKey);
       if (!bucket) continue;
       const amt = Number(tx.amount_minor || 0);
@@ -89,10 +108,9 @@ function buildDailySeries(ov, transactions) {
     return days;
   }
 
-  // Fallback for "all" or wide ranges: bucket by transaction day
   const map = new Map();
   for (const tx of transactions || []) {
-    const iso = String(tx.occurred_on || "").slice(0, 10);
+    const iso = extractDay(tx);
     if (!iso) continue;
     if (!map.has(iso)) {
       map.set(iso, { iso, dayNum: iso.slice(5), outMinor: 0, inMinor: 0 });
@@ -108,12 +126,11 @@ function buildDailySeries(ov, transactions) {
 
 function cashflowGraphCard(ov, transactions) {
   const series = buildDailySeries(ov, transactions);
-  const totalOut = series.reduce((s, d) => s + d.outMinor, 0);
-  const totalIn = series.reduce((s, d) => s + d.inMinor, 0);
+  if (series.length === 0) return "";
 
-  if (series.length === 0 || (totalOut === 0 && totalIn === 0)) {
-    return "";
-  }
+  const txOut = series.reduce((s, d) => s + d.outMinor, 0);
+  const summaryOut = Number(ov.summary?.expenses_minor || 0);
+  const totalOut = txOut > 0 ? txOut : summaryOut;
 
   const peakDay = series.reduce(
     (best, d) => (d.outMinor > best.outMinor ? d : best),
@@ -144,7 +161,7 @@ function cashflowGraphCard(ov, transactions) {
   const maxCum = Math.max(1, runningOut);
 
   const slotW = plotW / series.length;
-  const barW = Math.max(2.5, Math.min(12, slotW * 0.52));
+  const barW = Math.max(3, Math.min(12, slotW * 0.56));
 
   const xCenter = (idx) => padLeft + idx * slotW + slotW / 2;
   const yOut = (minor) => padTop + plotH - (minor / maxVal) * plotH;
@@ -199,8 +216,8 @@ function cashflowGraphCard(ov, transactions) {
 
           ${series.map((d, idx) => {
             const cx = xCenter(idx);
-            const hOut = d.outMinor > 0 ? Math.max(2, (d.outMinor / maxVal) * plotH) : 0;
-            const hIn = d.inMinor > 0 ? Math.max(2, (d.inMinor / maxVal) * plotH) : 0;
+            const hOut = d.outMinor > 0 ? Math.max(3, (d.outMinor / maxVal) * plotH) : 0;
+            const hIn = d.inMinor > 0 ? Math.max(3, (d.inMinor / maxVal) * plotH) : 0;
             const outX = cx - barW / 2;
             const outY = padTop + plotH - hOut;
             const inX = cx - barW * 0.25;
@@ -215,7 +232,7 @@ function cashflowGraphCard(ov, transactions) {
             `;
           })}
 
-          ${cumPoints.length > 1
+          ${runningOut > 0 && cumPoints.length > 1
             ? html`<polyline class="insight-pace-line" points="${polylinePoints}" />`
             : ""}
 
@@ -524,8 +541,12 @@ export async function render(outlet, { signal }) {
       ]);
       if (signal.aborted || ctrl.signal.aborted) return;
 
+      const list = Array.isArray(txRes)
+        ? txRes
+        : txRes?.transactions || txRes?.items || [];
+
       unmountStepper();
-      setHTML(outlet, page(data, txRes?.transactions || []));
+      setHTML(outlet, page(data, list));
       unmountStepper = mountPeriodStepper(outlet.querySelector("#insights-period-stepper"));
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;

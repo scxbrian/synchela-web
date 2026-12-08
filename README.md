@@ -1,15 +1,10 @@
-# senti-web
+# synchela-web
 
-The frontend of **Senti**, a personal finance tracker for Kenyan shillings: a
-ledger of income, spending and transfers across M-Pesa, bank and cash, with
-receipt scanning and monthly analysis. It is written in plain HTML, CSS and
-JavaScript with no framework and no build step, and it talks to a separate API.
+The frontend of **SyncHela**, a personal finance ledger and cashflow tracker for Kenyan shillings: a double-entry record of income, spending, and transfers across M-Pesa, bank accounts, mobile money funds, and cash—complete with automated SMS ingestion, PDF statement imports, receipt scanning, budgets, and monthly analysis. It is written in plain HTML, CSS, and JavaScript with no framework and no build step, talking to a separate backend API.
 
-The backend lives in its own repository: `senti-api`.
+The backend lives in its own repository: `synchela-api`.
 
-**Status:** live and connected to `senti-api`. The responsive shell, light/dark
-theme boot, session-cookie sign-in, Senti branding (`sentisvg.svg`), and core
-views (`Home`, `Ledger`, `Scan`, `Insights`, `Scores`) are deployed on Vercel.
+**Status:** live on Cloudflare Pages (`synchela.pages.dev`) and connected to `synchela-api`. The responsive PWA shell, light/dark theme boot, cookie/bearer session auth (including Google sign-in), strict `style-src 'self'` CSP compliance, and all core screens (`Overview`, `Ledger`, `Scan`, `Insights`, `Budgets`, `Categories`, `Account`, `Settings`) are deployed in production.
 
 ## Contents
 
@@ -20,61 +15,56 @@ views (`Home`, `Ledger`, `Scan`, `Insights`, `Scores`) are deployed on Vercel.
 5. The API contract
 6. Design decisions
 7. Trade-offs and known limitations
-8. Deploying to Vercel
+8. Deploying to Cloudflare Pages
 9. Testing checklist
 10. Roadmap
 
 ## How it works
 
-The app is one HTML page, `index.html`, that holds only the shell: navigation,
-a header and an empty content area. A small hash router watches the address bar
-(`#ledger`, `#insights`) and renders the matching view into that content area.
-Each view is its own JavaScript module that asks the API for data, builds its
-markup, and attaches its event handlers.
+The app is a single HTML shell, `index.html`, containing the navigation rail/bottom bar, top bar, dialog sheet host, and an empty content outlet. A hash router watches the address bar (`#overview`, `#ledger`, `#insights`, `#budgets`, `#categories`, `#scan`, `#account`, `#settings`) and renders each view module into the outlet. Each view fetches data via the shared API client, builds markup through CSP-safe DOM helpers, and cleans up listeners via `AbortController`.
 
     browser
       |
-      |-- static files (Vercel): index.html, css/, js/
+      |-- static files (Cloudflare Pages): index.html, css/, js/, assets/
       |
-      `-- fetch /api/... --> senti-api (self-hosted, behind HTTPS)
+      `-- fetch /api/... --> synchela-api (FastAPI + PostgreSQL 18, behind HTTPS)
 
-Every request goes through one module, `js/api/client.js`. Views never call
-`fetch` themselves, so base URL, credentials, timeouts and error handling live
-in exactly one place.
+Every request goes through one module, `js/api/client.js`. Views never call `fetch` directly, keeping base URL resolution, credentials, timeouts, and error normalization in one place.
 
 ## Repository layout
 
-    senti-web/
-    ├── index.html           # app shell only
+    synchela-web/
+    ├── index.html           # app shell and CSP headers
+    ├── manifest.webmanifest # PWA manifest
+    ├── sw.js                # service worker for offline shell caching
     ├── css/
-    │   ├── tokens.css       # colours, type scale, spacing, both themes
+    │   ├── tokens.css       # colours, type scale, spacing, light & dark themes
     │   ├── base.css         # reset, typography, form controls
-    │   ├── layout.css       # shell, sidebar, mobile bottom bar, topbar logo
-    │   ├── components.css   # buttons, cards, sheet, toast, rows
-    │   └── views/           # one stylesheet per screen
+    │   ├── layout.css       # shell, sidebar, mobile bottom bar, topbar
+    │   ├── components.css   # buttons, cards, sheets, toasts, rows
+    │   ├── polish.css       # motion, provider tints, 2x3 grids, SVG graph & CSP helpers
+    │   └── views/           # screen-specific stylesheets
     ├── js/
-    │   ├── theme-boot.js    # sets the theme before first paint
-    │   ├── config.js        # backend address, the only setting
-    │   ├── main.js          # boot
-    │   ├── router.js        # hash routing
-    │   ├── state.js         # small shared store
-    │   ├── api/             # client.js plus one module per API area
-    │   ├── lib/             # money, dates, DOM helpers, image resizing
-    │   ├── components/      # sheet, toast, charts, shared pieces
-    │   └── views/           # one module per screen
-    ├── mocks/               # development data, never loaded in production
+    │   ├── theme-boot.js    # sets data-theme before first paint
+    │   ├── config.js        # backend address and runtime flags
+    │   ├── main.js          # app boot, auth guard, shell wiring
+    │   ├── router.js        # hash routing and view lifecycle
+    │   ├── state.js         # lightweight reactive store (period, user, filters)
+    │   ├── api/             # client.js plus endpoint wrappers
+    │   ├── lib/             # money, dates, DOM helpers, category badges, import job polling
+    │   ├── components/      # entry sheet, tx detail sheet, period nav, toasts, skeletons
+    │   └── views/           # overview, ledger, insights, budgets, categories, scan, account, settings
+    ├── mocks/               # development fixtures, never loaded in production
     ├── assets/
     │   ├── fonts/           # self-hosted Manrope font
-    │   ├── icons.svg        # icon sprite
-    │   └── sentisvg.svg     # Senti ribbon brand mark and favicon
+    │   └── icons.svg        # inline SVG symbol sprite
     ├── docs/
-    │   └── api-contract.md  # the agreement with senti-api
+    │   └── api-contract.md  # endpoint and payload contract with synchela-api
     └── README.md
 
 ## Running it locally
 
-There is nothing to install. Browsers refuse to load ES modules from `file://`,
-so use any static server from the repository root:
+There is nothing to install. Browsers block ES module imports over `file://`, so run any static server from the repository root:
 
     python -m http.server 5500
 
@@ -84,108 +74,79 @@ Then open `http://localhost:5500`.
 
 One file, `js/config.js`:
 
-| Setting     | Meaning                                                              |
-| ----------- | -------------------------------------------------------------------- |
-| `apiBase`   | Public HTTPS address of `senti-api`, no trailing slash.              |
-| `useMocks`  | `true` reads `mocks/dev-data.json` instead of calling the API.       |
+| Setting     | Meaning                                                                 |
+| ----------- | ----------------------------------------------------------------------- |
+| `apiBase`   | Public HTTPS address of `synchela-api`, with no trailing slash.         |
+| `useMocks`  | `true` reads `mocks/dev-data.json` instead of calling the live backend. |
 
-With `apiBase` empty and `useMocks` false, the app reports that no backend is
-configured. It never substitutes fake data on its own.
+With `apiBase` empty and `useMocks` false, the app reports that no backend is configured and never substitutes fake financial figures on its own.
 
-Nothing in this file is secret. Everything in a static site is public, so
-credentials of any kind belong on the server.
+Nothing in this repository is secret. Everything in a static site is public, so API keys, OAuth secrets, and SMS ingest tokens belong on the server.
 
 ## The API contract
 
-`docs/api-contract.md` lists every endpoint the frontend uses, with the exact
-request and response shapes. The two repositories are separate, so this document
-is the agreement between them. If a response shape changes, the contract and
-the code on both sides change together.
+`docs/api-contract.md` documents every endpoint the frontend calls along with exact request and response shapes. Because frontend and backend live in separate repositories, updates to response schemas are coordinated against this contract.
 
 ## Design decisions
 
 ### Plain HTML, CSS and JavaScript
 
-The interface has several screens and a lot of changing data, which is where
-frameworks earn their keep. They also bring a build step, a dependency tree and
-a toolchain that has to be maintained. For a single-user tool that should still
-build in five years, I chose to give up reusable components and keep the
-simplicity. The cost is discipline: one module per screen, one API client, and
-no logic buried in the HTML.
+No framework, bundler, or `node_modules` tree. Zero-build ES modules keep cold starts instant, eliminate dependency churn, and deploy directly as static assets.
 
-### ES modules
+### Strict Content Security Policy (`style-src 'self'`)
 
-The portfolio site uses classic scripts because it is one small file. This app
-has dozens of files, and a single global script does not scale to that.
-ES modules give real imports and exports with no bundler. They need a static
-server locally, which is already part of the workflow, and they load normally
-from Vercel.
+All layout, progress indicators, provider badge tints, and inline `<svg>` charts use CSS classes and `data-*` attributes rather than inline `style="..."` attributes so templates pass strict CSP enforcement without `unsafe-inline`.
 
 ### Hash routing
 
-Routes look like `#ledger`. The browser never asks the server for a path that
-does not exist, so Vercel needs no rewrite rules, and refreshing a page always
-works.
+Routes use fragments (`#ledger`, `#insights`, `#budgets`). Refreshing or deep-linking never triggers server-side 404s on static hosting.
 
 ### No silent demo mode
 
-An earlier prototype fell back to fake data whenever the API failed. In a
-finance app that is dangerous: it can make an unsaved transaction look saved.
-Mock data now exists only as an explicit development switch.
+If `synchela-api` is unreachable or returns an error, the UI surfaces an explicit notice rather than rendering stale or synthetic balances.
 
 ### Money is never a float
 
-Amounts travel between frontend and API as integers in minor units (cents), and
-user input is parsed from text, never multiplied as a floating-point number.
-Formatting for display happens in one function, `js/lib/money.js`.
+All amounts travel between frontend and API as integer minor units (cents) and are parsed from strings rather than floating-point math. Display formatting is centralized in `js/lib/money.js`.
 
 ### Outside data is untrusted
 
-Anything that originated outside the app, such as a merchant name read from a
-receipt or the text of an SMS, is inserted into the page as text, never as HTML.
-This closes off a whole class of injection problems at almost no cost.
+Merchant names, M-Pesa SMS text, and parsed statement rows are escaped/inserted as text rather than raw HTML.
 
 ### Theme before paint
 
-`theme-boot.js` is a tiny blocking script in the head. Without it a dark-mode
-phone would flash white on every load.
+`js/theme-boot.js` runs synchronously in `<head>` to apply the saved light or dark theme before first paint, preventing white flashes on dark-mode devices.
 
 ## Trade-offs and known limitations
 
-- No components means some markup is built as template strings in JavaScript.
-- No type checking and no build means mistakes surface at runtime, so the
-  testing checklist matters.
-- The app depends on a self-hosted API. When the server is down the app says
-  so, and writes made while offline are queued rather than lost (planned).
+- Templates are written as tagged template literals in JavaScript rather than compiled components.
+- Without a build-time type checker, contract mismatches surface at runtime, making the testing checklist and `docs/api-contract.md` essential.
+- Write actions currently require connectivity to `synchela-api` (offline write queueing is planned).
 
-## Deploying to Vercel
+## Deploying to Cloudflare Pages
 
-1. Import `scxbrian/senti-web` as a project on Vercel.
-2. Set the framework preset to **Other** and leave the build command and output
-   directory empty.
-3. Deploy. Pushes to `main` publish to production; other branches get preview
-   URLs.
+1. Connect `scxbrian/synchela-web` to Cloudflare Pages.
+2. Leave the **Build command** empty and set the **Build output directory** to `/` (repository root).
+3. Push to `main` to publish to production (`synchela.pages.dev`); pull requests and feature branches receive preview URLs automatically.
 
-The API must be reachable over HTTPS, because an HTTPS page cannot call an
-HTTP address. File names are case-sensitive on Vercel, so links must match file
-names exactly.
+`synchela-api` must be served over HTTPS and include the Pages origin in `APP_ORIGINS`.
 
 ## Testing checklist
 
-- [x] Renders correctly at about 375 px wide, with the Senti logo in the mobile topbar and desktop sidebar.
-- [x] Both themes look right, with no flash on load.
-- [x] Every navigation link opens its view and focus moves to the content.
-- [x] Sign-in and session cookies work cross-origin against `senti-api`.
-- [ ] With the API unreachable, an honest error is shown, not stale or fake data.
-- [ ] The whole app works from the keyboard alone.
-- [ ] No errors in the browser console on a normal load.
+- [x] Renders cleanly on mobile (`375px`) and desktop viewports with bottom tab bar and desktop rail.
+- [x] Light and dark themes boot with zero flash and persist across reloads.
+- [x] Every navigation route opens its view cleanly and aborts in-flight requests on route changes.
+- [x] Sign-in (email/password and Google) works cross-origin against `synchela-api`.
+- [x] Zero `style-src 'self'` CSP violations across views, sheets, and SVG charts.
+- [x] Balance discrepancy detection and reconciliation sync work against reported M-Pesa/bank balances.
+- [ ] With the API unreachable, an honest error is shown everywhere without stale or fake data.
+- [ ] Full keyboard navigation and labeled form controls across all dialogs and filters.
 
 ## Roadmap
 
-- [x] Core views (`Home`, `Ledger`, `Scan`, `Insights`, `Scores`) connected to `senti-api`.
-- [x] Senti brand identity (`sentisvg.svg`) across favicon, mobile topbar, and desktop rail.
-- [ ] First-run welcome / onboarding state and phone SMS forwarder setup guide.
-- [ ] Interactive manual entry, transfer, and paste-SMS sheets.
-- [ ] Balance mismatch flags from reported M-Pesa balances.
-- [ ] Receipt scan and review flow.
-- [ ] Installable app (manifest and service worker) with an offline write queue.
+- [x] Core views (`Overview`, `Ledger`, `Insights`, `Budgets`, `Categories`, `Scan`, `Account`, `Settings`) connected to `synchela-api`.
+- [x] Automated M-Pesa/bank SMS forwarder setup and background PDF statement import jobs.
+- [x] Interactive manual entry, transfer, anchor-balance, and transaction categorization rule sheets.
+- [x] Balance mismatch detection and one-tap balance reconciliation.
+- [x] Installable PWA manifest and service worker shell caching.
+- [ ] Offline write queue with background sync when connectivity returns.
