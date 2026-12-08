@@ -1,4 +1,4 @@
-import { html, setHTML } from "../lib/dom.js";
+import { $, html, setHTML } from "../lib/dom.js";
 import { api, isAbort } from "../api/client.js";
 import { signOut } from "../api/auth.js";
 import { getState, setState } from "../state.js";
@@ -7,6 +7,7 @@ import { icon } from "../components/icon.js";
 import { formatKES } from "../lib/money.js";
 import { formatDayLong } from "../lib/dates.js";
 import { openEntrySheet } from "../components/entry-sheet.js";
+import { openLegalSheet } from "../components/legal-sheet.js";
 
 const THEME_KEY = "ft-theme";
 
@@ -142,6 +143,96 @@ function reconciliationCard(reconcileData) {
   `;
 }
 
+function openDangerConfirmSheet({
+  title,
+  description,
+  keyword,
+  actionLabel,
+  showKeepStructureOption = false,
+  onConfirm,
+}) {
+  const sheet = $("#sheet");
+  if (!sheet) return;
+
+  setHTML(
+    sheet,
+    html`
+      <div class="legal-sheet">
+        <div class="legal-sheet-head">
+          <div>
+            <h2 class="legal-sheet-title">${title}</h2>
+            <p class="legal-sheet-meta">Confirmation required</p>
+          </div>
+          <button type="button" id="danger-sheet-cancel" class="sheet-close">Cancel</button>
+        </div>
+
+        <div class="legal-sheet-body">
+          <p>${description}</p>
+
+          ${showKeepStructureOption
+            ? html`
+                <label class="ref-consent-row" style="margin:12px 0;">
+                  <input type="checkbox" id="keep-structure-box" checked />
+                  <span>Keep my accounts (M-Pesa, Bank, MMF) and custom categories—only wipe transactions, import history, and reset balances to KES 0.</span>
+                </label>
+              `
+            : ""}
+
+          <label class="ref-field" style="margin-top:12px;">
+            <span>Type <strong>${keyword}</strong> to confirm</span>
+            <input
+              id="danger-confirm-input"
+              class="ref-input"
+              type="text"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="${keyword}"
+            />
+          </label>
+
+          <button
+            type="button"
+            id="danger-confirm-submit"
+            class="btn btn-danger btn-block"
+            style="margin-top:16px;"
+            disabled
+          >
+            ${actionLabel}
+          </button>
+        </div>
+      </div>
+    `,
+  );
+
+  const input = sheet.querySelector("#danger-confirm-input");
+  const submit = sheet.querySelector("#danger-confirm-submit");
+  const keepBox = sheet.querySelector("#keep-structure-box");
+
+  sheet.querySelector("#danger-sheet-cancel")?.addEventListener("click", () => sheet.close());
+
+  input?.addEventListener("input", () => {
+    const matches = input.value.trim().toUpperCase() === keyword;
+    if (submit) submit.disabled = !matches;
+  });
+
+  submit?.addEventListener("click", async () => {
+    submit.disabled = true;
+    submit.textContent = "Processing…";
+    try {
+      await onConfirm({ keepStructure: Boolean(keepBox?.checked) });
+      sheet.close();
+    } catch (err) {
+      showToast(err?.message || "Action failed.");
+      submit.disabled = false;
+      submit.textContent = actionLabel;
+    }
+  });
+
+  if (!sheet.open) sheet.showModal();
+  input?.focus();
+}
+
 export async function render(outlet, { signal } = {}) {
   const isDark = currentTheme() === "dark";
 
@@ -165,7 +256,7 @@ export async function render(outlet, { signal } = {}) {
             <button type="button" id="settings-back-btn" class="tx-ghost-btn" aria-label="Back to account">←</button>
             <div>
               <h2 class="tx-topbar-title">Settings &amp; Privacy</h2>
-              <p class="eyebrow">Preferences, balance sync, and session controls</p>
+              <p class="eyebrow">Preferences, balance sync, data reset, and legal policies</p>
             </div>
           </div>
         </header>
@@ -197,7 +288,7 @@ export async function render(outlet, { signal } = {}) {
 
         <section class="card" aria-label="Sync and tools">
           <div class="card-head">
-            <h2 class="card-title">Sync &amp; Tools</h2>
+            <h2 class="card-title">Sync &amp; Ingestion</h2>
           </div>
           <div class="stack">
             <button type="button" id="settings-add-btn" class="btn btn-primary btn-block">
@@ -208,16 +299,39 @@ export async function render(outlet, { signal } = {}) {
           </div>
         </section>
 
+        <section class="card" aria-label="Data and legal">
+          <div class="card-head">
+            <h2 class="card-title">Data &amp; Legal</h2>
+          </div>
+          <p class="eyebrow" style="margin-bottom:var(--s-3);">
+            Kenya Data Protection Act, 2019 · Export your records or review SCX Labs policies
+          </p>
+          <div class="stack">
+            <button type="button" id="export-ledger-btn" class="btn btn-soft btn-block">
+              Export Ledger Backup (JSON)
+            </button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s-2);">
+              <button type="button" id="settings-terms-btn" class="btn btn-soft">Terms of Service</button>
+              <button type="button" id="settings-privacy-btn" class="btn btn-soft">Privacy Policy</button>
+            </div>
+          </div>
+        </section>
+
         <section class="card" aria-label="Privacy and session">
           <div class="card-head">
-            <h2 class="card-title">Privacy &amp; Session</h2>
+            <h2 class="card-title">Session &amp; Danger Zone</h2>
           </div>
           <p class="eyebrow" style="margin-bottom:var(--s-3);">
             Argon2id session · Zero-retention SMS parsing · Auto sign-out after 15 minutes idle
           </p>
           <div class="stack">
             <button type="button" id="account-logout-btn" class="btn btn-soft btn-block">Log out</button>
-            <button type="button" id="account-delete-btn" class="btn btn-danger btn-block">Delete account</button>
+            <button type="button" id="ledger-reset-btn" class="btn btn-soft btn-block" style="color:var(--neg-ink);">
+              Reset Financial Data (Keep Account)
+            </button>
+            <button type="button" id="account-delete-btn" class="btn btn-danger btn-block">
+              Delete Account Permanently
+            </button>
           </div>
         </section>
       </div>
@@ -227,10 +341,20 @@ export async function render(outlet, { signal } = {}) {
   const themeBtn = outlet.querySelector("#account-theme-btn");
   const themeLabel = outlet.querySelector("#theme-state-label");
   const logoutBtn = outlet.querySelector("#account-logout-btn");
+  const exportBtn = outlet.querySelector("#export-ledger-btn");
+  const resetBtn = outlet.querySelector("#ledger-reset-btn");
   const deleteBtn = outlet.querySelector("#account-delete-btn");
 
   outlet.querySelector("#settings-add-btn")?.addEventListener("click", () => {
     openEntrySheet();
+  });
+
+  outlet.querySelector("#settings-terms-btn")?.addEventListener("click", () => {
+    openLegalSheet("terms");
+  });
+
+  outlet.querySelector("#settings-privacy-btn")?.addEventListener("click", () => {
+    openLegalSheet("privacy");
   });
 
   outlet.querySelector("#settings-back-btn")?.addEventListener("click", () => {
@@ -299,6 +423,37 @@ export async function render(outlet, { signal } = {}) {
     showToast(nowDark ? "Dark mode enabled." : "Light mode enabled.");
   });
 
+  exportBtn?.addEventListener("click", async () => {
+    exportBtn.disabled = true;
+    exportBtn.textContent = "Preparing backup…";
+    try {
+      const [accounts, transactions] = await Promise.all([
+        api.get("/accounts").catch(() => []),
+        api.get("/transactions?limit=5000").catch(() => []),
+      ]);
+      const payload = {
+        exported_at: new Date().toISOString(),
+        app: "SyncHela",
+        user: getState().user?.email || null,
+        accounts,
+        transactions,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `synchela-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Ledger backup downloaded.");
+    } catch (err) {
+      showToast(err?.message || "Could not export ledger.");
+    } finally {
+      exportBtn.disabled = false;
+      exportBtn.textContent = "Export Ledger Backup (JSON)";
+    }
+  });
+
   logoutBtn?.addEventListener("click", async () => {
     logoutBtn.disabled = true;
     logoutBtn.textContent = "Logging out…";
@@ -312,22 +467,35 @@ export async function render(outlet, { signal } = {}) {
     }
   });
 
-  deleteBtn?.addEventListener("click", async () => {
-    const confirmed = window.confirm(
-      "Permanently delete your account and all ledger entries? This cannot be undone.",
-    );
-    if (!confirmed) return;
+  resetBtn?.addEventListener("click", () => {
+    openDangerConfirmSheet({
+      title: "Reset Financial Data",
+      description:
+        "This permanently deletes all transactions, double-entry lines, budgets, and import logs so you can redo clean statement uploads. Your email, login, and SMS forwarder token will remain intact.",
+      keyword: "RESET",
+      actionLabel: "Wipe Financial Data",
+      showKeepStructureOption: true,
+      onConfirm: async ({ keepStructure }) => {
+        await api.post("/ledger/reset", { keep_structure: keepStructure });
+        window.dispatchEvent(new Event("reconcile:updated"));
+        showToast("Financial data cleared. Ready for fresh uploads.");
+        location.hash = "#import";
+      },
+    });
+  });
 
-    deleteBtn.disabled = true;
-    deleteBtn.textContent = "Deleting account…";
-    try {
-      await api.delete("/auth/me");
-      showToast("Account deleted.");
-      setState({ user: null });
-    } catch (err) {
-      showToast(err?.message || "Could not delete account.");
-      deleteBtn.disabled = false;
-      deleteBtn.textContent = "Delete account";
-    }
+  deleteBtn?.addEventListener("click", () => {
+    openDangerConfirmSheet({
+      title: "Delete Account Permanently",
+      description:
+        "This permanently deletes your SyncHela profile, login credentials, SMS forwarder key, and all financial records. This action cannot be undone.",
+      keyword: "DELETE",
+      actionLabel: "Delete Account Forever",
+      onConfirm: async () => {
+        await api.delete("/auth/me");
+        showToast("Account deleted.");
+        setState({ user: null });
+      },
+    });
   });
 }
