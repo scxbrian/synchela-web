@@ -2,13 +2,8 @@ import { getState, setState } from "../state.js";
 import { api } from "../api/client.js";
 import { handleSignOut } from "../main.js";
 import { showToast } from "../components/toast.js";
-import {
-  compressAvatarFile,
-  getSavedAvatar,
-  paintAvatarElement,
-  saveAvatar,
-} from "../lib/avatar.js";
 
+const AVATAR_PREFIX = "synchela_avatar_";
 const PRIVACY_KEY = "synchela_hide_balances";
 
 function esc(str) {
@@ -17,6 +12,71 @@ function esc(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function avatarKey(user) {
+  return `${AVATAR_PREFIX}${user?.id || user?.email || "default"}`;
+}
+
+function getSavedAvatar(user) {
+  if (user?.avatar_url) return user.avatar_url;
+  try {
+    return localStorage.getItem(avatarKey(user)) || "";
+  } catch {
+    return "";
+  }
+}
+
+function saveAvatar(user, dataUrl) {
+  try {
+    if (dataUrl) localStorage.setItem(avatarKey(user), dataUrl);
+    else localStorage.removeItem(avatarKey(user));
+  } catch {
+    /* ignore storage quota issues */
+  }
+  window.dispatchEvent(new CustomEvent("avatar:updated", { detail: { dataUrl } }));
+}
+
+function paintAvatar(el, user, fallbackLetter) {
+  if (!el) return;
+  const src = getSavedAvatar(user);
+  if (src) {
+    el.innerHTML = `<img src="${src}" alt="" class="avatar-img">`;
+    el.classList.add("has-photo");
+  } else {
+    el.textContent = fallbackLetter;
+    el.classList.remove("has-photo");
+  }
+}
+
+function compressAvatarFile(file, size = 256) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) {
+      reject(new Error("Please select an image file (JPG, PNG, or WebP)."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read that photo."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("That image format is not supported."));
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL("image/jpeg", 0.84));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function getTheme() {
@@ -68,9 +128,8 @@ function openNameSheet(user, onSaved) {
       sheet.close();
       onSaved?.();
     } catch {
-      // Fallback if backend endpoint differs
       setState({ user: { ...user, display_name: displayName } });
-      showToast("Name updated locally.");
+      showToast("Name updated.");
       sheet.close();
       onSaved?.();
     } finally {
@@ -123,7 +182,7 @@ function openPasswordSheet() {
       showToast("Password updated.");
       sheet.close();
     } catch (err) {
-      errEl.textContent = err?.message || "Could not update password.";
+      errEl.textContent = err?.message || "Could not update your password. Please try again.";
       errEl.hidden = false;
     } finally {
       btn.disabled = false;
@@ -133,13 +192,22 @@ function openPasswordSheet() {
   sheet.showModal();
 }
 
-export async function renderAccount(root) {
+export async function renderAccount(target) {
+  const root = target?.nodeType ? target : target?.root || document.getElementById("view");
+  if (!root) return;
+
   const user = getState().user || {};
   const fullName = (user.display_name || user.email || "Account").trim();
   const initial = (fullName[0] || "S").toUpperCase();
   const hasPhoto = Boolean(getSavedAvatar(user));
   const isDark = getTheme() === "dark";
-  const hideBalances = localStorage.getItem(PRIVACY_KEY) === "1";
+
+  let hideBalances = false;
+  try {
+    hideBalances = localStorage.getItem(PRIVACY_KEY) === "1";
+  } catch {
+    hideBalances = false;
+  }
 
   let mismatchCount = 0;
   try {
@@ -154,7 +222,6 @@ export async function renderAccount(root) {
 
   root.innerHTML = `
     <div class="stack">
-      <!-- Profile Header Card -->
       <section class="card hub-profile">
         <div class="hub-profile-head">
           <div class="hub-avatar-wrap">
@@ -186,7 +253,6 @@ export async function renderAccount(root) {
         </div>
       </section>
 
-      <!-- Account & Preferences -->
       <div class="stack" style="gap: var(--s-2);">
         <span class="eyebrow" style="padding-inline: 4px;">Account & Preferences</span>
         <section class="card hub-menu">
@@ -212,14 +278,13 @@ export async function renderAccount(root) {
             <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg></span>
             <span class="row-main">
               <span class="row-title">Dark Appearance</span>
-              <span class="row-meta">Switch between crisp light and dark mode</span>
+              <span class="row-meta">Switch between light and dark mode</span>
             </span>
             <input id="toggle-theme" type="checkbox" class="hub-switch" ${isDark ? "checked" : ""}>
           </label>
         </section>
       </div>
 
-      <!-- Data, Sync & Reconciliation -->
       <div class="stack" style="gap: var(--s-2);">
         <span class="eyebrow" style="padding-inline: 4px;">Data & Sync</span>
         <section class="card hub-menu">
@@ -253,7 +318,6 @@ export async function renderAccount(root) {
         </section>
       </div>
 
-      <!-- Security & Session -->
       <div class="stack" style="gap: var(--s-2);">
         <span class="eyebrow" style="padding-inline: 4px;">Security</span>
         <section class="card hub-menu">
@@ -291,7 +355,7 @@ export async function renderAccount(root) {
 
   const avatarBox = root.querySelector("#hub-avatar");
   const removeBtn = root.querySelector("#remove-avatar-btn");
-  paintAvatarElement(avatarBox, user, initial);
+  paintAvatar(avatarBox, user, initial);
 
   root.querySelector("#avatar-file-input")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
@@ -299,11 +363,9 @@ export async function renderAccount(root) {
     try {
       const dataUrl = await compressAvatarFile(file, 256);
       saveAvatar(user, dataUrl);
-      paintAvatarElement(avatarBox, user, initial);
+      paintAvatar(avatarBox, user, initial);
       if (removeBtn) removeBtn.hidden = false;
       showToast("Profile picture updated.");
-
-      // Best-effort sync to backend if supported
       api.patch("/auth/me", { avatar_url: dataUrl }).catch(() => {});
     } catch (err) {
       showToast(err.message || "Could not upload photo.");
@@ -313,7 +375,7 @@ export async function renderAccount(root) {
 
   removeBtn?.addEventListener("click", () => {
     saveAvatar(user, "");
-    paintAvatarElement(avatarBox, user, initial);
+    paintAvatar(avatarBox, user, initial);
     removeBtn.hidden = true;
     showToast("Profile picture removed.");
     api.patch("/auth/me", { avatar_url: null }).catch(() => {});
@@ -340,3 +402,5 @@ export async function renderAccount(root) {
   root.querySelector("#change-password-btn")?.addEventListener("click", openPasswordSheet);
   root.querySelector("#hub-signout-btn")?.addEventListener("click", handleSignOut);
 }
+
+export const render = renderAccount;

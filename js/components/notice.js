@@ -14,17 +14,27 @@ export function errorNotice(err) {
   if (err?.code === "not_configured") {
     return notice({
       tone: "warn",
-      title: "No backend configured",
-      body: "Set apiBase in js/config.js, or set useMocks to true to work against sample data.",
+      title: "App connection not set up",
+      body: "SyncHela isn’t connected to a server yet. Please finish setup or try again shortly.",
     });
   }
+
   if (err?.name === "ApiError") {
-    return notice({ tone: "error", title: "Something went wrong", body: err.message });
+    return notice({
+      tone: "error",
+      title: "We couldn’t complete that request",
+      body: err.message || "Something didn’t go through. Please try again.",
+    });
   }
+
   console.error(err);
+
+  const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
   return notice({
     tone: "error",
-    title: "Something went wrong",
-    body: "An unexpected error occurred. The browser console has the details.",
+    title: isOffline ? "You’re offline" : "We couldn’t load this page",
+    body: isOffline
+      ? "Check your internet connection and try again."
+      : "Something went wrong while loading this screen. Refresh the page or try again in a moment.",
   });
 }

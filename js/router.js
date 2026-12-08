@@ -100,7 +100,8 @@ export function startRouter({ outlet, titleEl, announcer, controlsEl, table = ro
       const view = await route.load();
       if (signal.aborted) return;
 
-      const result = await view.render(root, { signal, params });
+      const renderFn = view.render || view.default;
+      const result = await renderFn(root, { signal, params });
       if (signal.aborted) {
         if (typeof result === "function") result();
         return;
