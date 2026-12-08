@@ -215,7 +215,8 @@
 /* ---------- Topbar right cluster: collapsible connection dot + Settings button ---------- */
 
 .topbar-end {
-  margin-left: auto;
+  grid-column: 3;
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1588,21 +1589,30 @@ body[data-view="onboarding"] .workspace {
   color: var(--ink-2);
 }
 
+.profile-cluster {
+  grid-column: 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .profile-pill {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
   padding: 4px 12px 4px 4px;
   border-radius: var(--r-pill);
   background: var(--surface-2);
   color: var(--ink);
   text-decoration: none;
+  overflow: hidden;
+  max-width: 100%;
+  transition: padding 260ms ease, background-color 180ms ease;
 }
 
-.profile-cluster {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.profile-pill.is-collapsed {
+  padding: 4px;
 }
 
 .reconcile-dot {
@@ -1656,6 +1666,7 @@ body[data-view="onboarding"] .workspace {
   color: var(--hero-ink);
   font-size: var(--fs-sm);
   font-weight: 800;
+  flex-shrink: 0;
 }
 
 .profile-avatar--lg {
@@ -1668,6 +1679,18 @@ body[data-view="onboarding"] .workspace {
   display: flex;
   flex-direction: column;
   line-height: 1.15;
+  margin-left: var(--s-2);
+  max-width: 130px;
+  opacity: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 260ms ease, opacity 180ms ease, margin-left 260ms ease;
+}
+
+.profile-pill.is-collapsed .profile-meta {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
 }
 
 .profile-greeting {

@@ -64,6 +64,34 @@ function bindConnectionStatus() {
   });
 }
 
+function bindProfilePill() {
+  const pill = $("#profile-pill");
+  if (!pill) return;
+  let collapseTimer = null;
+
+  const syncRouteState = () => {
+    const view = document.body.dataset.view || "overview";
+    clearTimeout(collapseTimer);
+
+    if (view === "overview") {
+      pill.classList.remove("is-collapsed");
+      collapseTimer = setTimeout(() => {
+        pill.classList.add("is-collapsed");
+      }, 2500);
+    } else {
+      pill.classList.add("is-collapsed");
+    }
+  };
+
+  const observer = new MutationObserver(syncRouteState);
+  observer.observe(document.body, {
+    attributes: true,
+    attributeFilter: ["data-view"],
+  });
+
+  syncRouteState();
+}
+
 async function refreshConnection() {
   try {
     const status = await checkConnection();
@@ -250,6 +278,7 @@ async function boot() {
   if (brandEl) brandEl.textContent = appName;
 
   bindConnectionStatus();
+  bindProfilePill();
   setupIdleAutoLogout();
   setupNavScrollBehavior();
 
