@@ -323,7 +323,13 @@ async function boot() {
   subscribe(paintAuth);
   window.addEventListener("avatar:updated", () => paintProfile(getState().user));
 
-  setState({ user: await fetchSession() });
+  let sessionUser = null;
+  try {
+    sessionUser = await fetchSession();
+  } catch (err) {
+    console.error("Session check failed:", err);
+  }
+  setState({ user: sessionUser });
   paintAuth(getState());
   refreshReconcileDot();
 
