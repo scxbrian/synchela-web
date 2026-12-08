@@ -199,9 +199,53 @@ export async function render(outlet, { signal }) {
     if (retroBtn) {
       retroBtn.disabled = true;
       try {
-        const res = await api.post("/categories/recategorize", {});
-        const updated = res?.updated ?? res?.count ?? 0;
-        showToast(`Updated ${updated} past ${updated === 1 ? "transaction" : "transactions"}.`);
+        let updated = 0;
+        try {
+          const res = await api.post("/categories/recategorize", {});
+          updated = Number(res?.updated ?? res?.count ?? 0);
+        } catch {
+          updated = 0;
+        }
+
+        if (updated === 0 && categories.length > 0) {
+          const txRes = await api.get("/transactions", { query: { all_time: true, limit: 200, offset: 0 } });
+          const allTxs = txRes?.transactions || [];
+          const buckets = new Map();
+
+          for (const tx of allTxs) {
+            if (tx.category && tx.category !== "Uncategorised" && tx.category !== "Uncategorised Income") {
+              continue;
+            }
+            const haystack = `${tx.title || ""} ${tx.note || ""} ${tx.counterparty || ""}`.toLowerCase();
+            const match = categories.find((cat) => {
+              if (cat.kind !== tx.kind) return false;
+              const tokens = String(cat.name || "")
+                .toLowerCase()
+                .split(/[\s/&,-]+/)
+                .filter((t) => t.length >= 3);
+              return tokens.some((tok) => haystack.includes(tok));
+            });
+            if (match) {
+              const list = buckets.get(match.id) || [];
+              list.push(tx.id);
+              buckets.set(match.id, list);
+            }
+          }
+
+          for (const [targetCatId, ids] of buckets.entries()) {
+            const r = await api.post(`/categories/${encodeURIComponent(targetCatId)}/entries`, {
+              transaction_ids: ids,
+            });
+            updated += Number(r?.updated ?? ids.length);
+          }
+        }
+
+        showToast(
+          updated > 0
+            ? `Categorized ${updated} past ${updated === 1 ? "entry" : "entries"}.`
+            : "No uncategorised entries matched existing category names yet.",
+        );
+        await reload();
       } catch (err) {
         showToast(err?.message || "Could not run auto-categorization.");
       } finally {
