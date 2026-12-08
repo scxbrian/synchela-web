@@ -5,6 +5,7 @@ import { showToast } from "./toast.js";
 import { trackImportJob } from "../lib/import-jobs.js";
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
+const QUICK_AMOUNTS = [100, 500, 1000, 5000];
 
 const KINDS = [
   ["expense", "Expense"],
@@ -346,6 +347,15 @@ export async function openEntrySheet(prefill = {}) {
               <input class="input" name="amount" type="number" step="0.01" min="0.01"
                      inputmode="decimal" placeholder="0.00" value="${draft.amount}" required>
             </label>
+            <div class="chips" role="group" aria-label="Quick amounts">
+              ${QUICK_AMOUNTS.map(
+                (amt) => html`
+                  <button type="button" class="chip-btn" data-quick-add="${amt}">
+                    +${amt.toLocaleString("en-KE")}
+                  </button>
+                `,
+              )}
+            </div>
 
             <label class="field">
               <span>${isTransfer ? "Description" : "Title / Payee"}</span>
@@ -432,6 +442,17 @@ export async function openEntrySheet(prefill = {}) {
     const form = sheet.querySelector("#entry-form");
     const errEl = sheet.querySelector("#entry-err");
     const submitBtn = sheet.querySelector("#entry-submit");
+
+    sheet.querySelectorAll("[data-quick-add]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const addVal = Number(btn.dataset.quickAdd) || 0;
+        const curVal = Number(form?.elements.amount?.value) || 0;
+        if (form?.elements.amount) {
+          form.elements.amount.value = String(curVal + addVal);
+          draft.amount = form.elements.amount.value;
+        }
+      });
+    });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();

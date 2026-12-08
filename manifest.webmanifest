@@ -1,0 +1,17 @@
+{
+  "name": "SyncHela",
+  "short_name": "SyncHela",
+  "start_url": "/#overview",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d110f",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "assets/sentisvg.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

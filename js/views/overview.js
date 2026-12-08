@@ -11,6 +11,7 @@ import { openEntrySheet } from "../components/entry-sheet.js";
 import { openTxDetailSheet } from "../components/tx-detail-sheet.js";
 import { showToast } from "../components/toast.js";
 import { mountMonthNav, mountPeriodStepper } from "../components/month-nav.js";
+import { providerSlug } from "../lib/animate-number.js";
 
 const ACCOUNT_ICONS = { mpesa: "phone", bank: "bank", cash: "cash", savings: "wallet" };
 const ACCOUNT_TYPE_LABELS = {
@@ -492,6 +493,7 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
           const isSelected = selectedId === String(a.id);
           const delta = accountDeltas.get(String(a.id)) || 0;
           const trendDir = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+          const provider = providerSlug(a.name || a.subtype || a.type);
 
           return html`
             <div
@@ -502,7 +504,7 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
               aria-pressed="${isSelected}"
             >
               <div class="account-tile-top">
-                <span class="account-tile-icon" data-type="${a.type || "wallet"}">
+                <span class="account-tile-icon tile" data-type="${a.type || "wallet"}" data-provider="${provider}">
                   ${icon(ACCOUNT_ICONS[a.type] ?? "wallet")}
                 </span>
                 <span class="account-tile-name">${a.name}</span>

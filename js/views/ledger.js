@@ -6,6 +6,7 @@ import { formatDayLong, formatRange, todayISO } from "../lib/dates.js";
 import { errorNotice, notice } from "../components/notice.js";
 import { transactionRow } from "../components/transaction-row.js";
 import { mountPeriodStepper } from "../components/month-nav.js";
+import { openEntrySheet } from "../components/entry-sheet.js";
 
 export const PAGE_SIZE = 50;
 export const KINDS = [
@@ -47,6 +48,17 @@ export function groupByDay(rows) {
     else groups.push({ day: row.occurred_on, rows: [row] });
   }
   return groups;
+}
+
+function groupNetMinor(dayRows) {
+  let net = 0;
+  for (const r of dayRows || []) {
+    const amt = Number(r.amount_minor || 0);
+    const fee = Number(r.fee_minor || 0);
+    if (r.kind === "income") net += amt - fee;
+    else if (r.kind === "expense") net -= amt + fee;
+  }
+  return net;
 }
 
 function isUncategorisedExpense(row) {
@@ -183,16 +195,51 @@ export function render(outlet, { signal }) {
 
     if (visibleRows.length === 0) {
       const filtered = filters.kind !== "all" || hasSearch;
-      setHTML(listEl, notice({
-        title: filtered ? "Nothing matches" : "Nothing recorded in this period",
-        body: filtered ? "Try a different search or filter." : "Transactions appear here as they are recorded.",
-      }));
+      setHTML(
+        listEl,
+        html`
+          ${notice({
+            title: filtered ? "Nothing matches" : "Nothing recorded in this period",
+            body: filtered
+              ? "Try a different search or filter."
+              : "Transactions appear here as they are recorded.",
+          })}
+          ${!filtered
+            ? html`
+                <div style="margin-top: var(--s-3);">
+                  <button type="button" id="ledger-empty-add" class="btn btn-primary btn-block">
+                    Record entry
+                  </button>
+                </div>
+              `
+            : ""}
+        `,
+      );
+      listEl.querySelector("#ledger-empty-add")?.addEventListener("click", () => {
+        openEntrySheet({ onSaved: () => load(true) });
+      });
     } else {
-      setHTML(listEl, html`${groupByDay(visibleRows).map((group) => html`
-        <section class="day">
-          <h3 class="day-title">${formatDayLong(group.day)}</h3>
-          <ul class="rows">${group.rows.map(transactionRow)}</ul>
-        </section>`)}`);
+      setHTML(
+        listEl,
+        html`${groupByDay(visibleRows).map((group) => {
+          const net = groupNetMinor(group.rows);
+          const netLabel =
+            net === 0
+              ? ""
+              : `${net > 0 ? "+" : "-"}${formatKES(Math.abs(net), { cents: false })}`;
+          return html`
+            <section class="day">
+              <div class="day-head" style="display:flex;align-items:baseline;justify-content:space-between;gap:var(--s-2);">
+                <h3 class="day-title">${formatDayLong(group.day)}</h3>
+                ${netLabel
+                  ? html`<span class="eyebrow num" data-tone="${net > 0 ? "pos" : "neg"}">${netLabel}</span>`
+                  : ""}
+              </div>
+              <ul class="rows">${group.rows.map(transactionRow)}</ul>
+            </section>
+          `;
+        })}`,
+      );
     }
     listEl.removeAttribute("aria-busy");
     moreEl.hidden = rows.length >= total;
