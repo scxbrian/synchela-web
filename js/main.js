@@ -30,17 +30,22 @@ function bindConnectionStatus() {
   const el = $("#conn-status");
   if (!el) return;
   let collapseTimer = null;
+  let lastPainted = null;
 
-  const showAndCollapse = (connection) => {
-    const label = STATUS_LABELS[connection] ?? connection;
-    el.dataset.state = connection;
+  const showAndCollapse = (connection, forceExpand = false) => {
+    const state = connection || "unknown";
+    if (!forceExpand && state === lastPainted) return;
+    lastPainted = state;
+
+    const label = STATUS_LABELS[state] ?? state;
+    el.dataset.state = state;
     el.title = label;
     el.setAttribute("aria-label", `Server status: ${label}`);
     el.innerHTML = `<span class="conn-label">${label}</span>`;
     el.classList.remove("is-collapsed");
 
     clearTimeout(collapseTimer);
-    if (connection !== "unknown") {
+    if (state !== "unknown") {
       collapseTimer = setTimeout(() => {
         el.classList.add("is-collapsed");
       }, 2500);
@@ -48,15 +53,24 @@ function bindConnectionStatus() {
   };
 
   el.addEventListener("click", () => {
-    showAndCollapse(el.dataset.state || "unknown");
+    showAndCollapse(el.dataset.state || "unknown", true);
   });
 
-  showAndCollapse(getState().connection);
-  subscribe(({ connection }) => {
-    if (connection !== el.dataset.state) {
-      showAndCollapse(connection);
+  showAndCollapse(getState().connection, true);
+  subscribe((state, changed) => {
+    if (!changed || changed.includes("connection")) {
+      showAndCollapse(state.connection, false);
     }
   });
+}
+
+async function refreshConnection() {
+  try {
+    const status = await checkConnection();
+    setState({ connection: status || "offline" });
+  } catch {
+    setState({ connection: "offline" });
+  }
 }
 
 export async function handleSignOut() {
