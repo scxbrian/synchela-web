@@ -44,7 +44,11 @@ function openCreateCategorySheet(kind, onCreated) {
     `,
   );
 
-  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  const close = () => {
+    if (typeof sheet.close === "function" && sheet.open) sheet.close();
+    else sheet.removeAttribute("open");
+  };
+  sheet.querySelector("[data-close]")?.addEventListener("click", close);
 
   const form = sheet.querySelector("#sheet-cat-form");
   const errEl = sheet.querySelector("#sheet-cat-err");
@@ -65,7 +69,7 @@ function openCreateCategorySheet(kind, onCreated) {
     try {
       await api.post("/accounts", { name, kind });
       showToast(`Created "${name}".`);
-      sheet.close();
+      close();
       await onCreated?.();
     } catch (err) {
       errEl.textContent = err?.message || "Could not create category.";
@@ -75,7 +79,8 @@ function openCreateCategorySheet(kind, onCreated) {
     }
   });
 
-  sheet.showModal();
+  if (typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
+  else sheet.setAttribute("open", "");
   sheet.querySelector("input[name='name']")?.focus();
 }
 
@@ -194,7 +199,7 @@ export async function render(outlet, { signal }) {
 
   paint();
 
-  outlet.addEventListener("click", async (e) => {
+  const onClick = async (e) => {
     const retroBtn = e.target.closest("#retro-cat-btn");
     if (retroBtn) {
       retroBtn.disabled = true;
@@ -272,5 +277,7 @@ export async function render(outlet, { signal }) {
     if (tile) {
       location.hash = `#category/${encodeURIComponent(tile.dataset.catId)}`;
     }
-  });
+  };
+
+  outlet.addEventListener("click", onClick, { signal });
 }
