@@ -7,9 +7,11 @@ import { getState, setState, subscribe } from "./state.js";
 import { startRouter } from "./router.js";
 import { api } from "./api/client.js";
 import { resumeImportJobs } from "./lib/import-jobs.js";
+import { paintAvatarElement } from "./lib/avatar.js";
 
 const IDLE_LIMIT_MS = 15 * 60 * 1000;
 const LAST_ACTIVE_KEY = "synchela_last_active";
+const PRIVACY_KEY = "synchela_hide_balances";
 
 const STATUS_LABELS = {
   unknown: "Checking…",
@@ -193,7 +195,9 @@ function paintProfile(user) {
   const firstName = fullName.split(/\s+/)[0];
   nameEl.textContent = firstName;
   if (greetEl) greetEl.textContent = greetingForHour();
-  avatarEl.textContent = (firstName[0] || "S").toUpperCase();
+
+  const initial = (firstName[0] || "S").toUpperCase();
+  paintAvatarElement(avatarEl, user, initial);
 }
 
 async function refreshReconcileDot() {
@@ -277,6 +281,14 @@ async function boot() {
   const brandEl = document.querySelector(".brand-name");
   if (brandEl) brandEl.textContent = appName;
 
+  try {
+    if (localStorage.getItem(PRIVACY_KEY) === "1") {
+      document.body.classList.add("hide-balances");
+    }
+  } catch {
+    /* ignore */
+  }
+
   bindConnectionStatus();
   bindProfilePill();
   setupIdleAutoLogout();
@@ -288,6 +300,7 @@ async function boot() {
     paintProfile(user);
   };
   subscribe(paintAuth);
+  window.addEventListener("avatar:updated", () => paintProfile(getState().user));
 
   setState({ user: await fetchSession() });
   paintAuth(getState());

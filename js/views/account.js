@@ -1,248 +1,342 @@
-import { $, html, setHTML } from "../lib/dom.js";
-import { api } from "../api/client.js";
-import { signOut } from "../api/auth.js";
 import { getState, setState } from "../state.js";
+import { api } from "../api/client.js";
+import { handleSignOut } from "../main.js";
 import { showToast } from "../components/toast.js";
-import { icon } from "../components/icon.js";
+import {
+  compressAvatarFile,
+  getSavedAvatar,
+  paintAvatarElement,
+  saveAvatar,
+} from "../lib/avatar.js";
 
-const AVATAR_KEY_PREFIX = "synchela_avatar_";
+const PRIVACY_KEY = "synchela_hide_balances";
 
-function getStoredAvatar(userId) {
-  if (!userId) return null;
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getTheme() {
+  return document.documentElement.dataset.theme || "light";
+}
+
+function setTheme(next) {
+  document.documentElement.dataset.theme = next;
   try {
-    return localStorage.getItem(`${AVATAR_KEY_PREFIX}${userId}`);
+    localStorage.setItem("synchela_theme", next);
   } catch {
-    return null;
+    /* ignore */
   }
 }
 
-function setStoredAvatar(userId, dataUrl) {
-  if (!userId) return;
-  try {
-    if (dataUrl) localStorage.setItem(`${AVATAR_KEY_PREFIX}${userId}`, dataUrl);
-    else localStorage.removeItem(`${AVATAR_KEY_PREFIX}${userId}`);
-  } catch {
-    /* storage quota or private browsing */
-  }
-}
+function openNameSheet(user, onSaved) {
+  const sheet = document.getElementById("sheet");
+  if (!sheet) return;
+  const current = user?.display_name || "";
 
-function resizeImageToDataUrl(file, maxSize = 256) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read image."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Invalid image file."));
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/webp", 0.85));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+  sheet.innerHTML = `
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 class="sheet-title">Edit Display Name</h2>
+        <button type="button" class="sheet-close" data-close>Close</button>
+      </div>
+      <form id="edit-name-form" class="stack" style="margin-top: var(--s-4);">
+        <label class="field">
+          <span>Display name</span>
+          <input class="input" type="text" name="display_name" value="${esc(current)}" maxlength="60" required placeholder="e.g. Brian Kennedy">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Save Name</button>
+      </form>
+    </div>
+  `;
+
+  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  sheet.querySelector("#edit-name-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector("button[type='submit']");
+    const displayName = e.target.display_name.value.trim();
+    if (!displayName) return;
+
+    btn.disabled = true;
+    try {
+      const updated = await api.patch("/auth/me", { display_name: displayName });
+      setState({ user: { ...user, ...(updated || {}), display_name: displayName } });
+      showToast("Name updated.");
+      sheet.close();
+      onSaved?.();
+    } catch {
+      // Fallback if backend endpoint differs
+      setState({ user: { ...user, display_name: displayName } });
+      showToast("Name updated locally.");
+      sheet.close();
+      onSaved?.();
+    } finally {
+      btn.disabled = false;
+    }
   });
+
+  sheet.showModal();
 }
 
-function openDeleteAccountSheet({ onConfirm }) {
-  const sheet = $("#sheet");
+function openPasswordSheet() {
+  const sheet = document.getElementById("sheet");
   if (!sheet) return;
 
-  setHTML(
-    sheet,
-    html`
-      <div class="legal-sheet">
-        <div class="legal-sheet-head">
-          <div>
-            <h2 class="legal-sheet-title">Delete account</h2>
-            <p class="legal-sheet-meta">Permanent account erasure</p>
-          </div>
-          <button type="button" id="delete-sheet-cancel" class="sheet-close">Cancel</button>
-        </div>
-
-        <div class="legal-sheet-body">
-          <p>
-            This permanently deletes your <strong>SyncHela</strong> profile, login credentials, SMS forwarder key,
-            and all financial records. This action cannot be undone.
-          </p>
-          <p>
-            If you only want to clear your transactions and redo statement uploads, use
-            <strong>Reset financial data</strong> inside <a href="#settings" id="switch-to-settings-link">Settings</a> instead.
-          </p>
-
-          <label class="ref-field" style="margin-top:12px;">
-            <span>Type <strong>DELETE</strong> to confirm</span>
-            <input
-              id="delete-confirm-input"
-              class="ref-input"
-              type="text"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              placeholder="DELETE"
-            />
-          </label>
-
-          <button
-            type="button"
-            id="delete-confirm-submit"
-            class="btn btn-danger btn-block"
-            style="margin-top:16px;"
-            disabled
-          >
-            Delete account forever
-          </button>
-        </div>
+  sheet.innerHTML = `
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 class="sheet-title">Change Password</h2>
+        <button type="button" class="sheet-close" data-close>Close</button>
       </div>
-    `,
-  );
+      <form id="change-pw-form" class="stack" style="margin-top: var(--s-4);">
+        <div id="pw-error" class="form-error" hidden></div>
+        <label class="field">
+          <span>Current password</span>
+          <input class="input" type="password" name="current_password" autocomplete="current-password" required>
+        </label>
+        <label class="field">
+          <span>New password</span>
+          <input class="input" type="password" name="new_password" autocomplete="new-password" minlength="8" required>
+          <span class="field-hint">At least 8 characters.</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Update Password</button>
+      </form>
+    </div>
+  `;
 
-  const input = sheet.querySelector("#delete-confirm-input");
-  const submit = sheet.querySelector("#delete-confirm-submit");
+  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  sheet.querySelector("#change-pw-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = sheet.querySelector("#pw-error");
+    const btn = e.target.querySelector("button[type='submit']");
+    errEl.hidden = true;
+    btn.disabled = true;
 
-  sheet.querySelector("#delete-sheet-cancel")?.addEventListener("click", () => sheet.close());
-  sheet.querySelector("#switch-to-settings-link")?.addEventListener("click", () => sheet.close());
-
-  input?.addEventListener("input", () => {
-    if (submit) submit.disabled = input.value.trim().toUpperCase() !== "DELETE";
-  });
-
-  submit?.addEventListener("click", async () => {
-    submit.disabled = true;
-    submit.textContent = "Deleting account…";
     try {
-      await onConfirm();
+      await api.post("/auth/change-password", {
+        current_password: e.target.current_password.value,
+        new_password: e.target.new_password.value,
+      });
+      showToast("Password updated.");
       sheet.close();
     } catch (err) {
-      showToast(err?.message || "Could not delete account.");
-      submit.disabled = false;
-      submit.textContent = "Delete account forever";
+      errEl.textContent = err?.message || "Could not update password.";
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
     }
   });
 
-  if (!sheet.open) sheet.showModal();
-  input?.focus();
+  sheet.showModal();
 }
 
-export async function render(outlet, { signal } = {}) {
-  const user = getState().user;
-  const fullName = (user?.display_name || user?.email || "Account").trim();
-  const initial = (fullName[0] || "B").toUpperCase();
-  const email = user?.email || "";
-  const avatarUrl = user?.avatar_url || getStoredAvatar(user?.id);
+export async function renderAccount(root) {
+  const user = getState().user || {};
+  const fullName = (user.display_name || user.email || "Account").trim();
+  const initial = (fullName[0] || "S").toUpperCase();
+  const hasPhoto = Boolean(getSavedAvatar(user));
+  const isDark = getTheme() === "dark";
+  const hideBalances = localStorage.getItem(PRIVACY_KEY) === "1";
 
-  if (signal?.aborted) return;
+  let mismatchCount = 0;
+  try {
+    const rec = await api.get("/reconcile");
+    mismatchCount = (rec?.providers || []).reduce(
+      (sum, p) => sum + (Array.isArray(p.mismatches) ? p.mismatches.length : 0),
+      0,
+    );
+  } catch {
+    mismatchCount = 0;
+  }
 
-  setHTML(
-    outlet,
-    html`
-      <div class="stack">
-        <header class="tx-topbar">
-          <div class="tx-topbar-left">
-            <div>
-              <h1 class="tx-topbar-title">Account</h1>
-              <p class="eyebrow">Profile identity, photo, and account lifecycle</p>
-            </div>
-          </div>
-        </header>
-
-        <section class="card hub-profile" aria-label="Profile">
-          <div class="hub-profile-head">
-            <label
-              for="avatar-file-input"
-              class="hub-avatar"
-              title="Change profile photo"
-              style="cursor:pointer;overflow:hidden;position:relative;"
-            >
-              ${avatarUrl
-                ? html`<img src="${avatarUrl}" alt="${fullName}" style="width:100%;height:100%;object-fit:cover;" />`
-                : initial}
+  root.innerHTML = `
+    <div class="stack">
+      <!-- Profile Header Card -->
+      <section class="card hub-profile">
+        <div class="hub-profile-head">
+          <div class="hub-avatar-wrap">
+            <div id="hub-avatar" class="hub-avatar" aria-hidden="true">${esc(initial)}</div>
+            <label class="hub-avatar-edit" title="Upload profile photo" aria-label="Upload profile photo">
+              <svg class="icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+              <input id="avatar-file-input" type="file" accept="image/*" hidden>
             </label>
-            <input type="file" id="avatar-file-input" accept="image/*" hidden />
-
-            <div class="row-main">
-              <h2 class="hub-name">${fullName}</h2>
-              <p class="row-meta">${email || "Personal ledger"}</p>
-              <div style="display:flex;gap:12px;margin-top:4px;">
-                <label for="avatar-file-input" class="ref-inline-link" style="font-size:12px;">
-                  ${avatarUrl ? "Change photo" : "Upload photo"}
-                </label>
-                ${avatarUrl
-                  ? html`<button type="button" id="avatar-remove-btn" class="ref-inline-link" style="font-size:12px;color:var(--ink-3);">Remove</button>`
-                  : ""}
-              </div>
-            </div>
           </div>
-        </section>
 
-        <section class="card hub-menu" aria-label="Account session and deletion">
-          <button type="button" id="hub-logout-btn" class="hub-row hub-row--btn">
-            <span class="tile tile--circle" data-cat-tone="brown">${icon("logout")}</span>
+          <div class="row-main">
+            <div class="hub-name" id="hub-display-name">${esc(fullName)}</div>
+            <div class="row-meta">${esc(user.email || "Signed in")}</div>
+          </div>
+
+          <button type="button" id="edit-name-btn" class="btn btn-soft" style="height: 36px; padding: 0 14px; font-size: var(--fs-xs);">
+            Edit
+          </button>
+        </div>
+
+        <div class="hub-avatar-actions">
+          <label for="avatar-file-input" class="hub-pill-action">Change photo</label>
+          <button type="button" id="remove-avatar-btn" class="hub-pill-action hub-pill-action--danger" ${hasPhoto ? "" : "hidden"}>
+            Remove photo
+          </button>
+        </div>
+      </section>
+
+      <!-- Account & Preferences -->
+      <div class="stack" style="gap: var(--s-2);">
+        <span class="eyebrow" style="padding-inline: 4px;">Account & Preferences</span>
+        <section class="card hub-menu">
+          <div class="hub-row">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#wallet"></use></svg></span>
             <span class="row-main">
-              <span class="row-title">Log out</span>
-              <span class="row-meta">End current session on this device</span>
+              <span class="row-title">Primary Currency</span>
+              <span class="row-meta">Kenyan Shilling (KES)</span>
             </span>
+            <span class="chip" data-tone="flat">KES</span>
+          </div>
+
+          <label class="hub-row" style="cursor: pointer;">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#eye"></use></svg></span>
+            <span class="row-main">
+              <span class="row-title">Hide Balances on Home</span>
+              <span class="row-meta">Mask net worth and wallet totals in public</span>
+            </span>
+            <input id="toggle-privacy" type="checkbox" class="hub-switch" ${hideBalances ? "checked" : ""}>
+          </label>
+
+          <label class="hub-row" style="cursor: pointer;">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg></span>
+            <span class="row-main">
+              <span class="row-title">Dark Appearance</span>
+              <span class="row-meta">Switch between crisp light and dark mode</span>
+            </span>
+            <input id="toggle-theme" type="checkbox" class="hub-switch" ${isDark ? "checked" : ""}>
+          </label>
+        </section>
+      </div>
+
+      <!-- Data, Sync & Reconciliation -->
+      <div class="stack" style="gap: var(--s-2);">
+        <span class="eyebrow" style="padding-inline: 4px;">Data & Sync</span>
+        <section class="card hub-menu">
+          <a href="#reconcile" class="hub-row">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#check"></use></svg></span>
+            <span class="row-main">
+              <span class="row-title">Reconcile Balances</span>
+              <span class="row-meta">Compare SMS & statement totals with wallets</span>
+            </span>
+            ${mismatchCount > 0 ? `<span class="hub-badge">${mismatchCount}</span>` : ""}
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
+
+          <a href="#import" class="hub-row">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#upload"></use></svg></span>
+            <span class="row-main">
+              <span class="row-title">Import Statements</span>
+              <span class="row-meta">Upload M-Pesa or bank PDF statements</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
+
+          <a href="#settings" class="hub-row">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#tag"></use></svg></span>
+            <span class="row-main">
+              <span class="row-title">Automation & App Settings</span>
+              <span class="row-meta">API tokens, SMS capture & sync preferences</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
+        </section>
+      </div>
+
+      <!-- Security & Session -->
+      <div class="stack" style="gap: var(--s-2);">
+        <span class="eyebrow" style="padding-inline: 4px;">Security</span>
+        <section class="card hub-menu">
+          <button type="button" id="change-password-btn" class="hub-row hub-row--btn">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#lock"></use></svg></span>
+            <span class="row-main">
+              <span class="row-title">Change Password</span>
+              <span class="row-meta">Update your SyncHela login password</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
           </button>
 
-          <button type="button" id="account-delete-btn" class="hub-row hub-row--btn">
-            <span class="tile tile--circle" data-cat-tone="coral">${icon("logout")}</span>
+          <div class="hub-row">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#shield"></use></svg></span>
             <span class="row-main">
-              <span class="row-title" style="color:var(--neg-ink);">Delete account</span>
-              <span class="row-meta">Permanently erase your profile, login, and all records</span>
+              <span class="row-title">Auto-Lock Timeout</span>
+              <span class="row-meta">Automatically signs out after 15 mins idle</span>
+            </span>
+            <span class="chip" data-tone="pos">Active</span>
+          </div>
+
+          <button type="button" id="hub-signout-btn" class="hub-row hub-row--btn hub-row--inset" style="color: var(--neg-ink);">
+            <span class="tile" style="background: var(--neg-wash); color: var(--neg-ink);">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#logout"></use></svg>
+            </span>
+            <span class="row-main">
+              <span class="row-title">Sign Out</span>
+              <span class="row-meta">End your current session on this device</span>
             </span>
           </button>
         </section>
       </div>
-    `,
-  );
+    </div>
+  `;
 
-  const fileInput = outlet.querySelector("#avatar-file-input");
-  const removeAvatarBtn = outlet.querySelector("#avatar-remove-btn");
-  const logoutBtn = outlet.querySelector("#hub-logout-btn");
-  const deleteBtn = outlet.querySelector("#account-delete-btn");
+  const avatarBox = root.querySelector("#hub-avatar");
+  const removeBtn = root.querySelector("#remove-avatar-btn");
+  paintAvatarElement(avatarBox, user, initial);
 
-  fileInput?.addEventListener("change", async () => {
-    const file = fileInput.files?.[0];
+  root.querySelector("#avatar-file-input")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await resizeImageToDataUrl(file, 256);
-      setStoredAvatar(user?.id, dataUrl);
-      showToast("Profile photo updated.");
-      await render(outlet, { signal });
+      const dataUrl = await compressAvatarFile(file, 256);
+      saveAvatar(user, dataUrl);
+      paintAvatarElement(avatarBox, user, initial);
+      if (removeBtn) removeBtn.hidden = false;
+      showToast("Profile picture updated.");
+
+      // Best-effort sync to backend if supported
+      api.patch("/auth/me", { avatar_url: dataUrl }).catch(() => {});
     } catch (err) {
-      showToast(err?.message || "Could not update profile photo.");
+      showToast(err.message || "Could not upload photo.");
     }
+    e.target.value = "";
   });
 
-  removeAvatarBtn?.addEventListener("click", async () => {
-    setStoredAvatar(user?.id, null);
-    showToast("Profile photo removed.");
-    await render(outlet, { signal });
+  removeBtn?.addEventListener("click", () => {
+    saveAvatar(user, "");
+    paintAvatarElement(avatarBox, user, initial);
+    removeBtn.hidden = true;
+    showToast("Profile picture removed.");
+    api.patch("/auth/me", { avatar_url: null }).catch(() => {});
   });
 
-  logoutBtn?.addEventListener("click", async () => {
-    logoutBtn.disabled = true;
+  root.querySelector("#edit-name-btn")?.addEventListener("click", () => {
+    openNameSheet(getState().user, () => renderAccount(root));
+  });
+
+  root.querySelector("#toggle-privacy")?.addEventListener("change", (e) => {
     try {
-      await signOut();
-      setState({ user: null });
-    } catch (err) {
-      showToast(err?.message || "Could not log out.");
-      logoutBtn.disabled = false;
+      localStorage.setItem(PRIVACY_KEY, e.target.checked ? "1" : "0");
+    } catch {
+      /* ignore */
     }
+    document.body.classList.toggle("hide-balances", e.target.checked);
+    showToast(e.target.checked ? "Balances hidden." : "Balances visible.");
   });
 
-  deleteBtn?.addEventListener("click", () => {
-    openDeleteAccountSheet({
-      onConfirm: async () => {
-        await api.delete("/auth/me");
-        setStoredAvatar(user?.id, null);
-        showToast("Account deleted.");
-        setState({ user: null });
-      },
-    });
+  root.querySelector("#toggle-theme")?.addEventListener("change", (e) => {
+    setTheme(e.target.checked ? "dark" : "light");
   });
+
+  root.querySelector("#change-password-btn")?.addEventListener("click", openPasswordSheet);
+  root.querySelector("#hub-signout-btn")?.addEventListener("click", handleSignOut);
 }
