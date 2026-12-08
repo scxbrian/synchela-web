@@ -109,7 +109,8 @@ a.hub-row:active,
 .hero-value,
 .account-tile-amount,
 .stat-value,
-.tx-amount {
+.tx-amount,
+.cat-tile-meta {
   font-variant-numeric: tabular-nums;
 }
 
@@ -140,7 +141,7 @@ a.hub-row:active,
   color: #f87171;
 }
 
-/* 8. Spacious 2-column x 3-row Category Grid */
+/* 8. Spacious 2-column x 3-row Category & Budget Grid */
 .cat-section-head {
   display: flex;
   align-items: center;
@@ -172,7 +173,7 @@ a.hub-row:active,
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 12px 12px;
+  padding: 12px;
   border-radius: var(--r-lg, 16px);
   background: var(--surface-2, var(--surface));
   border: 1px solid var(--line);
@@ -181,6 +182,20 @@ a.hub-row:active,
   text-align: left;
   min-width: 0;
   cursor: pointer;
+}
+
+.cat-tile--budget {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.cat-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
 }
 
 .cat-tile:hover {
@@ -233,7 +248,85 @@ a.hub-row:active,
   font-weight: 700;
 }
 
-/* 9. Respect user reduced-motion accessibility setting */
+.budget-tile-meter {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.budget-tile-bar {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.budget-tile-status {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 9. Picker Spacing & Separation in Category Detail */
+.cat-picker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-lg, 16px);
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line);
+}
+
+.cat-pick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.cat-pick-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cat-pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cat-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.cat-pick-row .amount {
+  font-weight: 700;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* 10. Respect user reduced-motion accessibility setting */
 @media (prefers-reduced-motion: reduce) {
   .view-root,
   .view-root .stack > * {

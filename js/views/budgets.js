@@ -11,33 +11,129 @@ function statusMeta(item) {
   if (item.status === "exceeded") {
     return {
       badge: "100%+ Exceeded",
-      tone: "neg",
-      barClass: "budget-bar--exceeded",
+      barColor: "var(--neg, #dc2626)",
       widthPct: 100,
     };
   }
   if (item.status === "warning") {
     return {
       badge: `${item.pct_used}% · 80% Alert`,
-      tone: "warn",
-      barClass: "budget-bar--warning",
+      barColor: "var(--warn, #d97706)",
       widthPct: Math.min(100, Math.max(0, Number(item.pct_used || 0))),
     };
   }
   if (item.status === "ok") {
     return {
       badge: `${item.pct_used}% used`,
-      tone: "pos",
-      barClass: "budget-bar--ok",
+      barColor: "var(--accent, #16a34a)",
       widthPct: Math.min(100, Math.max(0, Number(item.pct_used || 0))),
     };
   }
   return {
-    badge: "No limit set",
-    tone: "",
-    barClass: "budget-bar--unset",
+    badge: "No limit",
+    barColor: "var(--accent, #16a34a)",
     widthPct: 0,
   };
+}
+
+function openCreateExpenseCategorySheet({ onCreated } = {}) {
+  const sheet = $("#sheet");
+  if (!sheet) return;
+
+  setHTML(
+    sheet,
+    html`
+      <div class="sheet-body stack">
+        <div class="sheet-head">
+          <h2 class="sheet-title">New expense category</h2>
+          <button type="button" id="sheet-close" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+        <form id="create-exp-cat-form" class="stack" novalidate>
+          <label class="field">
+            <span>Category name</span>
+            <input
+              class="input"
+              name="name"
+              type="text"
+              maxlength="40"
+              placeholder="e.g. Groceries, Matatu & Fuel, Utilities"
+              required
+            >
+          </label>
+          <label class="field">
+            <span>Monthly budget (KES, optional)</span>
+            <input
+              class="input"
+              name="limit_kes"
+              type="number"
+              step="1"
+              min="1"
+              inputmode="numeric"
+              placeholder="e.g. 10000"
+            >
+          </label>
+          <p id="create-exp-cat-err" class="form-error" role="alert" hidden></p>
+          <button type="submit" id="create-exp-cat-submit" class="btn btn-primary btn-block">
+            Create category
+          </button>
+        </form>
+      </div>
+    `,
+  );
+
+  if (typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
+  else sheet.setAttribute("open", "");
+
+  const close = () => {
+    if (typeof sheet.close === "function" && sheet.open) sheet.close();
+    else sheet.removeAttribute("open");
+  };
+  sheet.querySelector("#sheet-close")?.addEventListener("click", close);
+
+  const form = sheet.querySelector("#create-exp-cat-form");
+  const errEl = sheet.querySelector("#create-exp-cat-err");
+  const submitBtn = sheet.querySelector("#create-exp-cat-submit");
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = (form.elements.name.value || "").trim();
+    const rawLimit = (form.elements.limit_kes.value || "").trim();
+    const limitMinor = rawLimit ? toMinor(rawLimit) : 0;
+
+    if (!name) {
+      errEl.textContent = "Enter a category name.";
+      errEl.hidden = false;
+      return;
+    }
+    if (rawLimit && (!limitMinor || limitMinor <= 0)) {
+      errEl.textContent = "Enter a valid monthly budget greater than KES 0.";
+      errEl.hidden = false;
+      return;
+    }
+
+    errEl.hidden = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Creating…";
+
+    try {
+      const created = await api.post("/accounts", { name, kind: "expense" });
+      const newId = created?.id || created?.account?.id;
+      if (newId && limitMinor > 0) {
+        await api.put(`/budgets/${encodeURIComponent(newId)}`, { limit_minor: limitMinor });
+      }
+      close();
+      showToast(`Created "${name}".`);
+      if (typeof onCreated === "function") onCreated();
+    } catch (err) {
+      errEl.textContent = err?.message || "Could not create expense category.";
+      errEl.hidden = false;
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Create category";
+    }
+  });
+
+  sheet.querySelector("input[name='name']")?.focus();
 }
 
 function openBudgetSheet(item, monthLabel, { onSaved } = {}) {
@@ -212,7 +308,7 @@ export async function render(outlet, { signal }) {
     }
     if (signal.aborted) return;
 
-    const items = data.budgets || [];
+    const items = (data.budgets || []).slice(0, 6); // 2 columns x 3 rows max (6 tiles)
     const byId = new Map(items.map((b) => [String(b.category_id), b]));
     const budgetedCount = items.filter((b) => b.limit_minor != null).length;
 
@@ -245,70 +341,75 @@ export async function render(outlet, { signal }) {
           ${alertsBanner(data.alerts)}
 
           <section class="card stack" aria-label="Category limits">
-            <div class="card-head">
-              <h2 class="card-title">Expense categories</h2>
-              <span class="eyebrow">80% &amp; 100% alerts</span>
+            <div class="cat-section-head">
+              <div class="cat-section-title-wrap">
+                <h2 class="card-title">Expense categories</h2>
+                <span class="eyebrow">80% &amp; 100% alerts</span>
+              </div>
+              <button
+                type="button"
+                id="budget-add-cat-btn"
+                class="chip-btn cat-add-btn"
+                aria-label="Add expense category"
+              >
+                + Add
+              </button>
             </div>
 
             ${items.length === 0
               ? notice({
                   title: "No expense categories yet",
-                  body: "Create an expense category under Categories first, then set its monthly limit here.",
+                  body: "Tap + Add to create an expense category and set its monthly limit.",
                 })
               : html`
-                  <ul class="rows">
+                  <div class="cat-grid-2x3">
                     ${items.map((item) => {
                       const meta = statusMeta(item);
                       return html`
-                        <li class="row" data-budget-cat-id="${item.category_id}" style="cursor:pointer;">
-                          ${categoryTile(item.category_name, "expense")}
-                          <div class="row-main" style="flex:1;min-width:0;">
-                            <div style="display:flex;justify-content:space-between;gap:var(--s-2);align-items:baseline;">
-                              <span class="row-title">${item.category_name}</span>
-                              <span class="row-meta num">${meta.badge}</span>
-                            </div>
-                            <span class="row-meta num">
-                              ${formatKES(item.spent_minor, { cents: false })}
-                              ${item.limit_minor != null
-                                ? ` / ${formatKES(item.limit_minor, { cents: false })}`
-                                : " spent"}
+                        <button
+                          type="button"
+                          class="cat-tile cat-tile--budget"
+                          data-budget-cat-id="${item.category_id}"
+                          title="${item.category_name}"
+                        >
+                          <div class="cat-tile-top">
+                            ${categoryTile(item.category_name, "expense")}
+                            <span class="cat-tile-body">
+                              <span class="cat-tile-name">${item.category_name}</span>
+                              <span class="cat-tile-meta num">
+                                ${formatKES(item.spent_minor, { cents: false })}${item.limit_minor != null ? ` / ${formatKES(item.limit_minor, { cents: false })}` : ""}
+                              </span>
                             </span>
-                            ${item.limit_minor != null
-                              ? html`
-                                  <div
-                                    class="budget-track"
-                                    role="progressbar"
-                                    aria-valuenow="${meta.widthPct}"
-                                    aria-valuemin="0"
-                                    aria-valuemax="100"
-                                    style="height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:var(--s-1);"
-                                  >
-                                    <div
-                                      class="${meta.barClass}"
-                                      style="width:${meta.widthPct}%;height:100%;background:${item.status === "exceeded"
-                                        ? "var(--neg, #dc2626)"
-                                        : item.status === "warning"
-                                          ? "var(--warn, #d97706)"
-                                          : "var(--accent, #16a34a)"};"
-                                    ></div>
-                                  </div>
-                                `
-                              : ""}
+                            <span class="cat-tile-chevron" aria-hidden="true">${icon("chevron-right")}</span>
                           </div>
-                          <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
-                        </li>
+                          ${item.limit_minor != null
+                            ? html`
+                                <div class="budget-tile-meter">
+                                  <div
+                                    class="budget-tile-bar"
+                                    style="width:${meta.widthPct}%;background:${meta.barColor};"
+                                  ></div>
+                                </div>
+                                <span class="budget-tile-status">${meta.badge}</span>
+                              `
+                            : html`<span class="budget-tile-status">No limit</span>`}
+                        </button>
                       `;
                     })}
-                  </ul>
+                  </div>
                 `}
           </section>
         </div>
       `,
     );
 
-    outlet.querySelectorAll("[data-budget-cat-id]").forEach((row) => {
-      row.addEventListener("click", () => {
-        const item = byId.get(String(row.dataset.budgetCatId));
+    outlet.querySelector("#budget-add-cat-btn")?.addEventListener("click", () => {
+      openCreateExpenseCategorySheet({ onCreated: load });
+    });
+
+    outlet.querySelectorAll("[data-budget-cat-id]").forEach((tile) => {
+      tile.addEventListener("click", () => {
+        const item = byId.get(String(tile.dataset.budgetCatId));
         if (!item) return;
         openBudgetSheet(item, data.month, { onSaved: load });
       });
