@@ -1,12 +1,10 @@
 import { $, html, setHTML } from "../lib/dom.js";
 import { api, isAbort } from "../api/client.js";
-import { signOut } from "../api/auth.js";
-import { getState, setState } from "../state.js";
+import { getState } from "../state.js";
 import { showToast } from "../components/toast.js";
 import { icon } from "../components/icon.js";
 import { formatKES } from "../lib/money.js";
 import { formatDayLong } from "../lib/dates.js";
-import { openEntrySheet } from "../components/entry-sheet.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
 
 const THEME_KEY = "ft-theme";
@@ -55,22 +53,14 @@ function renderMismatchItem(m) {
       <span class="row-meta">
         Ledger ${formatKES(m.expected_minor)} → Reported ${formatKES(m.reported_minor)} (${badgeText})
       </span>
-      <span class="row-meta">
-        <strong>Issue:</strong> ${m.reason || "Balance mismatch"}
-      </span>
-      <span class="row-meta">
-        <strong>Fix:</strong> ${m.fix_hint || "Sync balance or import statement PDF."}
-      </span>
+      <span class="row-meta"><strong>Issue:</strong> ${m.reason || "Balance mismatch"}</span>
+      <span class="row-meta"><strong>Fix:</strong> ${m.fix_hint || "Sync balance or import statement PDF."}</span>
     </div>
     ${m.transaction_id ? html`<span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>` : ""}
   `;
 
   if (m.transaction_id) {
-    return html`
-      <li class="row" data-tx-id="${m.transaction_id}" style="cursor:pointer;">
-        ${body}
-      </li>
-    `;
+    return html`<li class="row" data-tx-id="${m.transaction_id}" style="cursor:pointer;">${body}</li>`;
   }
   return html`<li class="row">${body}</li>`;
 }
@@ -122,7 +112,7 @@ function reconciliationCard(reconcileData) {
         <div>
           <p class="notice-title">Balance discrepancy detected</p>
           <p class="notice-body">
-            Review every mismatch below to see where your ledger diverged, open any entry to inspect it, import a PDF statement to fill missing history, or sync directly to the latest reported balance.
+            Review mismatches below, import a PDF statement to fill missing history, or sync directly to the latest reported balance.
           </p>
         </div>
 
@@ -143,14 +133,7 @@ function reconciliationCard(reconcileData) {
   `;
 }
 
-function openDangerConfirmSheet({
-  title,
-  description,
-  keyword,
-  actionLabel,
-  showKeepStructureOption = false,
-  onConfirm,
-}) {
+function openResetDataSheet({ onConfirm }) {
   const sheet = $("#sheet");
   if (!sheet) return;
 
@@ -160,72 +143,70 @@ function openDangerConfirmSheet({
       <div class="legal-sheet">
         <div class="legal-sheet-head">
           <div>
-            <h2 class="legal-sheet-title">${title}</h2>
-            <p class="legal-sheet-meta">Confirmation required</p>
+            <h2 class="legal-sheet-title">Reset financial data</h2>
+            <p class="legal-sheet-meta">Keep account · Wipe ledger</p>
           </div>
-          <button type="button" id="danger-sheet-cancel" class="sheet-close">Cancel</button>
+          <button type="button" id="reset-sheet-cancel" class="sheet-close">Cancel</button>
         </div>
 
         <div class="legal-sheet-body">
-          <p>${description}</p>
+          <p>
+            This permanently deletes all transactions, double-entry lines, budgets, and import logs so you can redo
+            clean statement uploads. Your <strong>account, login, and SMS forwarder token</strong> remain intact.
+          </p>
 
-          ${showKeepStructureOption
-            ? html`
-                <label class="ref-consent-row" style="margin:12px 0;">
-                  <input type="checkbox" id="keep-structure-box" checked />
-                  <span>Keep my accounts (M-Pesa, Bank, MMF) and custom categories—only wipe transactions, import history, and reset balances to KES 0.</span>
-                </label>
-              `
-            : ""}
+          <label class="ref-consent-row" style="margin:12px 0;">
+            <input type="checkbox" id="keep-structure-box" checked />
+            <span>Keep my accounts (M-Pesa, Bank, MMF) and custom categories—only wipe transactions, import history, and reset balances to KES 0.</span>
+          </label>
 
           <label class="ref-field" style="margin-top:12px;">
-            <span>Type <strong>${keyword}</strong> to confirm</span>
+            <span>Type <strong>RESET</strong> to confirm</span>
             <input
-              id="danger-confirm-input"
+              id="reset-confirm-input"
               class="ref-input"
               type="text"
               autocomplete="off"
               autocapitalize="characters"
               spellcheck="false"
-              placeholder="${keyword}"
+              placeholder="RESET"
             />
           </label>
 
           <button
             type="button"
-            id="danger-confirm-submit"
+            id="reset-confirm-submit"
             class="btn btn-danger btn-block"
             style="margin-top:16px;"
             disabled
           >
-            ${actionLabel}
+            Wipe financial data
           </button>
         </div>
       </div>
     `,
   );
 
-  const input = sheet.querySelector("#danger-confirm-input");
-  const submit = sheet.querySelector("#danger-confirm-submit");
+  const input = sheet.querySelector("#reset-confirm-input");
+  const submit = sheet.querySelector("#reset-confirm-submit");
   const keepBox = sheet.querySelector("#keep-structure-box");
 
-  sheet.querySelector("#danger-sheet-cancel")?.addEventListener("click", () => sheet.close());
+  sheet.querySelector("#reset-sheet-cancel")?.addEventListener("click", () => sheet.close());
 
   input?.addEventListener("input", () => {
-    const matches = input.value.trim().toUpperCase() === keyword;
-    if (submit) submit.disabled = !matches;
+    if (submit) submit.disabled = input.value.trim().toUpperCase() !== "RESET";
   });
 
   submit?.addEventListener("click", async () => {
     submit.disabled = true;
-    submit.textContent = "Processing…";
+    submit.textContent = "Wiping data…";
     try {
       await onConfirm({ keepStructure: Boolean(keepBox?.checked) });
       sheet.close();
     } catch (err) {
-      showToast(err?.message || "Action failed.");
+      showToast(err?.message || "Could not reset financial data.");
       submit.disabled = false;
-      submit.textContent = actionLabel;
+      submit.textContent = "Wipe financial data";
     }
   });
 
@@ -255,24 +236,23 @@ export async function render(outlet, { signal } = {}) {
           <div class="tx-topbar-left">
             <button type="button" id="settings-back-btn" class="tx-ghost-btn" aria-label="Back to account">←</button>
             <div>
-              <h2 class="tx-topbar-title">Settings &amp; Privacy</h2>
-              <p class="eyebrow">Preferences, balance sync, data reset, and legal policies</p>
+              <h1 class="tx-topbar-title">Settings</h1>
+              <p class="eyebrow">Appearance, data import, policies, and ledger reset</p>
             </div>
           </div>
         </header>
 
         ${reconciliationCard(reconcileData)}
 
-        <section class="card" aria-label="Appearance settings">
-          <div class="card-head">
-            <h2 class="card-title">Appearance</h2>
-            <span class="eyebrow" id="theme-state-label">${isDark ? "Dark mode" : "Light mode"}</span>
-          </div>
-          <div class="account-row">
-            <div>
-              <strong>Theme</strong>
-              <p class="eyebrow">Switch between crisp light mode and dark mode.</p>
-            </div>
+        <section class="card hub-menu" aria-label="Appearance and ingestion">
+          <div class="hub-row">
+            <span class="tile tile--circle" data-cat-tone="purple">${icon("contrast")}</span>
+            <span class="row-main">
+              <span class="row-title">Theme</span>
+              <span class="row-meta" id="theme-state-label">
+                ${isDark ? "Dark mode active" : "Light mode active"}
+              </span>
+            </span>
             <button
               type="button"
               id="account-theme-btn"
@@ -284,55 +264,63 @@ export async function render(outlet, { signal } = {}) {
               ${icon("contrast")}
             </button>
           </div>
+
+          <a href="#import" class="hub-row">
+            <span class="tile tile--circle" data-cat-tone="amber">${icon("plus")}</span>
+            <span class="row-main">
+              <span class="row-title">Import data</span>
+              <span class="row-meta">Upload M-Pesa/bank PDF statements or scan receipts</span>
+            </span>
+            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
+          </a>
+
+          <a href="#onboarding" class="hub-row">
+            <span class="tile tile--circle" data-cat-tone="teal">${icon("settings")}</span>
+            <span class="row-main">
+              <span class="row-title">SMS token &amp; forwarder</span>
+              <span class="row-meta">Configure automated SMS alert ingestion</span>
+            </span>
+            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
+          </a>
         </section>
 
-        <section class="card" aria-label="Sync and tools">
-          <div class="card-head">
-            <h2 class="card-title">Sync &amp; Ingestion</h2>
-          </div>
-          <div class="stack">
-            <button type="button" id="settings-add-btn" class="btn btn-primary btn-block">
-              ${icon("plus")}
-              <span>Add Entry or Import PDF</span>
-            </button>
-            <a href="#onboarding" class="btn btn-soft btn-block">SMS Token &amp; Forwarder Setup</a>
-          </div>
+        <section class="card hub-menu" aria-label="Data and legal">
+          <button type="button" id="export-ledger-btn" class="hub-row hub-row--btn">
+            <span class="tile tile--circle" data-cat-tone="cyan">${icon("list")}</span>
+            <span class="row-main">
+              <span class="row-title" id="export-ledger-title">Export ledger backup</span>
+              <span class="row-meta">Download your accounts and transactions (JSON)</span>
+            </span>
+            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
+          </button>
+
+          <button type="button" id="settings-privacy-btn" class="hub-row hub-row--btn">
+            <span class="tile tile--circle" data-cat-tone="green">${icon("user")}</span>
+            <span class="row-main">
+              <span class="row-title">Privacy Policy</span>
+              <span class="row-meta">Zero-retention SMS guarantee &amp; Kenya DPA rights</span>
+            </span>
+            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
+          </button>
+
+          <button type="button" id="settings-terms-btn" class="hub-row hub-row--btn">
+            <span class="tile tile--circle" data-cat-tone="olive">${icon("list")}</span>
+            <span class="row-main">
+              <span class="row-title">Terms of Service</span>
+              <span class="row-meta">Usage terms, disclaimers, and governing law</span>
+            </span>
+            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
+          </button>
         </section>
 
-        <section class="card" aria-label="Data and legal">
-          <div class="card-head">
-            <h2 class="card-title">Data &amp; Legal</h2>
-          </div>
-          <p class="eyebrow" style="margin-bottom:var(--s-3);">
-            Kenya Data Protection Act, 2019 · Export your records or review SCX Labs policies
-          </p>
-          <div class="stack">
-            <button type="button" id="export-ledger-btn" class="btn btn-soft btn-block">
-              Export Ledger Backup (JSON)
-            </button>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s-2);">
-              <button type="button" id="settings-terms-btn" class="btn btn-soft">Terms of Service</button>
-              <button type="button" id="settings-privacy-btn" class="btn btn-soft">Privacy Policy</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="card" aria-label="Privacy and session">
-          <div class="card-head">
-            <h2 class="card-title">Session &amp; Danger Zone</h2>
-          </div>
-          <p class="eyebrow" style="margin-bottom:var(--s-3);">
-            Argon2id session · Zero-retention SMS parsing · Auto sign-out after 15 minutes idle
-          </p>
-          <div class="stack">
-            <button type="button" id="account-logout-btn" class="btn btn-soft btn-block">Log out</button>
-            <button type="button" id="ledger-reset-btn" class="btn btn-soft btn-block" style="color:var(--neg-ink);">
-              Reset Financial Data (Keep Account)
-            </button>
-            <button type="button" id="account-delete-btn" class="btn btn-danger btn-block">
-              Delete Account Permanently
-            </button>
-          </div>
+        <section class="card hub-menu" aria-label="Data reset">
+          <button type="button" id="ledger-reset-btn" class="hub-row hub-row--btn">
+            <span class="tile tile--circle" data-cat-tone="coral">${icon("settings")}</span>
+            <span class="row-main">
+              <span class="row-title" style="color:var(--neg-ink);">Reset financial data</span>
+              <span class="row-meta">Delete all transactions &amp; uploads without deleting your account</span>
+            </span>
+          </button>
         </section>
       </div>
     `,
@@ -340,22 +328,9 @@ export async function render(outlet, { signal } = {}) {
 
   const themeBtn = outlet.querySelector("#account-theme-btn");
   const themeLabel = outlet.querySelector("#theme-state-label");
-  const logoutBtn = outlet.querySelector("#account-logout-btn");
   const exportBtn = outlet.querySelector("#export-ledger-btn");
+  const exportTitle = outlet.querySelector("#export-ledger-title");
   const resetBtn = outlet.querySelector("#ledger-reset-btn");
-  const deleteBtn = outlet.querySelector("#account-delete-btn");
-
-  outlet.querySelector("#settings-add-btn")?.addEventListener("click", () => {
-    openEntrySheet();
-  });
-
-  outlet.querySelector("#settings-terms-btn")?.addEventListener("click", () => {
-    openLegalSheet("terms");
-  });
-
-  outlet.querySelector("#settings-privacy-btn")?.addEventListener("click", () => {
-    openLegalSheet("privacy");
-  });
 
   outlet.querySelector("#settings-back-btn")?.addEventListener("click", () => {
     if (window.history.length > 1) window.history.back();
@@ -369,21 +344,17 @@ export async function render(outlet, { signal } = {}) {
     location.hash = `#tx/${encodeURIComponent(row.dataset.txId)}`;
   });
 
-  async function syncProviderBalance(accountId, providerLabel, balanceMinor) {
-    await api.post(`/accounts/${encodeURIComponent(accountId)}/balance`, {
-      balance_minor: Number(balanceMinor),
-    });
-    showToast(`${providerLabel} synced to ${formatKES(Number(balanceMinor))}.`);
-    await render(outlet, { signal });
-  }
-
   outlet.querySelectorAll("[data-sync-account-id]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const { syncAccountId, syncProvider, syncBalanceMinor } = btn.dataset;
       btn.disabled = true;
       btn.textContent = "Syncing…";
       try {
-        await syncProviderBalance(syncAccountId, syncProvider, syncBalanceMinor);
+        await api.post(`/accounts/${encodeURIComponent(syncAccountId)}/balance`, {
+          balance_minor: Number(syncBalanceMinor),
+        });
+        showToast(`${syncProvider} synced to ${formatKES(Number(syncBalanceMinor))}.`);
+        await render(outlet, { signal });
       } catch (err) {
         showToast(err?.message || `Could not sync ${syncProvider}.`);
         btn.disabled = false;
@@ -419,13 +390,13 @@ export async function render(outlet, { signal } = {}) {
     themeBtn.setAttribute("aria-pressed", nowDark ? "true" : "false");
     themeBtn.setAttribute("aria-label", nowDark ? "Switch to light mode" : "Switch to dark mode");
     themeBtn.title = nowDark ? "Switch to Light" : "Switch to Dark";
-    if (themeLabel) themeLabel.textContent = nowDark ? "Dark mode" : "Light mode";
+    if (themeLabel) themeLabel.textContent = nowDark ? "Dark mode active" : "Light mode active";
     showToast(nowDark ? "Dark mode enabled." : "Light mode enabled.");
   });
 
   exportBtn?.addEventListener("click", async () => {
     exportBtn.disabled = true;
-    exportBtn.textContent = "Preparing backup…";
+    if (exportTitle) exportTitle.textContent = "Preparing backup…";
     try {
       const [accounts, transactions] = await Promise.all([
         api.get("/accounts").catch(() => []),
@@ -450,51 +421,25 @@ export async function render(outlet, { signal } = {}) {
       showToast(err?.message || "Could not export ledger.");
     } finally {
       exportBtn.disabled = false;
-      exportBtn.textContent = "Export Ledger Backup (JSON)";
+      if (exportTitle) exportTitle.textContent = "Export ledger backup";
     }
   });
 
-  logoutBtn?.addEventListener("click", async () => {
-    logoutBtn.disabled = true;
-    logoutBtn.textContent = "Logging out…";
-    try {
-      await signOut();
-      setState({ user: null });
-    } catch (err) {
-      showToast(err?.message || "Could not log out.");
-      logoutBtn.disabled = false;
-      logoutBtn.textContent = "Log out";
-    }
+  outlet.querySelector("#settings-privacy-btn")?.addEventListener("click", () => {
+    openLegalSheet("privacy");
+  });
+
+  outlet.querySelector("#settings-terms-btn")?.addEventListener("click", () => {
+    openLegalSheet("terms");
   });
 
   resetBtn?.addEventListener("click", () => {
-    openDangerConfirmSheet({
-      title: "Reset Financial Data",
-      description:
-        "This permanently deletes all transactions, double-entry lines, budgets, and import logs so you can redo clean statement uploads. Your email, login, and SMS forwarder token will remain intact.",
-      keyword: "RESET",
-      actionLabel: "Wipe Financial Data",
-      showKeepStructureOption: true,
+    openResetDataSheet({
       onConfirm: async ({ keepStructure }) => {
         await api.post("/ledger/reset", { keep_structure: keepStructure });
         window.dispatchEvent(new Event("reconcile:updated"));
         showToast("Financial data cleared. Ready for fresh uploads.");
         location.hash = "#import";
-      },
-    });
-  });
-
-  deleteBtn?.addEventListener("click", () => {
-    openDangerConfirmSheet({
-      title: "Delete Account Permanently",
-      description:
-        "This permanently deletes your SyncHela profile, login credentials, SMS forwarder key, and all financial records. This action cannot be undone.",
-      keyword: "DELETE",
-      actionLabel: "Delete Account Forever",
-      onConfirm: async () => {
-        await api.delete("/auth/me");
-        showToast("Account deleted.");
-        setState({ user: null });
       },
     });
   });
