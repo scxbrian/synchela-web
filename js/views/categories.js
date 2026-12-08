@@ -7,16 +7,22 @@ import { categoryTile } from "../lib/category-badge.js";
 
 const MAX_VISIBLE_TILES = 6; // 2 columns x 3 rows max
 
-function openCreateCategorySheet(defaultKind, onCreated) {
+function openCreateCategorySheet(kind, onCreated) {
   const sheet = document.getElementById("sheet");
   if (!sheet) return;
+
+  const isIncome = kind === "income";
+  const title = isIncome ? "New income category" : "New expense category";
+  const placeholder = isIncome
+    ? "e.g. Client & Freelance, Salary, Chama Payouts"
+    : "e.g. Groceries, Transport, Rent & Bills";
 
   setHTML(
     sheet,
     html`
       <div class="sheet-body">
         <div class="sheet-head">
-          <h2 class="sheet-title">New category</h2>
+          <h2 class="sheet-title">${title}</h2>
           <button type="button" class="sheet-close" data-close>Close</button>
         </div>
         <form id="sheet-cat-form" class="stack" style="margin-top: var(--s-4);" novalidate>
@@ -28,16 +34,9 @@ function openCreateCategorySheet(defaultKind, onCreated) {
               name="name"
               type="text"
               maxlength="40"
-              placeholder="e.g. Groceries, Client & Freelance, Chama"
+              placeholder="${placeholder}"
               required
             >
-          </label>
-          <label class="field">
-            <span>Type</span>
-            <select class="input" name="kind">
-              <option value="expense" ${defaultKind === "expense" ? "selected" : ""}>Expense (Money Out)</option>
-              <option value="income" ${defaultKind === "income" ? "selected" : ""}>Income (Money In)</option>
-            </select>
           </label>
           <button type="submit" class="btn btn-primary btn-block">Create category</button>
         </form>
@@ -53,7 +52,6 @@ function openCreateCategorySheet(defaultKind, onCreated) {
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = (form.name?.value || "").trim();
-    const kind = form.kind?.value || defaultKind;
     const btn = form.querySelector("button[type='submit']");
 
     errEl.hidden = true;
