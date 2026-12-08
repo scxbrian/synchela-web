@@ -434,3 +434,105 @@
   font-weight: 600;
   color: #15803d;
 }
+
+/* Consent checkbox & disabled submit button */
+.ref-consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  cursor: pointer;
+  margin-top: 2px;
+}
+
+.ref-consent-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.ref-primary-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* In-app Terms & Privacy modal sheet */
+.legal-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 82dvh;
+  color: var(--ink);
+}
+
+.legal-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.legal-sheet-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.legal-sheet-meta {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.legal-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.legal-tab {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.legal-tab.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.legal-sheet-body {
+  overflow-y: auto;
+  padding-right: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.legal-sheet-body h4 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.legal-sheet-body h4:first-child {
+  margin-top: 0;
+}
+
+.legal-sheet-body p {
+  margin: 0 0 10px;
+}

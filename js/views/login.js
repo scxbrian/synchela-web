@@ -2,6 +2,7 @@ import { html, setHTML } from "../lib/dom.js";
 import { signIn, signUp } from "../api/auth.js";
 import { setState } from "../state.js";
 import { showToast } from "../components/toast.js";
+import { openLegalSheet } from "../components/legal-sheet.js";
 
 const SLIDES = [
   {
@@ -336,7 +337,7 @@ export function render(outlet) {
       return;
     }
 
-    // stage === "auth" (matches reference screen layout: back arrow, heading, terms, form, primary pill, Or, Google/Apple pills, footer)
+    // stage === "auth"
     const isSignUp = authMode === "signup";
     setHTML(
       outlet,
@@ -355,10 +356,12 @@ export function render(outlet) {
             <div class="auth-hero">
               <h1 class="auth-heading">${isSignUp ? "Create account" : "Log in"}</h1>
               <p class="auth-legal">
-                By ${isSignUp ? "creating an account" : "logging in"}, you agree to ${brand}'s
-                <a href="assets/SyncHela%20Terms%20of%20Service.pdf" target="_blank" rel="noopener noreferrer">Terms of Service</a>
-                and
-                <a href="assets/SyncHela%20Privacy%20Policy.pdf" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+                ${isSignUp
+                  ? "Review our policies below before creating your account."
+                  : html`By logging in, you agree to ${brand}'s
+                      <button type="button" class="ref-inline-link" data-legal="terms">Terms of Service</button>
+                      and
+                      <button type="button" class="ref-inline-link" data-legal="privacy">Privacy Policy</button>.`}
               </p>
             </div>
 
@@ -420,7 +423,28 @@ export function render(outlet) {
                 </div>
               </label>
 
-              <button type="submit" id="auth-submit" class="ref-primary-btn">
+              ${
+                isSignUp
+                  ? html`
+                      <label class="ref-consent-row">
+                        <input type="checkbox" id="legal-consent" name="legal_consent" required />
+                        <span>
+                          I have read and agree to ${brand}'s
+                          <button type="button" class="ref-inline-link" data-legal="terms">Terms of Service</button>
+                          and
+                          <button type="button" class="ref-inline-link" data-legal="privacy">Privacy Policy</button>.
+                        </span>
+                      </label>
+                    `
+                  : ""
+              }
+
+              <button
+                type="submit"
+                id="auth-submit"
+                class="ref-primary-btn"
+                ${isSignUp ? "disabled" : ""}
+              >
                 ${isSignUp ? "Create account" : "Continue"}
               </button>
             </form>
@@ -439,15 +463,12 @@ export function render(outlet) {
             </div>
 
             <p class="ref-privacy-note">
-              ${
-                isSignUp
-                  ? "Already have an account? "
-                  : "New to " + brand + "? "
-              }
+              ${isSignUp ? "Already have an account? " : "New to " + brand + "? "}
               <button type="button" id="auth-switch-inline" class="ref-inline-link">
                 ${isSignUp ? "Log in" : "Create an account"}
               </button>
-              · Raw SMS bodies are parsed and never stored.
+              · Raw SMS bodies are parsed and never stored
+              (<button type="button" class="ref-inline-link" data-legal="privacy">Privacy Policy</button>).
             </p>
           </div>
         </div>
@@ -458,6 +479,7 @@ export function render(outlet) {
     const submitBtn = outlet.querySelector("#auth-submit");
     const passwordInput = form.elements.password;
     const togglePwdBtn = outlet.querySelector("#toggle-password");
+    const consentBox = outlet.querySelector("#legal-consent");
 
     const goBack = () => {
       errorMessage = "";
@@ -478,6 +500,19 @@ export function render(outlet) {
     };
     outlet.querySelector("#mode-switch-top")?.addEventListener("click", toggleAuthMode);
     outlet.querySelector("#auth-switch-inline")?.addEventListener("click", toggleAuthMode);
+
+    outlet.querySelectorAll("[data-legal]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        openLegalSheet(btn.dataset.legal);
+      });
+    });
+
+    if (consentBox && submitBtn) {
+      consentBox.addEventListener("change", () => {
+        submitBtn.disabled = !consentBox.checked;
+      });
+    }
 
     togglePwdBtn?.addEventListener("click", () => {
       const show = passwordInput.type === "password";
@@ -528,6 +563,11 @@ export function render(outlet) {
         outlet.querySelector('input[name="password"]')?.focus();
         return;
       }
+      if (isSignUp && !consentBox?.checked) {
+        errorMessage = "Please agree to the Terms of Service and Privacy Policy.";
+        draw();
+        return;
+      }
 
       errorMessage = "";
       submitBtn.disabled = true;
@@ -550,8 +590,9 @@ export function render(outlet) {
         draw();
       } finally {
         const activeBtn = outlet.querySelector("#auth-submit");
+        const activeConsent = outlet.querySelector("#legal-consent");
         if (activeBtn) {
-          activeBtn.disabled = false;
+          activeBtn.disabled = isSignUp ? !activeConsent?.checked : false;
           activeBtn.textContent = isSignUp ? "Create account" : "Continue";
         }
       }
