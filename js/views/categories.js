@@ -1,8 +1,11 @@
 import { api, isAbort } from "../api/client.js";
 import { html, setHTML } from "../lib/dom.js";
+import { icon } from "../components/icon.js";
 import { notice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
 import { categoryTile } from "../lib/category-badge.js";
+
+const MAX_VISIBLE_TILES = 6; // 2 columns x 3 rows max
 
 function openCreateCategorySheet(defaultKind, onCreated) {
   const sheet = document.getElementById("sheet");
@@ -100,84 +103,126 @@ export async function render(outlet, { signal }) {
   }
   if (signal.aborted) return;
 
+  const expanded = { expense: false, income: false };
   const reload = () => render(outlet, { signal });
 
   const expenseCats = categories.filter((c) => c.kind === "expense");
   const incomeCats = categories.filter((c) => c.kind === "income");
 
-  const renderGroup = (title, kind, items) => html`
-    <section class="card stack" aria-label="${title}">
-      <div class="card-head">
-        <h2 class="card-title">${title}</h2>
-        <span class="eyebrow">${items.length}</span>
-      </div>
-      <div class="cat-grid-4x2">
-        ${items.map(
-          (c) => html`
+  function paint() {
+    const renderGroup = (title, kind, items, emptyMsg) => {
+      const isExpanded = expanded[kind];
+      const hasMore = items.length > MAX_VISIBLE_TILES;
+      const visibleItems = isExpanded ? items : items.slice(0, MAX_VISIBLE_TILES);
+
+      return html`
+        <section class="card stack" aria-label="${title}">
+          <div class="cat-section-head">
+            <div class="cat-section-title-wrap">
+              <h2 class="card-title">${title}</h2>
+              <span class="eyebrow">${items.length}</span>
+            </div>
             <button
               type="button"
-              class="cat-tile"
-              data-cat-id="${c.id}"
-              title="${c.name}"
+              class="chip-btn cat-add-btn"
+              data-add-kind="${kind}"
+              aria-label="Add ${kind} category"
             >
-              ${categoryTile(c.name, c.kind)}
-              <span class="cat-tile-name">${c.name}</span>
+              + Add
             </button>
-          `,
-        )}
-        <button
-          type="button"
-          class="cat-tile cat-tile--add"
-          data-add-kind="${kind}"
-          aria-label="Add ${kind} category"
-        >
-          <span class="cat-tile-icon" aria-hidden="true">+</span>
-          <span class="cat-tile-name">Add</span>
-        </button>
-      </div>
-    </section>
-  `;
+          </div>
 
-  setHTML(
-    outlet,
-    html`
-      <div class="stack">
-        <div class="card-head" style="padding-inline: 2px;">
-          <span class="eyebrow">Tap a box to view entries</span>
-          <button type="button" id="retro-cat-btn" class="chip-btn">Auto-categorize past</button>
+          ${items.length === 0
+            ? html`<p class="eyebrow">${emptyMsg}</p>`
+            : html`
+                <div class="cat-grid-2x3">
+                  ${visibleItems.map(
+                    (c) => html`
+                      <button
+                        type="button"
+                        class="cat-tile"
+                        data-cat-id="${c.id}"
+                        title="${c.name}"
+                      >
+                        ${categoryTile(c.name, c.kind)}
+                        <span class="cat-tile-body">
+                          <span class="cat-tile-name">${c.name}</span>
+                          <span class="cat-tile-meta">View entries</span>
+                        </span>
+                        <span class="cat-tile-chevron" aria-hidden="true">${icon("chevron-right")}</span>
+                      </button>
+                    `,
+                  )}
+                </div>
+              `}
+
+          ${hasMore
+            ? html`
+                <button
+                  type="button"
+                  class="btn btn-soft btn-block cat-see-all-btn"
+                  data-toggle-expand="${kind}"
+                >
+                  ${isExpanded ? "Show less" : `See all (${items.length})`}
+                </button>
+              `
+            : ""}
+        </section>
+      `;
+    };
+
+    setHTML(
+      outlet,
+      html`
+        <div class="stack">
+          <div class="card-head" style="padding-inline: 2px;">
+            <span class="eyebrow">Tap a category to view entries</span>
+            <button type="button" id="retro-cat-btn" class="chip-btn">Auto-categorize past</button>
+          </div>
+
+          ${renderGroup("Expense", "expense", expenseCats, "No expense categories yet.")}
+          ${renderGroup("Income", "income", incomeCats, "No income categories yet.")}
+
+          ${categories.length === 0
+            ? notice({
+                title: "Organize your money",
+                body: "Tap + Add on Expense or Income above to create your first category.",
+              })
+            : ""}
         </div>
+      `,
+    );
+  }
 
-        ${renderGroup("Expense", "expense", expenseCats)}
-        ${renderGroup("Income", "income", incomeCats)}
+  paint();
 
-        ${categories.length === 0
-          ? notice({
-              title: "Organize your money",
-              body: "Tap + Add in either box above to create your first category.",
-            })
-          : ""}
-      </div>
-    `,
-  );
-
-  outlet.querySelector("#retro-cat-btn")?.addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    try {
-      const res = await api.post("/categories/recategorize", {});
-      const updated = res?.updated ?? res?.count ?? 0;
-      showToast(`Updated ${updated} past ${updated === 1 ? "transaction" : "transactions"}.`);
-    } catch (err) {
-      showToast(err?.message || "Could not run auto-categorization.");
-    } finally {
-      btn.disabled = false;
+  outlet.addEventListener("click", async (e) => {
+    const retroBtn = e.target.closest("#retro-cat-btn");
+    if (retroBtn) {
+      retroBtn.disabled = true;
+      try {
+        const res = await api.post("/categories/recategorize", {});
+        const updated = res?.updated ?? res?.count ?? 0;
+        showToast(`Updated ${updated} past ${updated === 1 ? "transaction" : "transactions"}.`);
+      } catch (err) {
+        showToast(err?.message || "Could not run auto-categorization.");
+      } finally {
+        retroBtn.disabled = false;
+      }
+      return;
     }
-  });
 
-  outlet.addEventListener("click", (e) => {
     const addBtn = e.target.closest("[data-add-kind]");
     if (addBtn) {
       openCreateCategorySheet(addBtn.dataset.addKind, reload);
+      return;
+    }
+
+    const toggleBtn = e.target.closest("[data-toggle-expand]");
+    if (toggleBtn) {
+      const kind = toggleBtn.dataset.toggleExpand;
+      expanded[kind] = !expanded[kind];
+      paint();
       return;
     }
 

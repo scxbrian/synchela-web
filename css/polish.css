@@ -45,7 +45,8 @@
 .topbar-icon-btn,
 .icon-btn,
 .hub-pill-action,
-.cat-tile {
+.cat-tile,
+.cat-add-btn {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
               background-color 0.18s ease,
               color 0.18s ease,
@@ -60,8 +61,9 @@ a.hub-row:active,
 .topbar-icon-btn:active,
 .icon-btn:active,
 .hub-pill-action:active,
-.cat-tile:active {
-  transform: scale(0.95);
+.cat-tile:active,
+.cat-add-btn:active {
+  transform: scale(0.96);
 }
 
 /* 4. Active route pill highlight in bottom bar & desktop sidebar */
@@ -107,8 +109,7 @@ a.hub-row:active,
 .hero-value,
 .account-tile-amount,
 .stat-value,
-.tx-amount,
-.cat-tile-amount {
+.tx-amount {
   font-variant-numeric: tabular-nums;
 }
 
@@ -139,28 +140,45 @@ a.hub-row:active,
   color: #f87171;
 }
 
-/* 8. Compact 4x2 Category Grid */
-.cat-grid-4x2 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* 8. Spacious 2-column x 3-row Category Grid */
+.cat-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.cat-section-title-wrap {
+  display: flex;
+  align-items: baseline;
   gap: 8px;
+}
+
+.cat-add-btn {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+.cat-grid-2x3 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .cat-tile {
   appearance: none;
   -webkit-appearance: none;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 11px 4px;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 12px;
   border-radius: var(--r-lg, 16px);
   background: var(--surface-2, var(--surface));
   border: 1px solid var(--line);
   text-decoration: none;
   color: var(--ink);
-  text-align: center;
+  text-align: left;
   min-width: 0;
   cursor: pointer;
 }
@@ -169,44 +187,50 @@ a.hub-row:active,
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
-.cat-tile .tile,
-.cat-tile-icon {
-  width: 34px;
-  height: 34px;
+.cat-tile .tile {
+  width: 36px;
+  height: 36px;
   border-radius: 11px;
-  display: inline-grid;
-  place-items: center;
   flex-shrink: 0;
 }
 
-.cat-tile-icon {
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
+.cat-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
 }
 
 .cat-tile-name {
-  width: 100%;
-  padding-inline: 2px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.cat-tile--add {
-  border-style: dashed;
-  background: transparent;
+.cat-tile-meta {
+  font-size: 11px;
   color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.cat-tile--add .cat-tile-name {
+.cat-tile-chevron {
   color: var(--ink-2);
+  opacity: 0.65;
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.cat-see-all-btn {
+  height: 38px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
 }
 
 /* 9. Respect user reduced-motion accessibility setting */
@@ -223,7 +247,8 @@ a.hub-row:active,
   .profile-pill,
   .topbar-icon-btn,
   .icon-btn,
-  .cat-tile {
+  .cat-tile,
+  .cat-add-btn {
     transition: none !important;
   }
 }
