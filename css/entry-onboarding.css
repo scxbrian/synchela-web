@@ -465,9 +465,20 @@
 .legal-sheet {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-height: 82dvh;
+  max-height: 85dvh;
   color: var(--ink);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.legal-sheet::before {
+  content: "";
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  margin: 10px auto 2px;
+  flex-shrink: 0;
 }
 
 .legal-sheet-head {
@@ -475,12 +486,14 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  padding: 12px 20px 10px;
 }
 
 .legal-sheet-title {
   margin: 0;
   font-size: 20px;
   font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
 
@@ -493,8 +506,9 @@
 .legal-tabs {
   display: flex;
   gap: 8px;
+  padding: 4px 20px 14px;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 10px;
+  flex-shrink: 0;
 }
 
 .legal-tab {
@@ -502,10 +516,11 @@
   background: var(--surface-2);
   color: var(--ink-2);
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 7px 14px;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .legal-tab.is-active {
@@ -516,16 +531,16 @@
 
 .legal-sheet-body {
   overflow-y: auto;
-  padding-right: 4px;
-  font-size: 13px;
-  line-height: 1.6;
+  padding: 16px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+  font-size: 13.5px;
+  line-height: 1.65;
   color: var(--ink-2);
 }
 
 .legal-sheet-body h4 {
-  margin: 14px 0 4px;
+  margin: 18px 0 6px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink);
 }
 
@@ -534,5 +549,23 @@
 }
 
 .legal-sheet-body p {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
+}
+
+.legal-sheet-body p:last-child {
+  margin-bottom: 0;
+}
+
+.legal-sheet-body ul {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+
+.legal-sheet-body li {
+  margin-bottom: 6px;
+}
+
+.legal-sheet-body strong {
+  color: var(--ink);
+  font-weight: 700;
 }

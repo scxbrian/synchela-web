@@ -3,39 +3,188 @@ import { $, html, setHTML } from "../lib/dom.js";
 const LEGAL_DOCS = {
   terms: {
     title: "Terms of Service",
-    updated: "Effective December 7, 2026 · SCX Labs (Eldoret, Kenya)",
+    updated: "Effective December 7, 2026 · Last Updated December 7, 2026",
     body: html`
+      <p>
+        Welcome to <strong>SyncHela</strong> (“SyncHela,” “we,” “our,” or “us”), a personal finance tracking and ledger
+        management platform operated by <strong>SCX Labs</strong>, based in Eldoret, Kenya. By accessing or using the
+        SyncHela web application (<code>synchela.pages.dev</code>), mobile applications, or related APIs (collectively,
+        the “Service”), you agree to be bound by these Terms of Service (“Terms”).
+      </p>
+
       <h4>1. Eligibility &amp; Account Registration</h4>
-      <p>You must be at least 18 years old and capable of forming a binding contract under the laws of Kenya to use SyncHela. You are responsible for safeguarding your login credentials and all activity under your account.</p>
+      <ul>
+        <li>You must be at least <strong>18 years old</strong> and capable of entering into a binding contract under the laws of Kenya to use the Service.</li>
+        <li>You may register using an email address and password or via supported third-party authentication providers (Google Sign-In or Sign in with Apple).</li>
+        <li>You are responsible for maintaining the confidentiality of your login credentials and for all activity occurring under your account. Notify us immediately at <strong>support@scxlabs.co.ke</strong> if you suspect unauthorized access.</li>
+      </ul>
 
-      <h4>2. Not Financial, Tax, or Legal Advice</h4>
-      <p>SyncHela is a personal ledger and financial analytics tool operated by SCX Labs. Insights, health scores, and projections are for informational purposes only and do not constitute financial, investment, tax, or legal advice. SyncHela is not a bank or mobile money operator and never holds or transmits your funds.</p>
+      <h4>2. Nature of the Service (Not Financial Advice)</h4>
+      <p>SyncHela is a personal financial organization, transaction categorization, and ledger analytics tool.</p>
+      <ul>
+        <li><strong>No Financial, Tax, or Legal Advice:</strong> Nothing within SyncHela—including financial health scores, spending insights, category projections, or automated summaries—constitutes professional financial, investment, accounting, tax, or legal advice.</li>
+        <li><strong>No Banking or Custodial Services:</strong> SyncHela is not a bank, microfinance institution, payment service provider, or mobile money operator. We do not hold, custody, transmit, or settle funds on your behalf.</li>
+      </ul>
 
-      <h4>3. Automated SMS &amp; Statement Parsing</h4>
-      <p>Automated extraction from M-Pesa/bank SMS alerts, PDFs, and receipts relies on third-party message formats and OCR, which may occasionally misclassify entries. You remain responsible for verifying your ledger records.</p>
+      <h4>3. Automated Ingestion &amp; User Data Accuracy</h4>
+      <p>
+        SyncHela allows you to log transactions manually or extract structured transaction metadata from mobile money SMS
+        alerts (e.g., M-Pesa, Airtel Money), bank notifications, PDF statements, and uploaded receipts.
+      </p>
+      <p>
+        Automated parsing relies on third-party message formats and optical character recognition (OCR), which may
+        occasionally contain errors or misclassifications. <strong>You are solely responsible for reviewing and verifying the accuracy of your ledger entries.</strong>
+      </p>
 
-      <h4>4. Acceptable Use &amp; Ownership</h4>
-      <p>You retain full ownership of all financial data you enter or import. You agree not to reverse-engineer, scrape, overload, or use the Service for unlawful activity.</p>
+      <h4>4. Acceptable Use</h4>
+      <p>You agree not to:</p>
+      <ul>
+        <li>Use the Service for money laundering, fraud, or any unlawful purpose under Kenyan or international law.</li>
+        <li>Reverse-engineer, decompile, scrape, overload, or attempt to gain unauthorized access to SyncHela’s APIs, servers, or databases.</li>
+        <li>Upload malicious files, scripts, or statements belonging to another individual without their explicit legal authorization.</li>
+      </ul>
 
-      <h4>5. Limitation of Liability &amp; Governing Law</h4>
-      <p>The Service is provided “as is.” To the fullest extent permitted by the Laws of the Republic of Kenya, SCX Labs is not liable for indirect or consequential financial losses. These Terms are governed by the Laws of the Republic of Kenya.</p>
+      <h4>5. Subscription Tiers &amp; Payments</h4>
+      <p>
+        SyncHela may offer both free and paid subscription tiers. If you subscribe to a paid plan, fees are billed in
+        Kenyan Shillings (KES) or US Dollars (USD) via authorized payment processors (such as M-Pesa or card processors).
+      </p>
+      <p>
+        Subscriptions renew automatically unless canceled prior to the renewal date. Except where required by Kenyan
+        consumer protection law, fees paid are non-refundable once a billing cycle begins.
+      </p>
+
+      <h4>6. Intellectual Property</h4>
+      <p>
+        All software, UI designs, branding, logos, algorithms, and documentation associated with SyncHela and SCX Labs
+        remain the exclusive intellectual property of SCX Labs.
+      </p>
+      <p>
+        <strong>Your Data Remains Yours:</strong> You retain full ownership of all financial records, categories, and
+        ledger entries you create or import into SyncHela.
+      </p>
+
+      <h4>7. Service Availability &amp; Limitation of Liability</h4>
+      <p>
+        The Service is provided on an <strong>“AS IS” and “AS AVAILABLE”</strong> basis. While we maintain regular
+        backups and security controls, we do not guarantee uninterrupted uptime or error-free parsing.
+      </p>
+      <p>
+        To the maximum extent permitted by the laws of the Republic of Kenya, SCX Labs shall not be liable for any
+        indirect, incidental, consequential, or financial losses—including overdrafts, missed payments, tax penalties, or
+        decisions made based on SyncHela insights—arising from your use of the Service.
+      </p>
+
+      <h4>8. Account Termination</h4>
+      <p>
+        You may delete your account and export or purge your data at any time through your account settings or by
+        contacting support. We reserve the right to suspend or terminate accounts that violate these Terms or pose a
+        security risk to the Service.
+      </p>
+
+      <h4>9. Governing Law &amp; Dispute Resolution</h4>
+      <p>
+        These Terms are governed by and construed in accordance with the <strong>Laws of the Republic of Kenya</strong>.
+        Any dispute arising out of these Terms shall first be resolved amicably through good-faith negotiation. If
+        unresolved within 30 days, the dispute shall be submitted to the competent courts of Kenya.
+      </p>
+
+      <h4>10. Contact Information</h4>
+      <p>
+        For questions regarding these Terms, please contact:<br />
+        <strong>SCX Labs</strong> · Eldoret, Uasin Gishu County, Kenya<br />
+        Email: <strong>legal@scxlabs.co.ke</strong>
+      </p>
     `,
   },
   privacy: {
     title: "Privacy Policy",
-    updated: "Effective December 7, 2026 · Kenya Data Protection Act, 2019 Compliant",
+    updated: "Effective December 7, 2026 · Last Updated December 7, 2026",
     body: html`
-      <h4>1. Raw SMS Bodies Are Never Stored</h4>
-      <p>When you use SyncHela’s SMS parsing features, raw SMS message bodies are processed transiently in memory solely to extract structured transaction metadata (amount, reference code, counterparty, timestamp, and balance) and are discarded immediately—never written to persistent databases or logs.</p>
+      <p>
+        <strong>SCX Labs</strong> (“we,” “our,” or “us”) built <strong>SyncHela</strong> with privacy-by-design at its
+        core. This Privacy Policy explains what information we collect, how we process it, and your rights under the
+        <strong>Kenya Data Protection Act, 2019 (DPA)</strong> and applicable mobile platform policies (Google Play
+        &amp; Apple App Store).
+      </p>
+      <p>
+        <strong>Core Privacy Guarantee — Raw SMS Bodies Are Never Stored:</strong> When you use SyncHela’s SMS parsing
+        or forwarding features, raw SMS message bodies are processed transiently in memory solely to extract structured
+        transaction metadata (amount, currency, transaction reference code, counterparty name, timestamp, and balance).
+        Immediately upon extraction, the raw SMS text is discarded and is never written to our persistent databases or
+        server logs.
+      </p>
 
-      <h4>2. Information We Collect</h4>
-      <p>We collect only your account credentials (email/hashed password or Google/Apple OAuth ID), structured ledger records, and temporary uploaded statement files (deleted immediately after parsing).</p>
+      <h4>1. Information We Collect</h4>
+      <p>We collect only the minimum data necessary to operate your personal finance ledger:</p>
+      <ul>
+        <li><strong>Account &amp; Authentication Data:</strong> Your email address, display name, hashed password (if using email login), or OAuth account identifier from Google Sign-In or Sign in with Apple.</li>
+        <li><strong>Structured Ledger &amp; Financial Metadata:</strong> Transaction amounts, dates/times, merchant or counterparty names, transaction reference codes, account labels, custom categories, notes, and budget targets you create or import.</li>
+        <li><strong>Uploaded Statements &amp; Receipts:</strong> When you upload a PDF bank or mobile-money statement or scan a receipt, our parser extracts line-item transaction data. Temporary upload files are deleted immediately after parsing is complete.</li>
+        <li><strong>Technical &amp; Security Logs:</strong> Basic request metadata (such as IP address, device type, browser/OS version, and error diagnostics) used strictly for authentication security, rate limiting, and debugging.</li>
+      </ul>
 
-      <h4>3. How We Use &amp; Protect Your Data</h4>
-      <p>Your data is used strictly to sync your ledger, categorize transactions, and generate private insights. We never sell, rent, or trade your data to advertisers, data brokers, or credit bureaus. All traffic is encrypted via TLS/HTTPS.</p>
+      <h4>2. How We Use Your Information</h4>
+      <p>We process your data solely to:</p>
+      <ul>
+        <li>Authenticate your account and sync your financial ledger across web and mobile devices.</li>
+        <li>Parse transaction alerts, PDFs, and receipts into categorized ledger entries.</li>
+        <li>Generate personal spending insights, cash-flow summaries, and financial health scores for your private viewing.</li>
+        <li>Maintain system security, prevent abuse, and respond to your support requests.</li>
+      </ul>
+      <p>
+        <strong>We never sell, rent, or trade your personal or financial data to advertisers, data brokers, credit bureaus, or third parties.</strong>
+      </p>
 
-      <h4>4. Your Rights &amp; Data Deletion</h4>
-      <p>Under the Kenya Data Protection Act, 2019, you may access, export, rectify, or permanently erase your account and all associated records at any time (purged from active databases within 30 days), or lodge a complaint with the Office of the Data Protection Commissioner (ODPC).</p>
+      <h4>3. Legal Basis for Processing (Kenya Data Protection Act, 2019)</h4>
+      <p>Under Section 30 of the Kenya Data Protection Act, 2019, we process your personal data based on:</p>
+      <ul>
+        <li><strong>Contractual Necessity:</strong> To provide the ledger and syncing features you requested when creating an account.</li>
+        <li><strong>Explicit Consent:</strong> When you voluntarily enable SMS parsing, grant notification/shortcut permissions, or upload statements/receipts. You may revoke this consent at any time.</li>
+        <li><strong>Legitimate Interests:</strong> To secure our infrastructure against unauthorized access and fraud.</li>
+      </ul>
+
+      <h4>4. Data Storage, Security &amp; Cross-Border Transfers</h4>
+      <ul>
+        <li><strong>Security Measures:</strong> All data in transit is encrypted using TLS/HTTPS. Passwords are cryptographically hashed, and database access is restricted behind strict authentication and firewall controls.</li>
+        <li><strong>Infrastructure &amp; Processors:</strong> SyncHela utilizes reputable infrastructure providers (such as Cloudflare for web edge delivery and secure cloud/dedicated database hosting). Where data is routed or processed outside Kenya, we ensure appropriate safeguards consistent with Section 48 of the Kenya Data Protection Act, 2019.</li>
+      </ul>
+
+      <h4>5. Data Retention &amp; Deletion</h4>
+      <p>We retain your structured ledger records for as long as your SyncHela account remains active.</p>
+      <p>
+        <strong>Right to Erasure:</strong> You can delete individual transactions, wipe your ledger, or permanently
+        delete your entire account at any time. Upon account deletion, all associated personal and financial records are
+        permanently purged from our active databases within <strong>30 days</strong>.
+      </p>
+
+      <h4>6. Your Rights Under Kenyan Law</h4>
+      <p>As a data subject under the Kenya Data Protection Act, 2019, you have the right to:</p>
+      <ul>
+        <li><strong>Access</strong> a copy of the personal data we hold about you (including exporting your ledger).</li>
+        <li><strong>Rectify</strong> inaccurate or incomplete transaction or profile information.</li>
+        <li><strong>Erase</strong> your personal data and close your account.</li>
+        <li><strong>Withdraw Consent</strong> for automated SMS/statement parsing at any time without affecting prior lawful processing.</li>
+        <li><strong>Lodge a Complaint</strong> with the <strong>Office of the Data Protection Commissioner (ODPC)</strong> of Kenya if you believe your data rights have been infringed.</li>
+      </ul>
+
+      <h4>7. Children’s Privacy</h4>
+      <p>
+        SyncHela is not intended for individuals under 18 years of age. We do not knowingly collect personal data from minors.
+      </p>
+
+      <h4>8. Changes to This Privacy Policy</h4>
+      <p>
+        If we make material changes to how we handle your data, we will notify you via email or an in-app notice prior
+        to the changes taking effect.
+      </p>
+
+      <h4>9. Contact Our Data Protection Contact</h4>
+      <p>
+        To exercise your data rights or ask privacy questions, please contact:<br />
+        <strong>Data Protection Contact — SCX Labs</strong> · Eldoret, Uasin Gishu County, Kenya<br />
+        Email: <strong>privacy@scxlabs.co.ke</strong>
+      </p>
     `,
   },
 };
@@ -70,6 +219,9 @@ export function openLegalSheet(docKey = "terms") {
       </div>
     `
   );
+
+  const bodyEl = sheet.querySelector(".legal-sheet-body");
+  if (bodyEl) bodyEl.scrollTop = 0;
 
   sheet.querySelector("#legal-sheet-close")?.addEventListener("click", () => sheet.close());
   sheet.querySelectorAll(".legal-tab").forEach((tab) => {
