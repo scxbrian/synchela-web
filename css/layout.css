@@ -18,6 +18,7 @@
   display: flex;
   flex-wrap: wrap; /* the month picker drops to its own row on a phone */
   align-items: center;
+  justify-content: space-between;
   gap: var(--s-3);
   padding: calc(var(--s-4) + env(safe-area-inset-top, 0px)) var(--s-4) var(--s-2);
 }
@@ -29,9 +30,8 @@
 }
 
 .topbar-controls {
-  order: 0;
-  flex: 0 0 auto;
-  margin-inline: auto;
+  order: 2;
+  flex: 1 0 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -177,6 +177,7 @@
   .topbar-controls {
     order: 0;
     flex: 0 0 auto;
+    margin-inline: auto;
   }
 
   .content {

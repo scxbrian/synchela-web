@@ -215,8 +215,6 @@
 /* ---------- Topbar right cluster: collapsible connection dot + Settings button ---------- */
 
 .topbar-end {
-  grid-column: -2 / -1;
-  justify-self: end;
   margin-left: auto;
   display: inline-flex;
   align-items: center;
