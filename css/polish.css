@@ -44,7 +44,8 @@
 .profile-pill,
 .topbar-icon-btn,
 .icon-btn,
-.hub-pill-action {
+.hub-pill-action,
+.cat-tile {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
               background-color 0.18s ease,
               color 0.18s ease,
@@ -58,8 +59,9 @@ a.hub-row:active,
 .profile-pill:active,
 .topbar-icon-btn:active,
 .icon-btn:active,
-.hub-pill-action:active {
-  transform: scale(0.97);
+.hub-pill-action:active,
+.cat-tile:active {
+  transform: scale(0.95);
 }
 
 /* 4. Active route pill highlight in bottom bar & desktop sidebar */
@@ -105,11 +107,12 @@ a.hub-row:active,
 .hero-value,
 .account-tile-amount,
 .stat-value,
-.tx-amount {
+.tx-amount,
+.cat-tile-amount {
   font-variant-numeric: tabular-nums;
 }
 
-/* 7. Kenyan financial provider badge tints (data-provider="mpesa|equity|kcb|ncba|coop|airtel") */
+/* 7. Kenyan financial provider badge tints */
 .tile[data-provider="mpesa"] {
   background: rgba(16, 185, 129, 0.16);
   color: #10b981;
@@ -136,7 +139,77 @@ a.hub-row:active,
   color: #f87171;
 }
 
-/* 8. Respect user reduced-motion accessibility setting */
+/* 8. Compact 4x2 Category Grid */
+.cat-grid-4x2 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cat-tile {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 4px;
+  border-radius: var(--r-lg, 16px);
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--ink);
+  text-align: center;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.cat-tile:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.cat-tile .tile,
+.cat-tile-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cat-tile-icon {
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cat-tile-name {
+  width: 100%;
+  padding-inline: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-tile--add {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.cat-tile--add .cat-tile-name {
+  color: var(--ink-2);
+}
+
+/* 9. Respect user reduced-motion accessibility setting */
 @media (prefers-reduced-motion: reduce) {
   .view-root,
   .view-root .stack > * {
@@ -149,7 +222,8 @@ a.hub-row:active,
   .btn,
   .profile-pill,
   .topbar-icon-btn,
-  .icon-btn {
+  .icon-btn,
+  .cat-tile {
     transition: none !important;
   }
 }
