@@ -192,6 +192,73 @@ function openPasswordSheet() {
   sheet.showModal();
 }
 
+function openDeleteAccountSheet(user) {
+  const sheet = document.getElementById("sheet");
+  if (!sheet) return;
+
+  sheet.innerHTML = `
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 class="sheet-title" style="color: var(--neg-ink);">Delete Account</h2>
+        <button type="button" class="sheet-close" data-close>Close</button>
+      </div>
+      <form id="delete-account-form" class="stack" style="margin-top: var(--s-4);">
+        <div id="del-acc-error" class="form-error" hidden></div>
+        <p class="row-meta" style="line-height: 1.5;">
+          This permanently deletes your SyncHela profile, connected wallets, transactions, budgets, and uploaded statements. This action cannot be undone.
+        </p>
+        <label class="field">
+          <span>Type <strong>DELETE</strong> to confirm</span>
+          <input class="input" type="text" name="confirm_text" autocomplete="off" placeholder="DELETE" required>
+        </label>
+        <label class="field">
+          <span>Current password (if set)</span>
+          <input class="input" type="password" name="password" autocomplete="current-password" placeholder="Optional for Google sign-in">
+        </label>
+        <button type="submit" class="btn btn-block" style="background: var(--neg-ink); color: #ffffff;">
+          Permanently Delete Account
+        </button>
+      </form>
+    </div>
+  `;
+
+  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  sheet.querySelector("#delete-account-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = sheet.querySelector("#del-acc-error");
+    const btn = e.target.querySelector("button[type='submit']");
+    const typed = e.target.confirm_text.value.trim();
+    const password = e.target.password.value;
+
+    errEl.hidden = true;
+    if (typed !== "DELETE") {
+      errEl.textContent = "Please type DELETE in all caps to confirm.";
+      errEl.hidden = false;
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      if (typeof api.delete === "function") {
+        await api.delete("/auth/me", password ? { password } : undefined);
+      } else {
+        await api.post("/auth/delete-account", password ? { password } : {});
+      }
+      saveAvatar(user, "");
+      sheet.close();
+      setState({ user: null });
+      showToast("Your account has been deleted.");
+    } catch (err) {
+      errEl.textContent = err?.message || "Could not delete your account right now. Please try again.";
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  sheet.showModal();
+}
+
 export async function renderAccount(target) {
   const root = target?.nodeType ? target : target?.root || document.getElementById("view");
   if (!root) return;
@@ -207,17 +274,6 @@ export async function renderAccount(target) {
     hideBalances = localStorage.getItem(PRIVACY_KEY) === "1";
   } catch {
     hideBalances = false;
-  }
-
-  let mismatchCount = 0;
-  try {
-    const rec = await api.get("/reconcile");
-    mismatchCount = (rec?.providers || []).reduce(
-      (sum, p) => sum + (Array.isArray(p.mismatches) ? p.mismatches.length : 0),
-      0,
-    );
-  } catch {
-    mismatchCount = 0;
   }
 
   root.innerHTML = `
@@ -266,7 +322,13 @@ export async function renderAccount(target) {
           </div>
 
           <label class="hub-row" style="cursor: pointer;">
-            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#eye"></use></svg></span>
+            <span class="tile">
+              <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+            </span>
             <span class="row-main">
               <span class="row-title">Hide Balances on Home</span>
               <span class="row-meta">Mask net worth and wallet totals in public</span>
@@ -286,43 +348,15 @@ export async function renderAccount(target) {
       </div>
 
       <div class="stack" style="gap: var(--s-2);">
-        <span class="eyebrow" style="padding-inline: 4px;">Data & Sync</span>
-        <section class="card hub-menu">
-          <a href="#reconcile" class="hub-row">
-            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#check"></use></svg></span>
-            <span class="row-main">
-              <span class="row-title">Reconcile Balances</span>
-              <span class="row-meta">Compare SMS & statement totals with wallets</span>
-            </span>
-            ${mismatchCount > 0 ? `<span class="hub-badge">${mismatchCount}</span>` : ""}
-            <span class="row-action" aria-hidden="true">›</span>
-          </a>
-
-          <a href="#import" class="hub-row">
-            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#upload"></use></svg></span>
-            <span class="row-main">
-              <span class="row-title">Import Statements</span>
-              <span class="row-meta">Upload M-Pesa or bank PDF statements</span>
-            </span>
-            <span class="row-action" aria-hidden="true">›</span>
-          </a>
-
-          <a href="#settings" class="hub-row">
-            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#tag"></use></svg></span>
-            <span class="row-main">
-              <span class="row-title">Automation & App Settings</span>
-              <span class="row-meta">API tokens, SMS capture & sync preferences</span>
-            </span>
-            <span class="row-action" aria-hidden="true">›</span>
-          </a>
-        </section>
-      </div>
-
-      <div class="stack" style="gap: var(--s-2);">
-        <span class="eyebrow" style="padding-inline: 4px;">Security</span>
+        <span class="eyebrow" style="padding-inline: 4px;">Security & Account</span>
         <section class="card hub-menu">
           <button type="button" id="change-password-btn" class="hub-row hub-row--btn">
-            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#lock"></use></svg></span>
+            <span class="tile">
+              <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </span>
             <span class="row-main">
               <span class="row-title">Change Password</span>
               <span class="row-meta">Update your SyncHela login password</span>
@@ -331,7 +365,11 @@ export async function renderAccount(target) {
           </button>
 
           <div class="hub-row">
-            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#shield"></use></svg></span>
+            <span class="tile">
+              <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </span>
             <span class="row-main">
               <span class="row-title">Auto-Lock Timeout</span>
               <span class="row-meta">Automatically signs out after 15 mins idle</span>
@@ -339,14 +377,30 @@ export async function renderAccount(target) {
             <span class="chip" data-tone="pos">Active</span>
           </div>
 
-          <button type="button" id="hub-signout-btn" class="hub-row hub-row--btn hub-row--inset" style="color: var(--neg-ink);">
-            <span class="tile" style="background: var(--neg-wash); color: var(--neg-ink);">
+          <button type="button" id="hub-signout-btn" class="hub-row hub-row--btn">
+            <span class="tile">
               <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#logout"></use></svg>
             </span>
             <span class="row-main">
               <span class="row-title">Sign Out</span>
               <span class="row-meta">End your current session on this device</span>
             </span>
+          </button>
+
+          <button type="button" id="delete-account-btn" class="hub-row hub-row--btn hub-row--inset" style="color: var(--neg-ink);">
+            <span class="tile" style="background: var(--neg-wash); color: var(--neg-ink);">
+              <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                <line x1="10" y1="11" x2="10" y2="17"/>
+                <line x1="14" y1="11" x2="14" y2="17"/>
+              </svg>
+            </span>
+            <span class="row-main">
+              <span class="row-title">Delete Account</span>
+              <span class="row-meta">Permanently erase your profile and financial data</span>
+            </span>
+            <span class="row-action" aria-hidden="true" style="color: var(--neg-ink);">›</span>
           </button>
         </section>
       </div>
@@ -401,6 +455,9 @@ export async function renderAccount(target) {
 
   root.querySelector("#change-password-btn")?.addEventListener("click", openPasswordSheet);
   root.querySelector("#hub-signout-btn")?.addEventListener("click", handleSignOut);
+  root.querySelector("#delete-account-btn")?.addEventListener("click", () => {
+    openDeleteAccountSheet(getState().user);
+  });
 }
 
 export const render = renderAccount;
