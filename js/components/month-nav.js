@@ -156,6 +156,8 @@ export function mountPeriodStepper(el) {
 }
 
 export function mountMonthNav(el) {
+  if (!el) return () => {};
+
   const paint = (state) => {
     const gran = state.granularity || "month";
     setHTML(
