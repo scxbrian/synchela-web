@@ -2,10 +2,72 @@ import { api, isAbort } from "../api/client.js";
 import { getState, subscribe } from "../state.js";
 import { $, html, setHTML } from "../lib/dom.js";
 import { formatKES, toMinor } from "../lib/money.js";
+import { todayISO } from "../lib/dates.js";
 import { icon } from "../components/icon.js";
 import { notice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
 import { categoryTile } from "../lib/category-badge.js";
+import { mountPeriodStepper } from "../components/month-nav.js";
+
+const PERIOD_META = {
+  day: { title: "Daily budget", noun: "day", short: "/day", cad: "Daily" },
+  week: { title: "Weekly budget", noun: "week", short: "/wk", cad: "Weekly" },
+  month: { title: "Monthly budget", noun: "month", short: "/mo", cad: "Monthly" },
+  year: { title: "Annual budget", noun: "year", short: "/yr", cad: "Annual" },
+};
+
+function periodMeta(granularity) {
+  return PERIOD_META[granularity] || PERIOD_META.month;
+}
+
+function daysInMonthFromAnchor(anchorDate) {
+  const parts = String(anchorDate || todayISO()).split("-").map(Number);
+  if (parts.length >= 2 && parts[0] > 0 && parts[1] >= 1 && parts[1] <= 12) {
+    return new Date(parts[0], parts[1], 0).getDate();
+  }
+  return 30;
+}
+
+function scaleAmount(monthlyMinor, granularity, anchorDate) {
+  const val = Number(monthlyMinor || 0);
+  if (!val || granularity === "month") return Math.round(val);
+  if (granularity === "year") return Math.round(val * 12);
+  if (granularity === "week") return Math.round((val * 12) / 52);
+  if (granularity === "day") return Math.round(val / daysInMonthFromAnchor(anchorDate));
+  return Math.round(val);
+}
+
+function scalePayroll(payroll, granularity, anchorDate) {
+  if (!payroll) return payroll;
+  const g = granularity === "all" ? "month" : granularity || "month";
+  if (g === "month") return payroll;
+
+  const s = (v) => scaleAmount(v, g, anchorDate);
+  const netScaled =
+    g === "day" && Number(payroll.daily_net_minor) > 0
+      ? Number(payroll.daily_net_minor)
+      : s(payroll.net_pay_minor);
+
+  return {
+    ...payroll,
+    gross_minor: s(payroll.gross_minor),
+    nssf_minor: s(payroll.nssf_minor),
+    shif_minor: s(payroll.shif_minor),
+    housing_levy_minor: s(payroll.housing_levy_minor),
+    taxable_pay_minor: s(payroll.taxable_pay_minor),
+    paye_before_relief_minor: s(payroll.paye_before_relief_minor),
+    personal_relief_minor: s(payroll.personal_relief_minor),
+    insurance_relief_minor: s(payroll.insurance_relief_minor),
+    paye_minor: s(payroll.paye_minor),
+    statutory_deductions_minor: s(payroll.statutory_deductions_minor),
+    sacco_minor: s(payroll.sacco_minor),
+    loan_minor: s(payroll.loan_minor),
+    other_deductions_minor: s(payroll.other_deductions_minor),
+    voluntary_deductions_minor: s(payroll.voluntary_deductions_minor),
+    total_deductions_minor: s(payroll.total_deductions_minor),
+    net_pay_minor: netScaled,
+  };
+}
 
 function statusMeta(item) {
   if (item.status === "exceeded") {
@@ -51,7 +113,7 @@ function openPayrollSheet(payroll, { onSaved } = {}) {
           <button type="button" id="sheet-close" class="icon-btn" aria-label="Close">✕</button>
         </div>
         <p class="eyebrow">
-          Calculates Kenya 2026 statutory deductions (NSSF Phase 4, SHIF 2.75%, Housing Levy 1.5%, and PAYE after reliefs) plus optional check-offs.
+          Enter your monthly figures. SyncHela calculates Kenya 2026 statutory deductions and scales automatically when you switch between Day, Week, Month, and Year.
         </p>
 
         <form id="payroll-form" class="stack" novalidate>
@@ -217,8 +279,9 @@ function openPayrollSheet(payroll, { onSaved } = {}) {
   });
 }
 
-function payrollSection(payroll, totalBudgetMinor) {
-  const hasPayroll = Boolean(payroll?.has_payroll && Number(payroll.gross_minor) > 0);
+function payrollSection(rawPayroll, totalBudgetMinor, granularity, anchorDate) {
+  const hasPayroll = Boolean(rawPayroll?.has_payroll && Number(rawPayroll.gross_minor) > 0);
+  const pMeta = periodMeta(granularity);
 
   if (!hasPayroll) {
     return html`
@@ -233,12 +296,13 @@ function payrollSection(payroll, totalBudgetMinor) {
           </button>
         </div>
         <p class="eyebrow">
-          Add your monthly gross salary to calculate statutory deductions, net take-home pay, effective daily/hourly net rates, and budget coverage.
+          Add your monthly gross salary to calculate statutory deductions, net take-home pay, effective daily/hourly net rates, and ${pMeta.noun} budget coverage.
         </p>
       </section>
     `;
   }
 
+  const payroll = scalePayroll(rawPayroll, granularity, anchorDate);
   const netMinor = Number(payroll.net_pay_minor || 0);
   const grossMinor = Number(payroll.gross_minor || 0);
   const totalDedMinor = Number(payroll.total_deductions_minor || 0);
@@ -251,9 +315,9 @@ function payrollSection(payroll, totalBudgetMinor) {
     <section class="card stack" aria-label="Payslip and deductions">
       <div class="cat-section-head">
         <div class="cat-section-title-wrap">
-          <h2 class="card-title">Net Pay &amp; Deductions</h2>
+          <h2 class="card-title">${pMeta.cad} Net Pay &amp; Deductions</h2>
           <span class="eyebrow">
-            Gross ${formatKES(grossMinor, { cents: false })} · ${payroll.effective_tax_rate_pct}% deducted
+            Gross ${formatKES(grossMinor, { cents: false })}${pMeta.short} · ${payroll.effective_tax_rate_pct}% deducted
           </span>
         </div>
         <button type="button" id="edit-payroll-btn" class="chip-btn">
@@ -263,14 +327,14 @@ function payrollSection(payroll, totalBudgetMinor) {
 
       <div class="payslip-summary-row">
         <div class="payslip-metric">
-          <span class="payslip-metric-label">Net take-home</span>
+          <span class="payslip-metric-label">Net take-home (${pMeta.noun})</span>
           <strong class="payslip-metric-val num" data-tone="pos">${formatKES(netMinor, { cents: false })}</strong>
           <span class="eyebrow num">
-            ${formatKES(payroll.daily_net_minor, { cents: false })}/day · ${formatKES(payroll.hourly_net_minor, { cents: false })}/hr
+            ${formatKES(rawPayroll.daily_net_minor, { cents: false })}/day · ${formatKES(rawPayroll.hourly_net_minor, { cents: false })}/hr
           </span>
         </div>
         <div class="payslip-metric">
-          <span class="payslip-metric-label">Total deductions</span>
+          <span class="payslip-metric-label">Total deductions (${pMeta.noun})</span>
           <strong class="payslip-metric-val num" data-tone="neg">-${formatKES(totalDedMinor, { cents: false })}</strong>
           <span class="eyebrow num">
             Statutory ${formatKES(statutoryMinor, { cents: false })}${voluntaryMinor > 0 ? ` · Check-offs ${formatKES(voluntaryMinor, { cents: false })}` : ""}
@@ -280,7 +344,7 @@ function payrollSection(payroll, totalBudgetMinor) {
 
       <div class="payslip-breakdown">
         <div class="payslip-item">
-          <span>PAYE (Net of KES 2,400 + SHIF relief)</span>
+          <span>PAYE (Net of KES 2,400/mo + SHIF relief)</span>
           <strong class="num">${formatKES(payroll.paye_minor)}</strong>
         </div>
         <div class="payslip-item">
@@ -308,7 +372,7 @@ function payrollSection(payroll, totalBudgetMinor) {
       <div class="payslip-coverage">
         <div class="insight-bar-top">
           <span class="eyebrow">
-            Allocated to budgets: <strong class="num">${formatKES(totalBudgetMinor, { cents: false })}</strong> (${allocPct}% of net)
+            Allocated to ${pMeta.noun} budgets: <strong class="num">${formatKES(totalBudgetMinor, { cents: false })}</strong> (${allocPct}% of net)
           </span>
           <span class="eyebrow num" data-tone="${unallocatedMinor < 0 ? "neg" : "pos"}">
             ${unallocatedMinor >= 0
@@ -422,12 +486,14 @@ function openCreateExpenseCategorySheet({ onCreated } = {}) {
   sheet.querySelector("input[name='name']")?.focus();
 }
 
-function openBudgetSheet(item, monthLabel, { onSaved } = {}) {
+function openBudgetSheet(item, periodLabel, granularity, { onSaved } = {}) {
   const sheet = $("#sheet");
   if (!sheet) return;
 
+  const baseMonthlyMinor = item.monthly_limit_minor ?? item.limit_minor;
   const existingMajor =
-    item.limit_minor != null ? (Number(item.limit_minor) / 100).toFixed(0) : "";
+    baseMonthlyMinor != null ? (Number(baseMonthlyMinor) / 100).toFixed(0) : "";
+  const pMeta = periodMeta(granularity);
 
   setHTML(
     sheet,
@@ -438,10 +504,13 @@ function openBudgetSheet(item, monthLabel, { onSaved } = {}) {
           <button type="button" id="sheet-close" class="icon-btn" aria-label="Close">✕</button>
         </div>
         <p class="eyebrow">
-          Monthly spending cap for <strong>${monthLabel}</strong>. Warnings trigger at <strong>80%</strong> and <strong>100%</strong>.
+          Set your base <strong>monthly</strong> spending cap (automatically scales to 12× for Year, weekly, and daily views). Warnings trigger at <strong>80%</strong> and <strong>100%</strong>.
         </p>
         <p class="eyebrow">
-          Spent so far: <strong>${formatKES(item.spent_minor, { cents: false })}</strong>
+          Spent in <strong>${periodLabel}</strong>: <strong>${formatKES(item.spent_minor, { cents: false })}</strong>
+          ${item.limit_minor != null && granularity !== "month"
+            ? html` · ${pMeta.cad} cap: <strong>${formatKES(item.limit_minor, { cents: false })}</strong>`
+            : ""}
         </p>
 
         <form id="budget-form" class="stack" novalidate>
@@ -463,7 +532,7 @@ function openBudgetSheet(item, monthLabel, { onSaved } = {}) {
           <button type="submit" id="budget-save-btn" class="btn btn-primary btn-block">
             Save monthly budget
           </button>
-          ${item.limit_minor != null
+          ${baseMonthlyMinor != null
             ? html`
                 <button type="button" id="budget-remove-btn" class="btn btn-soft btn-block">
                   Remove budget limit
@@ -580,21 +649,89 @@ export async function render(outlet, { signal }) {
   );
 
   let data = null;
+  let activeFetch = null;
+  let unmountStepper = () => {};
 
   const load = async () => {
-    const month = getState().month;
+    if (activeFetch) activeFetch.abort();
+    const ctrl = new AbortController();
+    activeFetch = ctrl;
+
+    const st = getState();
+    const rawGranularity = st.granularity || "month";
+    const granularity = rawGranularity === "all" ? "month" : rawGranularity;
+    const dateParam =
+      granularity === "month" && st.month && (!st.anchorDate || !st.anchorDate.startsWith(st.month))
+        ? `${st.month}-01`
+        : st.anchorDate || todayISO();
+
     try {
       data = await api.get("/budgets", {
-        query: month ? { month } : undefined,
-        signal,
+        query: {
+          granularity,
+          date: dateParam,
+          ...(granularity === "month" && st.month ? { month: st.month } : {}),
+        },
+        signal: ctrl.signal,
       });
     } catch (err) {
-      if (isAbort(err)) return;
+      if (isAbort(err) || signal.aborted) return;
       throw err;
+    } finally {
+      if (activeFetch === ctrl) activeFetch = null;
     }
     if (signal.aborted) return;
 
-    const items = data.budgets || [];
+    unmountStepper();
+
+    const activeGranularity = data.granularity || granularity;
+    const pMeta = periodMeta(activeGranularity);
+    const periodLabel = data.period_label || data.month;
+
+    // Normalize items even if backend returns unscaled limits
+    const items = (data.budgets || []).map((b) => {
+      const monthlyBase = b.monthly_limit_minor != null ? Number(b.monthly_limit_minor) : (b.limit_minor != null ? Number(b.limit_minor) : null);
+      const scaledLimit =
+        b.monthly_limit_minor != null && b.limit_minor != null
+          ? Number(b.limit_minor)
+          : monthlyBase != null
+            ? scaleAmount(monthlyBase, activeGranularity, dateParam)
+            : null;
+      const spent = Number(b.spent_minor || 0);
+      const pct = scaledLimit && scaledLimit > 0 ? Math.round((spent / scaledLimit) * 1000) / 10 : null;
+      const status =
+        scaledLimit == null
+          ? "unbudgeted"
+          : scaledLimit > 0 && spent >= scaledLimit
+            ? "exceeded"
+            : scaledLimit > 0 && spent >= scaledLimit * 0.8
+              ? "warning"
+              : "ok";
+
+      return {
+        ...b,
+        monthly_limit_minor: monthlyBase,
+        limit_minor: scaledLimit,
+        remaining_minor: scaledLimit != null ? scaledLimit - spent : null,
+        pct_used: pct,
+        status,
+      };
+    });
+
+    const totalBudgetMinor = items.reduce((sum, b) => sum + (b.limit_minor != null ? b.limit_minor : 0), 0);
+    const totalSpentMinor = items.reduce((sum, b) => sum + (b.limit_minor != null ? Number(b.spent_minor || 0) : 0), 0);
+    const totalRemainingMinor = totalBudgetMinor - totalSpentMinor;
+    const computedAlerts = items
+      .filter((b) => b.limit_minor != null && (b.status === "warning" || b.status === "exceeded"))
+      .map((b) => ({
+        category_id: b.category_id,
+        category_name: b.category_name,
+        status: b.status,
+        pct_used: b.pct_used,
+        spent_minor: b.spent_minor,
+        limit_minor: b.limit_minor,
+      }));
+
     const byId = new Map(items.map((b) => [String(b.category_id), b]));
     const budgetedCount = items.filter((b) => b.limit_minor != null).length;
 
@@ -602,11 +739,16 @@ export async function render(outlet, { signal }) {
       outlet,
       html`
         <div class="stack">
-          <section class="hero-card" aria-label="Monthly budget summary">
+          <div class="overview-period-row">
+            <span class="eyebrow">${pMeta.cad} view (${periodLabel})</span>
+            <div id="budgets-period-stepper"></div>
+          </div>
+
+          <section class="hero-card" aria-label="${pMeta.title} summary">
             <div class="hero-top">
               <div>
-                <span class="hero-label">Monthly budget (${data.month})</span>
-                <div class="hero-value num">${formatKES(data.total_budget_minor, { cents: false })}</div>
+                <span class="hero-label">${pMeta.title} (${periodLabel})</span>
+                <div class="hero-value num">${formatKES(totalBudgetMinor, { cents: false })}</div>
               </div>
               <span class="hero-pill">
                 ${budgetedCount} budgeted ${budgetedCount === 1 ? "category" : "categories"}
@@ -614,25 +756,25 @@ export async function render(outlet, { signal }) {
             </div>
 
             <div class="hero-foot">
-              <span>Spent: <strong class="num">${formatKES(data.total_spent_minor, { cents: false })}</strong></span>
+              <span>Spent: <strong class="num">${formatKES(totalSpentMinor, { cents: false })}</strong></span>
               <span>
                 Remaining:
-                <strong class="num" data-tone="${data.total_remaining_minor < 0 ? "neg" : ""}">
-                  ${formatKES(data.total_remaining_minor, { cents: false })}
+                <strong class="num" data-tone="${totalRemainingMinor < 0 ? "neg" : ""}">
+                  ${formatKES(totalRemainingMinor, { cents: false })}
                 </strong>
               </span>
             </div>
           </section>
 
-          ${payrollSection(data.payroll, data.total_budget_minor)}
+          ${payrollSection(data.payroll, totalBudgetMinor, activeGranularity, dateParam)}
 
-          ${alertsBanner(data.alerts)}
+          ${alertsBanner(computedAlerts)}
 
           <section class="card stack" aria-label="Category limits">
             <div class="cat-section-head">
               <div class="cat-section-title-wrap">
                 <h2 class="card-title">Expense categories</h2>
-                <span class="eyebrow">80% &amp; 100% alerts</span>
+                <span class="eyebrow">${pMeta.cad} caps · 80% &amp; 100% alerts</span>
               </div>
               <button
                 type="button"
@@ -692,6 +834,8 @@ export async function render(outlet, { signal }) {
       `,
     );
 
+    unmountStepper = mountPeriodStepper(outlet.querySelector("#budgets-period-stepper"));
+
     outlet.querySelectorAll(".budget-tile-bar[data-width-pct]").forEach((bar) => {
       bar.style.width = `${bar.dataset.widthPct}%`;
       if (bar.dataset.barColor) bar.style.background = bar.dataset.barColor;
@@ -709,7 +853,7 @@ export async function render(outlet, { signal }) {
       tile.addEventListener("click", () => {
         const item = byId.get(String(tile.dataset.budgetCatId));
         if (!item) return;
-        openBudgetSheet(item, data.month, { onSaved: load });
+        openBudgetSheet(item, periodLabel, activeGranularity, { onSaved: load });
       });
     });
   };
@@ -718,8 +862,18 @@ export async function render(outlet, { signal }) {
   if (signal.aborted) return;
 
   const unsubscribe = subscribe((_state, changed) => {
-    if (changed.includes("month")) load();
+    if (changed.includes("granularity") || changed.includes("anchorDate") || changed.includes("month")) {
+      load();
+    }
   });
 
-  signal.addEventListener("abort", () => unsubscribe(), { once: true });
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (activeFetch) activeFetch.abort();
+      unmountStepper();
+      unsubscribe();
+    },
+    { once: true },
+  );
 }
