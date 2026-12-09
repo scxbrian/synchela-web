@@ -594,7 +594,7 @@ export async function render(outlet, { signal }) {
     }
     if (signal.aborted) return;
 
-    const items = (data.budgets || []).slice(0, 6); // 2 columns x 3 rows max (6 tiles)
+    const items = data.budgets || [];
     const byId = new Map(items.map((b) => [String(b.category_id), b]));
     const budgetedCount = items.filter((b) => b.limit_minor != null).length;
 
