@@ -2,6 +2,7 @@ import { html, setHTML } from "../lib/dom.js";
 import { api } from "../api/client.js";
 import { getState, setState } from "../state.js";
 import { showToast } from "../components/toast.js";
+import { toMinor } from "../lib/money.js";
 
 function appName() {
   return window.FINANCE_CONFIG?.appName || "SyncHela";
@@ -25,10 +26,11 @@ export function render(outlet) {
   const user = getState().user;
   const firstName = (user?.display_name || "there").split(/\s+/)[0];
 
-  let step = 1; // 1 = Statements & Key Generation, 2 = You're All Set ("Experience ledgers differently")
+  let step = 1;
   let tokenValue = "";
   let statementSummary = "";
   let walletsReady = false;
+  let payrollSaved = false;
 
   function draw() {
     if (step === 2) {
@@ -91,7 +93,6 @@ export function render(outlet) {
             </header>
 
             <div class="onboard-options">
-              <!-- Statement PDF Upload -->
               <section class="onboard-option" aria-labelledby="opt-pdf-title">
                 <div class="onboard-option-head">
                   <span class="tile">
@@ -128,7 +129,6 @@ export function render(outlet) {
                 </form>
               </section>
 
-              <!-- Key / Token Generation -->
               <section class="onboard-option" aria-labelledby="opt-sms-title">
                 <div class="onboard-option-head">
                   <span class="tile">
@@ -173,6 +173,27 @@ export function render(outlet) {
               </button>
             </section>
 
+            <section class="onboard-wallets">
+              <div class="onboard-wallets-head">
+                <strong>Monthly gross salary (optional)</strong>
+                <span>Pre-calculate your Kenya PAYE, NSSF, SHIF &amp; Housing Levy so Budgets knows your net pay.</span>
+              </div>
+              <form id="onboard-payroll-form" class="token-row">
+                <input
+                  class="input"
+                  name="gross_kes"
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputmode="numeric"
+                  placeholder="e.g. 120000"
+                />
+                <button type="submit" id="save-onboard-payroll-btn" class="btn btn-soft">
+                  ${payrollSaved ? "Saved ✓" : "Save"}
+                </button>
+              </form>
+            </section>
+
             <footer class="onboard-foot">
               <button type="button" id="next-step-btn" class="btn btn-primary btn-block entry-pill-btn">
                 Continue
@@ -191,6 +212,7 @@ export function render(outlet) {
     const pdfExtra = outlet.querySelector("#pdf-extra");
     const pdfForm = outlet.querySelector("#pdf-onboard-form");
     const seedWalletsBtn = outlet.querySelector("#seed-wallets-btn");
+    const payrollForm = outlet.querySelector("#onboard-payroll-form");
     const nextStepBtn = outlet.querySelector("#next-step-btn");
 
     genTokenBtn?.addEventListener("click", async () => {
@@ -279,6 +301,28 @@ export function render(outlet) {
         showToast(err?.message || "Could not create starter wallets.");
         seedWalletsBtn.disabled = false;
         seedWalletsBtn.textContent = "Create M-Pesa, Bank & Cash Wallets";
+      }
+    });
+
+    payrollForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const minor = toMinor(payrollForm.elements.gross_kes?.value || "");
+      if (!minor || minor <= 0) {
+        showToast("Enter a monthly gross amount in KES.");
+        return;
+      }
+      const btn = outlet.querySelector("#save-onboard-payroll-btn");
+      btn.disabled = true;
+      btn.textContent = "Saving…";
+      try {
+        await api.put("/budgets/payroll", { gross_minor: minor });
+        payrollSaved = true;
+        showToast("Salary & deductions calculated.");
+        draw();
+      } catch (err) {
+        showToast(err?.message || "Could not save salary.");
+        btn.disabled = false;
+        btn.textContent = "Save";
       }
     });
 

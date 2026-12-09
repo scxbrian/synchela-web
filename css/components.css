@@ -2463,3 +2463,154 @@ body.hide-balances .summary-grid .stat-value {
   filter: blur(7px);
   user-select: none;
 }
+/* ---------- Overview 4x2 Net Pay & Deductions Pills + Budgets Payslip ---------- */
+
+.payroll-pills-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.payroll-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 58px;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.payroll-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+
+.payroll-pill:active {
+  transform: scale(0.98);
+}
+
+.payroll-pill-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.payroll-pill-icon[data-tone="pos"] {
+  background: var(--pos-wash);
+  color: var(--pos-ink);
+}
+
+.payroll-pill-icon[data-tone="neg"] {
+  background: var(--neg-wash);
+  color: var(--neg-ink);
+}
+
+.payroll-pill-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.payroll-pill-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.payroll-pill-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.payroll-pill-value {
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.payslip-summary-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.payslip-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.payslip-metric-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.payslip-metric-val {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+
+.payslip-metric-val[data-tone="pos"] {
+  color: var(--pos-ink);
+}
+
+.payslip-metric-val[data-tone="neg"] {
+  color: var(--neg-ink);
+}
+
+.payslip-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-top: var(--s-1);
+}
+
+.payslip-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+
+.payslip-item strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.payslip-coverage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--line);
+}
+
+.payroll-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+body.hide-balances .payroll-pill-value,
+body.hide-balances .payslip-metric-val,
+body.hide-balances .payslip-item strong {
+  filter: blur(7px);
+  user-select: none;
+}

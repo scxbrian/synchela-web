@@ -36,6 +36,292 @@ function statusMeta(item) {
   };
 }
 
+function openPayrollSheet(payroll, { onSaved } = {}) {
+  const sheet = $("#sheet");
+  if (!sheet) return;
+
+  const toMajorStr = (minor) => (minor && Number(minor) > 0 ? (Number(minor) / 100).toFixed(0) : "");
+
+  setHTML(
+    sheet,
+    html`
+      <div class="sheet-body stack">
+        <div class="sheet-head">
+          <h2 class="sheet-title">Monthly Salary &amp; Deductions</h2>
+          <button type="button" id="sheet-close" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+        <p class="eyebrow">
+          Calculates Kenya 2026 statutory deductions (NSSF Phase 4, SHIF 2.75%, Housing Levy 1.5%, and PAYE after reliefs) plus optional check-offs.
+        </p>
+
+        <form id="payroll-form" class="stack" novalidate>
+          <label class="field">
+            <span>Gross monthly pay (KES)</span>
+            <input
+              class="input"
+              name="gross_kes"
+              type="number"
+              step="1"
+              min="0"
+              inputmode="numeric"
+              placeholder="e.g. 200000"
+              value="${toMajorStr(payroll?.gross_minor)}"
+              required
+            >
+          </label>
+
+          <div class="payroll-form-grid">
+            <label class="field">
+              <span>SACCO contribution (KES)</span>
+              <input
+                class="input"
+                name="sacco_kes"
+                type="number"
+                step="1"
+                min="0"
+                inputmode="numeric"
+                placeholder="0"
+                value="${toMajorStr(payroll?.sacco_minor)}"
+              >
+            </label>
+            <label class="field">
+              <span>Loan / HELB check-off (KES)</span>
+              <input
+                class="input"
+                name="loan_kes"
+                type="number"
+                step="1"
+                min="0"
+                inputmode="numeric"
+                placeholder="0"
+                value="${toMajorStr(payroll?.loan_minor)}"
+              >
+            </label>
+          </div>
+
+          <div class="payroll-form-grid">
+            <label class="field">
+              <span>Other deductions (KES)</span>
+              <input
+                class="input"
+                name="other_kes"
+                type="number"
+                step="1"
+                min="0"
+                inputmode="numeric"
+                placeholder="0"
+                value="${toMajorStr(payroll?.other_deductions_minor)}"
+              >
+            </label>
+            <label class="field">
+              <span>Working days / month</span>
+              <input
+                class="input"
+                name="working_days"
+                type="number"
+                step="1"
+                min="1"
+                max="31"
+                inputmode="numeric"
+                value="${payroll?.working_days_per_month || 22}"
+              >
+            </label>
+          </div>
+
+          <p id="payroll-err" class="form-error" role="alert" hidden></p>
+
+          <button type="submit" id="payroll-save-btn" class="btn btn-primary btn-block">
+            Save payslip profile
+          </button>
+
+          ${payroll?.has_payroll
+            ? html`
+                <button type="button" id="payroll-clear-btn" class="btn btn-soft btn-block">
+                  Clear salary profile
+                </button>
+              `
+            : ""}
+        </form>
+      </div>
+    `,
+  );
+
+  if (typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
+  else sheet.setAttribute("open", "");
+
+  const close = () => {
+    if (typeof sheet.close === "function" && sheet.open) sheet.close();
+    else sheet.removeAttribute("open");
+  };
+  sheet.querySelector("#sheet-close")?.addEventListener("click", close);
+
+  const form = sheet.querySelector("#payroll-form");
+  const errEl = sheet.querySelector("#payroll-err");
+  const saveBtn = sheet.querySelector("#payroll-save-btn");
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const rawGross = (form.elements.gross_kes.value || "").trim();
+    const grossMinor = rawGross ? toMinor(rawGross) : 0;
+    if (grossMinor === null || grossMinor < 0) {
+      errEl.textContent = "Enter a valid gross salary in KES.";
+      errEl.hidden = false;
+      return;
+    }
+
+    const saccoMinor = Math.max(0, toMinor(form.elements.sacco_kes.value || "0") || 0);
+    const loanMinor = Math.max(0, toMinor(form.elements.loan_kes.value || "0") || 0);
+    const otherMinor = Math.max(0, toMinor(form.elements.other_kes.value || "0") || 0);
+    const workingDays = Math.min(31, Math.max(1, parseInt(form.elements.working_days.value || "22", 10) || 22));
+
+    errEl.hidden = true;
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Calculating…";
+
+    try {
+      await api.put("/budgets/payroll", {
+        gross_minor: grossMinor,
+        sacco_minor: saccoMinor,
+        loan_minor: loanMinor,
+        other_deductions_minor: otherMinor,
+        working_days_per_month: workingDays,
+        hours_per_day: payroll?.hours_per_day || 8.0,
+      });
+      close();
+      showToast("Payslip & deductions updated.");
+      if (typeof onSaved === "function") onSaved();
+    } catch (err) {
+      errEl.textContent = err?.message || "Could not save payslip.";
+      errEl.hidden = false;
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save payslip profile";
+    }
+  });
+
+  sheet.querySelector("#payroll-clear-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = "Clearing…";
+    try {
+      await api.delete("/budgets/payroll");
+      close();
+      showToast("Salary profile cleared.");
+      if (typeof onSaved === "function") onSaved();
+    } catch (err) {
+      errEl.textContent = err?.message || "Could not clear salary profile.";
+      errEl.hidden = false;
+      btn.disabled = false;
+      btn.textContent = "Clear salary profile";
+    }
+  });
+}
+
+function payrollSection(payroll, totalBudgetMinor) {
+  const hasPayroll = Boolean(payroll?.has_payroll && Number(payroll.gross_minor) > 0);
+
+  if (!hasPayroll) {
+    return html`
+      <section class="card stack" aria-label="Payslip and deductions">
+        <div class="cat-section-head">
+          <div class="cat-section-title-wrap">
+            <h2 class="card-title">Net Pay &amp; Deductions</h2>
+            <span class="eyebrow">Kenya 2026 PAYE · NSSF · SHIF · Housing Levy</span>
+          </div>
+          <button type="button" id="edit-payroll-btn" class="chip-btn cat-add-btn">
+            + Set Salary
+          </button>
+        </div>
+        <p class="eyebrow">
+          Add your monthly gross salary to calculate statutory deductions, net take-home pay, effective daily/hourly net rates, and budget coverage.
+        </p>
+      </section>
+    `;
+  }
+
+  const netMinor = Number(payroll.net_pay_minor || 0);
+  const grossMinor = Number(payroll.gross_minor || 0);
+  const totalDedMinor = Number(payroll.total_deductions_minor || 0);
+  const statutoryMinor = Number(payroll.statutory_deductions_minor || 0);
+  const voluntaryMinor = Number(payroll.voluntary_deductions_minor || 0);
+  const unallocatedMinor = netMinor - Number(totalBudgetMinor || 0);
+  const allocPct = netMinor > 0 ? Math.min(100, Math.round((Number(totalBudgetMinor || 0) / netMinor) * 100)) : 0;
+
+  return html`
+    <section class="card stack" aria-label="Payslip and deductions">
+      <div class="cat-section-head">
+        <div class="cat-section-title-wrap">
+          <h2 class="card-title">Net Pay &amp; Deductions</h2>
+          <span class="eyebrow">
+            Gross ${formatKES(grossMinor, { cents: false })} · ${payroll.effective_tax_rate_pct}% deducted
+          </span>
+        </div>
+        <button type="button" id="edit-payroll-btn" class="chip-btn">
+          Edit
+        </button>
+      </div>
+
+      <div class="payslip-summary-row">
+        <div class="payslip-metric">
+          <span class="payslip-metric-label">Net take-home</span>
+          <strong class="payslip-metric-val num" data-tone="pos">${formatKES(netMinor, { cents: false })}</strong>
+          <span class="eyebrow num">
+            ${formatKES(payroll.daily_net_minor, { cents: false })}/day · ${formatKES(payroll.hourly_net_minor, { cents: false })}/hr
+          </span>
+        </div>
+        <div class="payslip-metric">
+          <span class="payslip-metric-label">Total deductions</span>
+          <strong class="payslip-metric-val num" data-tone="neg">-${formatKES(totalDedMinor, { cents: false })}</strong>
+          <span class="eyebrow num">
+            Statutory ${formatKES(statutoryMinor, { cents: false })}${voluntaryMinor > 0 ? ` · Check-offs ${formatKES(voluntaryMinor, { cents: false })}` : ""}
+          </span>
+        </div>
+      </div>
+
+      <div class="payslip-breakdown">
+        <div class="payslip-item">
+          <span>PAYE (Net of KES 2,400 + SHIF relief)</span>
+          <strong class="num">${formatKES(payroll.paye_minor)}</strong>
+        </div>
+        <div class="payslip-item">
+          <span>SHIF (2.75%)</span>
+          <strong class="num">${formatKES(payroll.shif_minor)}</strong>
+        </div>
+        <div class="payslip-item">
+          <span>NSSF (Tier I &amp; II · 6%)</span>
+          <strong class="num">${formatKES(payroll.nssf_minor)}</strong>
+        </div>
+        <div class="payslip-item">
+          <span>Housing Levy (1.5%)</span>
+          <strong class="num">${formatKES(payroll.housing_levy_minor)}</strong>
+        </div>
+        ${voluntaryMinor > 0
+          ? html`
+              <div class="payslip-item">
+                <span>SACCO / Loans / Other check-offs</span>
+                <strong class="num">${formatKES(voluntaryMinor)}</strong>
+              </div>
+            `
+          : ""}
+      </div>
+
+      <div class="payslip-coverage">
+        <div class="insight-bar-top">
+          <span class="eyebrow">
+            Allocated to budgets: <strong class="num">${formatKES(totalBudgetMinor, { cents: false })}</strong> (${allocPct}% of net)
+          </span>
+          <span class="eyebrow num" data-tone="${unallocatedMinor < 0 ? "neg" : "pos"}">
+            ${unallocatedMinor >= 0
+              ? `${formatKES(unallocatedMinor, { cents: false })} unallocated`
+              : `${formatKES(Math.abs(unallocatedMinor), { cents: false })} over net pay`}
+          </span>
+        </div>
+        <progress class="insight-progress" max="100" value="${allocPct}"></progress>
+      </div>
+    </section>
+  `;
+}
+
 function openCreateExpenseCategorySheet({ onCreated } = {}) {
   const sheet = $("#sheet");
   if (!sheet) return;
@@ -338,6 +624,8 @@ export async function render(outlet, { signal }) {
             </div>
           </section>
 
+          ${payrollSection(data.payroll, data.total_budget_minor)}
+
           ${alertsBanner(data.alerts)}
 
           <section class="card stack" aria-label="Category limits">
@@ -407,6 +695,10 @@ export async function render(outlet, { signal }) {
     outlet.querySelectorAll(".budget-tile-bar[data-width-pct]").forEach((bar) => {
       bar.style.width = `${bar.dataset.widthPct}%`;
       if (bar.dataset.barColor) bar.style.background = bar.dataset.barColor;
+    });
+
+    outlet.querySelector("#edit-payroll-btn")?.addEventListener("click", () => {
+      openPayrollSheet(data.payroll, { onSaved: load });
     });
 
     outlet.querySelector("#budget-add-cat-btn")?.addEventListener("click", () => {
