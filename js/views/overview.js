@@ -177,8 +177,8 @@ export async function render(outlet, { signal }) {
         ? `${st.month}-01`
         : st.anchorDate || todayISO();
 
-    const summaryGrid = outlet.querySelector(".summary-grid");
-    if (summaryGrid) summaryGrid.classList.add("is-loading");
+    outlet.querySelector(".summary-grid")?.classList.add("is-loading");
+    outlet.querySelector(".payroll-pills-row")?.classList.add("is-loading");
 
     try {
       const nextData = await api.get("/overview", {
@@ -202,6 +202,7 @@ export async function render(outlet, { signal }) {
       signal.removeEventListener("abort", onOuterAbort);
       if (activeFetch === ctrl) activeFetch = null;
       outlet.querySelector(".summary-grid")?.classList.remove("is-loading");
+      outlet.querySelector(".payroll-pills-row")?.classList.remove("is-loading");
     }
   };
 
@@ -462,6 +463,8 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
         <div id="overview-period-stepper"></div>
       </div>
 
+      ${payrollPillsRow(d.payroll)}
+
       <section class="summary-grid" aria-label="This period">
         ${statCard({
           iconName: "income", label: "Income", basis,
@@ -486,8 +489,6 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
           goodWhen: "down",
         })}
       </section>
-
-      ${payrollPillsRow(d.payroll)}
 
       <div class="grid-cards">
         ${recentCard(d.recent_transactions)}
