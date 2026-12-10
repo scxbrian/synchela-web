@@ -3,7 +3,11 @@
 // here blocks the app. The trial itself started at sign-up (server side, no card).
 //
 // 1 Welcome · 2 Goal · 3 Money sources · 4 History · 5 First insight · 6 Salary
-// 7 First budget · 8 Privacy · 9 Your plan
+// 7 First budget · 8 Privacy · 9 All set (recap) · 10 Your plan
+//
+// It uses the sign-in tour's frame (mint screen, brand header, round back + Skip, tour dots,
+// big kicker titles, pill button and a small illustration per step), so sign-up and
+// onboarding read as one flow.
 import { html, setHTML } from "../lib/dom.js";
 import { api, isAbort } from "../api/client.js";
 import { getState, setState } from "../state.js";
@@ -11,15 +15,16 @@ import { showToast } from "../components/toast.js";
 import { formatKES, toMinor } from "../lib/money.js";
 import { featureTable, openPlanSheet, priceCards } from "../components/plan-sheet.js";
 import { planState, refreshPlan } from "../lib/plan.js";
+import { icon } from "../components/icon.js";
 
-const STEPS = ["welcome", "goal", "sources", "history", "insight", "salary", "budget", "privacy", "plan"];
+const STEPS = ["welcome", "goal", "sources", "history", "insight", "salary", "budget", "privacy", "done", "plan"];
 const PRIVACY_KEY = "synchela_hide_balances";
 
 const GOALS = [
-  { id: "fees", title: "Stop fee leaks", desc: "See every M-Pesa and bank charge, and what they add up to." },
-  { id: "budget", title: "Stick to a budget", desc: "Set limits per category and watch them fill up." },
-  { id: "salary", title: "Track my salary", desc: "Net pay after PAYE, SHIF, NSSF and the Housing Levy." },
-  { id: "overview", title: "See everything in one place", desc: "Every wallet, bank and MMF in one ledger." },
+  { id: "fees", icon: "card", title: "Stop fee leaks", desc: "See every M-Pesa and bank charge, and what they add up to." },
+  { id: "budget", icon: "gauge", title: "Stick to a budget", desc: "Set limits per category and watch them fill up." },
+  { id: "salary", icon: "briefcase", title: "Track my salary", desc: "Net pay after PAYE, SHIF, NSSF and the Housing Levy." },
+  { id: "overview", icon: "wallet", title: "See everything in one place", desc: "Every wallet, bank and MMF in one ledger." },
 ];
 
 // "How did you hear about SyncHela?" Ids match the API (users.heard_from). Asked once, optional.
@@ -69,6 +74,7 @@ function finishOnboarding(user) {
 export function render(outlet, { signal } = {}) {
   const user = getState().user;
   const firstName = (user?.display_name || "there").split(/\s+/)[0];
+  const brand = window.FINANCE_CONFIG?.appName || "SyncHela";
 
   const s = {
     step: 0,
@@ -96,24 +102,167 @@ export function render(outlet, { signal } = {}) {
     outlet.scrollIntoView?.({ block: "start" });
   };
 
-  function frame(body, { next = "Continue", skip = false, back = true } = {}) {
+  function frame(body, { next = "Continue", skip = false, back = true, visual = "" } = {}) {
     return html`
-      <div class="onboard-shell">
-        <div class="onboard-card">
-          <ol class="onboard-progress" aria-label="Step ${s.step + 1} of ${STEPS.length}">
-            ${STEPS.map(
-              (_, i) => html`<li data-state="${i < s.step ? "done" : i === s.step ? "current" : "todo"}"></li>`,
-            )}
-          </ol>
-          ${body}
-          <footer class="onboard-nav">
-            ${back && s.step > 0 ? html`<button type="button" class="btn btn-soft" data-nav="back">Back</button>` : ""}
-            ${skip ? html`<button type="button" class="btn btn-ghost" data-nav="skip">Skip</button>` : ""}
-            <button type="button" class="btn btn-primary onboard-next" data-nav="next">${next}</button>
-          </footer>
+      <div class="welcome-screen onboard-screen">
+        <div class="welcome-card onboard-flow">
+          <div class="welcome-top">
+            ${back && s.step > 0
+              ? html`<button type="button" class="icon-back-btn" data-nav="back" aria-label="Back">←</button>`
+              : html`<span class="onboard-top-gap"></span>`}
+            <div class="welcome-brand">
+              <img src="assets/sentisvg.svg" alt="" width="20" height="20" />
+              <span>${brand}</span>
+            </div>
+            ${skip
+              ? html`<button type="button" class="tour-skip-btn" data-nav="skip">Skip</button>`
+              : html`<span class="onboard-top-gap"></span>`}
+          </div>
+          ${visual ? html`<div class="tour-stage" aria-hidden="true">${visual}</div>` : ""}
+          <div class="onboard-body">${body}</div>
+          <div class="tour-dots" role="progressbar" aria-valuemin="1" aria-valuemax="${STEPS.length}"
+            aria-valuenow="${s.step + 1}" aria-label="Step ${s.step + 1} of ${STEPS.length}">
+            ${STEPS.map((_, i) => html`<span class="tour-dot ${i === s.step ? "is-active" : ""}"></span>`)}
+          </div>
+          <button type="button" class="btn btn-primary btn-block entry-pill-btn onboard-next" data-nav="next">${next}</button>
         </div>
       </div>
     `;
+  }
+
+  // ---- illustrations (tour collage pieces, filled with this person's own data) -----------
+  const pill = (text, tone = "") => html`<span class="clarity-pill ${tone ? `clarity-pill--${tone}` : ""}">${text}</span>`;
+  const clarityRow = (title, sub, right) => html`
+    <div class="clarity-item">
+      <div><strong>${title}</strong><small>${sub}</small></div>
+      ${right}
+    </div>
+  `;
+  const DOTS = ["dot--green", "dot--blue", "dot--amber"];
+
+  function walletsVisual() {
+    const names = [...s.picked];
+    if (!names.length) return "";
+    const shown = names.slice(0, 3);
+    return html`
+      <div class="slide-collage">
+        <div class="collage-float">
+          <span>Your wallets</span>
+          <strong>${names.length} selected</strong>
+        </div>
+        <div class="collage-main-card">
+          ${shown.map((name, i) => {
+            const src = SOURCES.find((x) => x.name === name);
+            return html`
+              <div class="collage-row">
+                <span class="dot ${DOTS[i % DOTS.length]}"></span>
+                <div class="collage-row-meta"><strong>${name}</strong><small>${src?.group || ""}</small></div>
+              </div>
+            `;
+          })}
+          ${names.length > shown.length
+            ? html`<div class="collage-row"><div class="collage-row-meta"><small>+ ${names.length - shown.length} more</small></div></div>`
+            : ""}
+        </div>
+      </div>
+    `;
+  }
+
+  function insightVisual() {
+    const i = s.insight;
+    if (!i || i.count === 0) {
+      return html`
+        <div class="slide-collage">
+          <div class="capture-pills">
+            <span class="capture-chip">M-Pesa SMS</span>
+            <span class="capture-chip">Bank PDF</span>
+            <span class="capture-chip">Sync key</span>
+          </div>
+          <div class="capture-result-card">
+            <span class="capture-status-pill">${i ? "Waiting for data" : "Reading your ledger…"}</span>
+            <p class="capture-result-title">Fees, spending and top categories</p>
+            <p class="capture-result-sub">They appear here as soon as transactions arrive.</p>
+          </div>
+        </div>
+      `;
+    }
+    const kes = (m) => formatKES(m, { cents: false });
+    return html`
+      <div class="slide-collage">
+        <div class="clarity-stack">
+          ${i.fees > 0 ? clarityRow("Transaction & loan fees", "M-Pesa, bank & lending charges", pill(kes(i.fees), "warn")) : ""}
+          ${clarityRow("Total spent", `${i.count} transactions`, pill(kes(i.spent)))}
+          ${i.topName ? clarityRow(i.topName, "Your biggest category", pill(kes(i.topMinor), "ok")) : ""}
+        </div>
+      </div>
+    `;
+  }
+
+  function salaryVisual() {
+    if (s.payroll) return "";
+    return html`
+      <div class="slide-collage">
+        <div class="capture-pills">
+          <span class="capture-chip">PAYE</span>
+          <span class="capture-chip">SHIF</span>
+          <span class="capture-chip">NSSF</span>
+          <span class="capture-chip">Housing Levy</span>
+        </div>
+        <div class="capture-result-card">
+          <span class="capture-status-pill">2026 rates</span>
+          <p class="capture-result-title">Gross in, real take-home out</p>
+          <p class="capture-result-sub">Every statutory deduction, worked out for you.</p>
+        </div>
+      </div>
+    `;
+  }
+
+  function budgetVisual() {
+    const top = s.insight?.topName;
+    if (!top || !s.insight?.topMinor) return "";
+    return html`
+      <div class="slide-collage">
+        <div class="clarity-stack">
+          ${clarityRow(top, "What you spent so far", pill(formatKES(s.insight.topMinor, { cents: false })))}
+          ${clarityRow("Your limit", "You'll see it fill up on Budgets", pill(s.budgetSaved ? "Set ✓" : "Not set", s.budgetSaved ? "ok" : ""))}
+        </div>
+      </div>
+    `;
+  }
+
+  const privacyVisual = () => html`
+    <div class="slide-collage">
+      <div class="capture-result-card">
+        <span class="capture-status-pill">Parsed in memory · never stored</span>
+        <p class="capture-result-title">We keep the transaction, not the message</p>
+        <p class="capture-result-sub">No ads · No data brokers · Auto sign-out when idle</p>
+      </div>
+    </div>
+  `;
+
+  const welcomeVisual = () => html`
+    <div class="slide-collage">
+      <div class="clarity-stack">
+        ${clarityRow("Your goal", "What SyncHela puts first", pill("1 tap"))}
+        ${clarityRow("Your wallets", "M-Pesa, banks, MMFs, cash", pill("Pick"))}
+        ${clarityRow("Your history", "Statement PDF or SMS", pill("Optional"))}
+        ${clarityRow("Salary & budget", "Take-home pay, first limit", pill("Optional"))}
+      </div>
+    </div>
+  `;
+
+  // What was set up, for the recap step. Unfinished items say where to do them later.
+  function recapItems() {
+    const goal = GOALS.find((g) => g.id === s.goal);
+    const items = [
+      [Boolean(goal), goal ? `Goal: ${goal.title}` : "Goal: choose it anytime in Account"],
+      [s.sourcesSaved, s.sourcesSaved ? `${s.picked.size} wallet${s.picked.size === 1 ? "" : "s"} created` : "Wallets: add them from Accounts"],
+      [Boolean(s.job), s.job ? (s.job.status === "processing" ? "Statement importing in the background" : "Statement imported") : "Statement: import one from Import"],
+      [Boolean(s.token), s.token ? "SMS sync key created" : "SMS sync: create a key in Account"],
+      [Boolean(s.payroll), s.payroll ? `Net pay ${formatKES(s.payroll.net_pay_minor, { cents: false })} a month` : "Salary: add it on Budgets"],
+      [s.budgetSaved, s.budgetSaved ? "First budget set" : "Budget: set one on Budgets"],
+    ];
+    return items;
   }
 
   // ---- steps -----------------------------------------------------------------------------
@@ -122,43 +271,32 @@ export function render(outlet, { signal } = {}) {
       frame(
         html`
           <header class="onboard-head">
-            <span class="onboard-step">Karibu, ${firstName}</span>
-            <h1 class="onboard-title">Every shilling, every wallet, one ledger.</h1>
-            <p class="onboard-sub">Two minutes of setup and SyncHela starts working for you.</p>
+            <span class="tour-kicker">Karibu, ${firstName}</span>
+            <h1 class="welcome-title tour-title onboard-title">Let's make SyncHela yours.</h1>
+            <p class="welcome-subtitle">A few quick choices, about two minutes. You can skip anything and change it later.</p>
           </header>
-          <ul class="onboard-points">
-            <li>
-              <strong>Your SMS become your bookkeeping</strong>
-              <span>M-Pesa, bank and MMF messages are read and filed for you, fees included.</span>
-            </li>
-            <li>
-              <strong>Statements fill in the past</strong>
-              <span>Drop in an M-Pesa or bank PDF and years of history appear in your ledger.</span>
-            </li>
-            <li>
-              <strong>Private by design</strong>
-              <span>Statements are parsed in memory and never kept. Your data is never sold.</span>
-            </li>
-          </ul>
         `,
-        { next: "Let's set up", back: false },
+        { next: "Let's set up", back: false, visual: welcomeVisual() },
       ),
 
     goal: () =>
       frame(
         html`
           <header class="onboard-head">
-            <span class="onboard-step">Your goal</span>
-            <h1 class="onboard-title">What do you want SyncHela to do for you?</h1>
-            <p class="onboard-sub">We'll put that first. You get everything either way.</p>
+            <span class="tour-kicker">Your goal</span>
+            <h1 class="welcome-title tour-title onboard-title">What do you want SyncHela to do for you?</h1>
+            <p class="welcome-subtitle">We'll put that first. You get everything either way.</p>
           </header>
           <div class="onboard-choices" role="radiogroup" aria-label="Your goal">
             ${GOALS.map(
               (g) => html`
-                <button type="button" class="onboard-choice" role="radio" data-goal="${g.id}"
+                <button type="button" class="onboard-choice onboard-choice--icon" role="radio" data-goal="${g.id}"
                   aria-checked="${s.goal === g.id ? "true" : "false"}">
-                  <strong>${g.title}</strong>
-                  <span>${g.desc}</span>
+                  <span class="onboard-icon">${icon(g.icon)}</span>
+                  <span class="onboard-choice-text">
+                    <strong>${g.title}</strong>
+                    <span>${g.desc}</span>
+                  </span>
                 </button>
               `,
             )}
@@ -191,9 +329,9 @@ export function render(outlet, { signal } = {}) {
       frame(
         html`
           <header class="onboard-head">
-            <span class="onboard-step">Your money</span>
-            <h1 class="onboard-title">Where does your money live?</h1>
-            <p class="onboard-sub">Tap every one you use. We'll create a wallet for each.</p>
+            <span class="tour-kicker">Your money</span>
+            <h1 class="welcome-title tour-title onboard-title">Where does your money live?</h1>
+            <p class="welcome-subtitle">Tap every one you use. We'll create a wallet for each.</p>
           </header>
           ${["Mobile money", "Banks", "Savings & MMFs", "Cash"].map(
             (group) => html`
@@ -211,20 +349,29 @@ export function render(outlet, { signal } = {}) {
             `,
           )}
         `,
-        { next: s.picked.size ? `Create ${s.picked.size} wallet${s.picked.size === 1 ? "" : "s"}` : "Continue", skip: true },
+        {
+          next: s.picked.size ? `Create ${s.picked.size} wallet${s.picked.size === 1 ? "" : "s"}` : "Continue",
+          skip: true,
+          visual: walletsVisual(),
+        },
       ),
 
     history: () =>
       frame(
         html`
           <header class="onboard-head">
-            <span class="onboard-step">Your history</span>
-            <h1 class="onboard-title">Bring in what already happened.</h1>
-            <p class="onboard-sub">Do one now or both later from Import and Settings.</p>
+            <span class="tour-kicker">Your history</span>
+            <h1 class="welcome-title tour-title onboard-title">Bring in what already happened.</h1>
+            <p class="welcome-subtitle">Do one now or both later from Import and Settings.</p>
           </header>
           <section class="onboard-option">
-            <h2 class="onboard-option-title">Upload a statement PDF</h2>
-            <p class="onboard-option-desc">M-Pesa, Equity, Co-op, KCB or Etica. Password-protected PDFs work: enter your ID number or PIN.</p>
+            <div class="onboard-option-head">
+              <span class="onboard-icon">${icon("bank")}</span>
+              <div>
+                <h2 class="onboard-option-title">Upload a statement PDF</h2>
+                <p class="onboard-option-desc">M-Pesa, Equity, Co-op, KCB or Etica. Password-protected PDFs work: enter your ID number or PIN.</p>
+              </div>
+            </div>
             ${s.job
               ? html`
                   <div class="onboard-job" data-status="${s.job.status}">
@@ -247,11 +394,16 @@ export function render(outlet, { signal } = {}) {
                 `}
           </section>
           <section class="onboard-option">
-            <h2 class="onboard-option-title">Forward new SMS automatically</h2>
-            <p class="onboard-option-desc">
-              Create a sync key and paste it into an SMS forwarder on your Android phone. New M-Pesa and bank
-              messages then land in your ledger by themselves. Message bodies are parsed and discarded.
-            </p>
+            <div class="onboard-option-head">
+              <span class="onboard-icon">${icon("message")}</span>
+              <div>
+                <h2 class="onboard-option-title">Forward new SMS automatically</h2>
+                <p class="onboard-option-desc">
+                  Create a sync key and paste it into an SMS forwarder on your Android phone. New M-Pesa and bank
+                  messages then land in your ledger by themselves. Message bodies are parsed and discarded.
+                </p>
+              </div>
+            </div>
             ${s.token
               ? html`
                   <div class="token-row">
@@ -268,38 +420,22 @@ export function render(outlet, { signal } = {}) {
 
     insight: () => {
       const i = s.insight;
-      const body = !i
-        ? html`
-            <div class="onboard-insight onboard-insight--empty">
-              <p>Loading what we found…</p>
-            </div>
-          `
+      const sub = !i
+        ? "Loading what we found…"
         : i.count === 0
-          ? html`
-              <div class="onboard-insight onboard-insight--empty">
-                <strong>Nothing to show yet, and that's fine.</strong>
-                <p>As soon as a statement or your first forwarded SMS arrives, Home will show where your money went, what fees cost you, and your biggest categories.</p>
-              </div>
-            `
-          : html`
-              <div class="onboard-insight">
-                ${i.fees > 0
-                  ? html`<p class="onboard-insight-big">You've paid <strong class="num">${formatKES(i.fees, { cents: false })}</strong> in transaction fees.</p>`
-                  : ""}
-                <p>You spent <strong class="num">${formatKES(i.spent, { cents: false })}</strong> across ${i.count} transactions.</p>
-                ${i.topName
-                  ? html`<p>Your biggest category is <strong>${i.topName}</strong> at <strong class="num">${formatKES(i.topMinor, { cents: false })}</strong>.</p>`
-                  : ""}
-              </div>
-            `;
+          ? "Nothing yet, and that's fine. Home fills in as soon as a statement or your first SMS arrives."
+          : i.fees > 0
+            ? `You've paid ${formatKES(i.fees, { cents: false })} in fees. Most people never see that number.`
+            : "This is what Home will keep up to date for you.";
       return frame(
         html`
           <header class="onboard-head">
-            <span class="onboard-step">What we found</span>
-            <h1 class="onboard-title">${i?.count ? "Here's your money, at a glance." : "You're ready for your first data."}</h1>
+            <span class="tour-kicker">What we found</span>
+            <h1 class="welcome-title tour-title onboard-title">${i?.count ? "Here's your money, at a glance." : "You're ready for your first data."}</h1>
+            <p class="welcome-subtitle">${sub}</p>
           </header>
-          ${body}
         `,
+        { visual: insightVisual() },
       );
     },
 
@@ -307,9 +443,9 @@ export function render(outlet, { signal } = {}) {
       frame(
         html`
           <header class="onboard-head">
-            <span class="onboard-step">Salary · optional</span>
-            <h1 class="onboard-title">Know your real take-home pay.</h1>
-            <p class="onboard-sub">Enter your monthly gross. We'll work out PAYE, SHIF, NSSF and the Housing Levy for 2026.</p>
+            <span class="tour-kicker">Salary · optional</span>
+            <h1 class="welcome-title tour-title onboard-title">Know your real take-home pay.</h1>
+            <p class="welcome-subtitle">Enter your monthly gross. We'll work out PAYE, SHIF, NSSF and the Housing Levy for 2026.</p>
           </header>
           <form id="ob-pay-form" class="token-row">
             <input class="input" name="gross_kes" type="number" min="1" step="1" inputmode="numeric" placeholder="Monthly gross, e.g. 120000" />
@@ -325,7 +461,7 @@ export function render(outlet, { signal } = {}) {
               `
             : ""}
         `,
-        { skip: !s.payroll },
+        { skip: !s.payroll, visual: salaryVisual() },
       ),
 
     budget: () => {
@@ -333,9 +469,9 @@ export function render(outlet, { signal } = {}) {
       return frame(
         html`
           <header class="onboard-head">
-            <span class="onboard-step">First budget · optional</span>
-            <h1 class="onboard-title">${top ? `Set a monthly limit for ${top}.` : "Set your first monthly limit."}</h1>
-            <p class="onboard-sub">One budget is enough to start. You'll see it fill up on Budgets.</p>
+            <span class="tour-kicker">First budget · optional</span>
+            <h1 class="welcome-title tour-title onboard-title">${top ? `Set a monthly limit for ${top}.` : "Set your first monthly limit."}</h1>
+            <p class="welcome-subtitle">One budget is enough to start. You'll see it fill up on Budgets.</p>
           </header>
           ${s.budgetSaved
             ? html`<p class="onboard-status-ok">Budget saved ✓</p>`
@@ -354,7 +490,7 @@ export function render(outlet, { signal } = {}) {
                 </form>
               `}
         `,
-        { skip: !s.budgetSaved },
+        { skip: !s.budgetSaved, visual: budgetVisual() },
       );
     },
 
@@ -362,15 +498,13 @@ export function render(outlet, { signal } = {}) {
       frame(
         html`
           <header class="onboard-head">
-            <span class="onboard-step">Privacy</span>
-            <h1 class="onboard-title">Your money stays yours.</h1>
+            <span class="tour-kicker">Privacy</span>
+            <h1 class="welcome-title tour-title onboard-title">Your money stays yours.</h1>
           </header>
-          <ul class="onboard-points">
-            <li><strong>Statements are never stored</strong><span>PDFs are parsed in memory and discarded.</span></li>
-            <li><strong>SMS bodies are discarded</strong><span>We keep the transaction, not the message.</span></li>
-            <li><strong>Nothing is sold or shared</strong><span>No ads, no data brokers. Ever.</span></li>
-            <li><strong>Auto sign-out</strong><span>After 15 minutes idle, so a borrowed laptop stays safe.</span></li>
-          </ul>
+          <p class="welcome-subtitle">
+            Statements and SMS are read in memory and thrown away. Nothing is sold or shared, and you're signed
+            out after 15 minutes idle.
+          </p>
           <label class="hub-row hub-row--pointer onboard-toggle">
             <span class="row-main">
               <span class="row-title">Hide balances on Home</span>
@@ -378,6 +512,24 @@ export function render(outlet, { signal } = {}) {
             </span>
             <input id="ob-hide" type="checkbox" class="hub-switch" ${s.hideBalances ? "checked" : ""}>
           </label>
+        `,
+        { visual: privacyVisual() },
+      ),
+
+    done: () =>
+      frame(
+        html`
+          <div class="done-badge-wrap">
+            <span class="done-check" aria-hidden="true">✓</span>
+            <span class="tour-kicker">All set</span>
+          </div>
+          <h1 class="done-headline">You're ready, ${firstName}.</h1>
+          <p class="welcome-subtitle">Here's what's set up. Anything left you can do later.</p>
+          <ul class="done-checklist">
+            ${recapItems().map(
+              ([ok, text]) => html`<li class="${ok ? "is-done" : "is-later"}"><span aria-hidden="true">${ok ? "✓" : "·"}</span> ${text}</li>`,
+            )}
+          </ul>
         `,
       ),
 
@@ -388,8 +540,8 @@ export function render(outlet, { signal } = {}) {
         html`
           <header class="onboard-head">
             <span class="pro-badge">PRO TRIAL</span>
-            <h1 class="onboard-title">Your ${days} days of Pro have started.</h1>
-            <p class="onboard-sub">No card, nothing to cancel. When the trial ends you move to Free and keep all your data.</p>
+            <h1 class="welcome-title tour-title onboard-title">Your ${days} days of Pro have started.</h1>
+            <p class="welcome-subtitle">No card, nothing to cancel. When the trial ends you move to Free and keep all your data.</p>
           </header>
           ${priceCards(plan?.prices || [], s.selectedPlan, plan?.offer)}
           <details class="plan-compare" open>

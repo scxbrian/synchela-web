@@ -460,3 +460,86 @@ button.payroll-pill {
   border-radius: var(--r-tile);
   background: var(--surface-2);
 }
+
+/* ---- Onboarding in the sign-in tour's frame ------------------------------------------- */
+.onboard-flow {
+  max-width: 30rem; /* a little wider than the tour, for price cards and the feature table */
+}
+
+.onboard-top-gap {
+  width: 36px;
+}
+
+.onboard-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.onboard-flow .tour-stage {
+  margin: 0;
+}
+
+.onboard-flow .tour-title {
+  font-size: clamp(1.6rem, 7vw, 2.1rem);
+}
+
+.onboard-flow .tour-dots {
+  margin: 0;
+}
+
+.onboard-flow .tour-dot {
+  display: inline-block;
+  cursor: default;
+}
+
+.onboard-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-wash, #e3f2e8);
+  color: var(--accent, #15803d);
+}
+
+.onboard-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.onboard-choice--icon {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  text-align: left;
+}
+
+.onboard-choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.onboard-choice[aria-checked="true"] .onboard-icon {
+  background: var(--accent, #15803d);
+  color: #ffffff;
+}
+
+.done-checklist li {
+  display: flex;
+  gap: 8px;
+}
+
+.done-checklist li.is-done span {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.done-checklist li.is-later {
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px dashed var(--line);
+}
