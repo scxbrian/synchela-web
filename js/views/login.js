@@ -3,30 +3,7 @@ import { signIn, signUp } from "../api/auth.js";
 import { setState } from "../state.js";
 import { showToast } from "../components/toast.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
-
-const SLIDES = [
-  {
-    badge: "Unified Ledger",
-    headline: "Your money, perfectly unified.",
-    subcopy:
-      "Track M-Pesa, Equity, Co-op, Ziidi, and Etica MMF in KES without double-counting internal transfers.",
-    visual: "unified",
-  },
-  {
-    badge: "Instant Capture",
-    headline: "Auto-parsed from SMS & PDFs.",
-    subcopy:
-      "Import historical statements and turn incoming alerts into double-entry records with balance checks.",
-    visual: "capture",
-  },
-  {
-    badge: "Clarity & Control",
-    headline: "Stay ahead of spend & fees.",
-    subcopy:
-      "See real spending versus transfers, track M-Pesa and bank fees, and keep monthly budgets on track.",
-    visual: "clarity",
-  },
-];
+import { renderIntro } from "./onboarding.js";
 
 export function failureMessage(err) {
   if (err?.code === "network") return "Can't reach the server. Check your connection and try again.";
@@ -62,96 +39,9 @@ function triggerOAuth(provider) {
   return null;
 }
 
-function renderSlideVisual(type) {
-  if (type === "unified") {
-    return html`
-      <div class="slide-collage slide-collage--unified" aria-hidden="true">
-        <div class="collage-float collage-float--top">
-          <span>Net Liquid</span>
-          <strong>KES 148,450</strong>
-        </div>
-        <div class="collage-main-card">
-          <div class="collage-row">
-            <span class="dot dot--green"></span>
-            <div class="collage-row-meta">
-              <strong>M-Pesa Primary</strong>
-              <small>Active · Liquid</small>
-            </div>
-            <span class="collage-amt">KES 42,800</span>
-          </div>
-          <div class="collage-row">
-            <span class="dot dot--blue"></span>
-            <div class="collage-row-meta">
-              <strong>Equity &amp; Co-op</strong>
-              <small>Bank Statements</small>
-            </div>
-            <span class="collage-amt">KES 74,150</span>
-          </div>
-          <div class="collage-row">
-            <span class="dot dot--amber"></span>
-            <div class="collage-row-meta">
-              <strong>Ziidi &amp; Etica MMF</strong>
-              <small>Internal Transfer Safe</small>
-            </div>
-            <span class="collage-amt">KES 31,500</span>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  if (type === "capture") {
-    return html`
-      <div class="slide-collage slide-collage--capture" aria-hidden="true">
-        <div class="capture-pills">
-          <span class="capture-chip">M-Pesa SMS</span>
-          <span class="capture-chip">Bank PDF</span>
-          <span class="capture-chip">Forwarder Key</span>
-        </div>
-        <div class="capture-result-card">
-          <div class="capture-result-head">
-            <span class="capture-status-pill">Reconciled · KES 0 drift</span>
-          </div>
-          <p class="capture-result-title">Double-entry ledger &amp; fees posted</p>
-          <p class="capture-result-sub">Deduplicated automatically · Raw SMS purged</p>
-        </div>
-      </div>
-    `;
-  }
-
-  return html`
-    <div class="slide-collage slide-collage--clarity" aria-hidden="true">
-      <div class="clarity-stack">
-        <div class="clarity-item">
-          <div>
-            <strong>Food &amp; Groceries</strong>
-            <small>72% of KES 25,000 budget</small>
-          </div>
-          <span class="clarity-pill">KES 18,000</span>
-        </div>
-        <div class="clarity-item">
-          <div>
-            <strong>Transaction &amp; Loan Fees</strong>
-            <small>M-Pesa, bank &amp; lending charges</small>
-          </div>
-          <span class="clarity-pill clarity-pill--warn">KES 640</span>
-        </div>
-        <div class="clarity-item">
-          <div>
-            <strong>Month-over-Month</strong>
-            <small>Real spend excluding transfers</small>
-          </div>
-          <span class="clarity-pill clarity-pill--ok">-11.4%</span>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
 export function render(outlet) {
   const brand = appName();
-  let stage = "landing"; // "landing" | "slides" | "auth"
-  let slideIndex = 0;
+  let stage = "landing"; // "landing" | "intro" | "auth"
   let authMode = "signup"; // "signup" | "signin"
   let errorMessage = "";
 
@@ -232,8 +122,7 @@ export function render(outlet) {
       });
 
       outlet.querySelector("#get-started-btn")?.addEventListener("click", () => {
-        slideIndex = 0;
-        stage = "slides";
+        stage = "intro";
         draw();
       });
 
@@ -246,93 +135,19 @@ export function render(outlet) {
       return;
     }
 
-    if (stage === "slides") {
-      const slide = SLIDES[slideIndex];
-      const isLast = slideIndex === SLIDES.length - 1;
-
-      setHTML(
-        outlet,
-        html`
-          <div class="welcome-screen">
-            <div class="welcome-card tour-card">
-              <div class="welcome-top">
-                <button type="button" id="tour-back-btn" class="icon-back-btn" aria-label="Back">
-                  ←
-                </button>
-                <div class="welcome-brand">
-                  <img src="assets/sentisvg.svg" alt="" width="20" height="20" />
-                  <span>${brand}</span>
-                </div>
-                <button type="button" id="tour-skip-btn" class="tour-skip-btn">Skip</button>
-              </div>
-
-              <div class="tour-stage">${renderSlideVisual(slide.visual)}</div>
-
-              <div class="welcome-copy">
-                <span class="tour-kicker">${slide.badge}</span>
-                <h1 class="welcome-title tour-title">${slide.headline}</h1>
-                <p class="welcome-subtitle">${slide.subcopy}</p>
-              </div>
-
-              <div class="tour-dots" role="tablist" aria-label="Welcome slides">
-                ${SLIDES.map(
-                  (_, idx) => html`
-                    <button
-                      type="button"
-                      class="tour-dot ${idx === slideIndex ? "is-active" : ""}"
-                      data-slide="${idx}"
-                      aria-label="Slide ${idx + 1} of ${SLIDES.length}"
-                      aria-selected="${idx === slideIndex ? "true" : "false"}"
-                    ></button>
-                  `,
-                )}
-              </div>
-
-              <button type="button" id="tour-next-btn" class="btn btn-primary btn-block entry-pill-btn">
-                ${isLast ? "Continue to create account" : "Next"}
-              </button>
-            </div>
-          </div>
-        `,
-      );
-
-      outlet.querySelector("#tour-back-btn")?.addEventListener("click", () => {
-        if (slideIndex > 0) {
-          slideIndex -= 1;
-          draw();
-        } else {
+    if (stage === "intro") {
+      // The onboarding questions come first; their answers are applied once the account exists.
+      renderIntro(outlet, {
+        onExit: () => {
           stage = "landing";
           draw();
-        }
-      });
-
-      outlet.querySelector("#tour-skip-btn")?.addEventListener("click", () => {
-        authMode = "signup";
-        errorMessage = "";
-        stage = "auth";
-        draw();
-      });
-
-      outlet.querySelectorAll(".tour-dot").forEach((dot) => {
-        dot.addEventListener("click", () => {
-          const nextIdx = Number(dot.dataset.slide);
-          if (!Number.isNaN(nextIdx)) {
-            slideIndex = nextIdx;
-            draw();
-          }
-        });
-      });
-
-      outlet.querySelector("#tour-next-btn")?.addEventListener("click", () => {
-        if (!isLast) {
-          slideIndex += 1;
-          draw();
-        } else {
+        },
+        onFinish: () => {
           authMode = "signup";
           errorMessage = "";
           stage = "auth";
           draw();
-        }
+        },
       });
       return;
     }
@@ -484,7 +299,7 @@ export function render(outlet) {
     const goBack = () => {
       errorMessage = "";
       if (isSignUp) {
-        stage = "slides";
+        stage = "intro"; // back to the last intro step
       } else {
         stage = "landing";
       }

@@ -2,8 +2,13 @@
 // their own money, then their Pro trial. Every step after the goal can be skipped; nothing
 // here blocks the app. The trial itself started at sign-up (server side, no card).
 //
-// 1 Welcome · 2 Goal · 3 Money sources · 4 History · 5 First insight · 6 Salary
-// 7 First budget · 8 Privacy · 9 All set (recap) · 10 Your plan
+// Two parts. "Get started" on the welcome screen opens the INTRO, before any account exists:
+//   welcome · goal (+ how you heard) · wallets · salary · privacy · 30-day trial → create account
+// Its answers are kept in localStorage (they survive a Google sign-in redirect) and applied the
+// moment the account exists. Then the SETUP, which needs an account:
+//   statement or SMS key · what we found · first budget · all set → Home
+// Someone who signs up without the intro (Log in → Create account) gets the full flow after
+// sign-up instead, as before.
 //
 // It uses the sign-in tour's frame (mint screen, brand header, round back + Skip, tour dots,
 // big kicker titles, pill button and a small illustration per step), so sign-up and
@@ -17,7 +22,40 @@ import { featureTable, openPlanSheet, priceCards } from "../components/plan-shee
 import { planState, refreshPlan } from "../lib/plan.js";
 import { icon } from "../components/icon.js";
 
-const STEPS = ["welcome", "goal", "sources", "history", "insight", "salary", "budget", "privacy", "done", "plan"];
+const INTRO_STEPS = ["welcome", "goal", "sources", "salary", "privacy", "trial"];
+const SHORT_SETUP = ["history", "insight", "budget", "done"];
+const FULL_SETUP = ["welcome", "goal", "sources", "history", "insight", "salary", "budget", "privacy", "done", "plan"];
+
+// Intro answers, kept until the new account applies them. A day old and they're dropped, so
+// a half-finished intro on a shared browser can't leak into someone else's account later.
+const INTRO_KEY = "synchela_intro_answers";
+const INTRO_TTL_MS = 24 * 60 * 60 * 1000;
+
+function readIntro() {
+  try {
+    const a = JSON.parse(localStorage.getItem(INTRO_KEY) || "null");
+    if (!a || Date.now() - (a.savedAt || 0) > INTRO_TTL_MS) return null;
+    return a;
+  } catch {
+    return null;
+  }
+}
+
+function writeIntro(answers) {
+  try {
+    localStorage.setItem(INTRO_KEY, JSON.stringify({ ...answers, savedAt: Date.now() }));
+  } catch {
+    /* storage blocked: the full flow after sign-up still asks */
+  }
+}
+
+function clearIntro() {
+  try {
+    localStorage.removeItem(INTRO_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 const PRIVACY_KEY = "synchela_hide_balances";
 
 const GOALS = [
@@ -71,15 +109,34 @@ function finishOnboarding(user) {
   location.hash = "#overview";
 }
 
+/** The setup after sign-up (the #onboarding route). */
 export function render(outlet, { signal } = {}) {
+  return flow(outlet, { mode: "setup", signal });
+}
+
+/** The intro before sign-up, shown by the welcome screen's "Get started". */
+export function renderIntro(outlet, { onFinish, onExit } = {}) {
+  return flow(outlet, { mode: "intro", onFinish, onExit });
+}
+
+function flow(outlet, { mode, signal, onFinish, onExit }) {
+  const intro = mode === "intro";
   const user = getState().user;
-  const firstName = (user?.display_name || "there").split(/\s+/)[0];
+  const firstName = (user?.display_name || "").split(/\s+/)[0];
   const brand = window.FINANCE_CONFIG?.appName || "SyncHela";
 
+  // Setup with finished intro answers: apply them, then only the account steps are left.
+  const finished = !intro ? readIntro() : null;
+  const applyAnswers = Boolean(finished?.finished);
+  const prior = intro ? readIntro() : null; // resume a half-done intro (e.g. back from sign-up)
+  const STEPS = intro ? INTRO_STEPS : applyAnswers ? SHORT_SETUP : FULL_SETUP;
+
   const s = {
-    step: 0,
-    goal: user?.onboarding?.goal || null,
-    picked: new Set(["M-Pesa"]),
+    step: intro && prior ? Math.min(prior.step || 0, STEPS.length - 1) : 0,
+    goal: prior?.goal || user?.onboarding?.goal || null,
+    picked: new Set(prior?.picked?.length ? prior.picked : ["M-Pesa"]),
+    sourcesChosen: Boolean(prior?.picked?.length),
+    grossMinor: prior?.grossMinor || null,
     sourcesSaved: false,
     job: null, // statement import job
     importSummary: "",
@@ -89,15 +146,31 @@ export function render(outlet, { signal } = {}) {
     budgetSaved: false,
     hideBalances: localStorage.getItem(PRIVACY_KEY) === "1",
     selectedPlan: "yearly",
-    heardFrom: user?.onboarding?.heard_from || null,
-    heardDetail: "",
+    heardFrom: prior?.heardFrom || user?.onboarding?.heard_from || null,
+    heardDetail: prior?.heardDetail || "",
     heardSaved: Boolean(user?.onboarding?.heard_from),
   };
+
+  const saveIntro = (extra = {}) =>
+    writeIntro({
+      step: s.step,
+      goal: s.goal,
+      heardFrom: s.heardFrom,
+      heardDetail: s.heardDetail,
+      picked: s.sourcesChosen ? [...s.picked] : [],
+      grossMinor: s.grossMinor,
+      ...extra,
+    });
   let pollTimer = null;
   signal?.addEventListener("abort", () => clearInterval(pollTimer));
 
   const go = (delta) => {
+    if (intro && s.step === 0 && delta < 0) {
+      onExit?.();
+      return;
+    }
     s.step = Math.max(0, Math.min(STEPS.length - 1, s.step + delta));
+    if (intro) saveIntro();
     draw();
     outlet.scrollIntoView?.({ block: "start" });
   };
@@ -107,7 +180,7 @@ export function render(outlet, { signal } = {}) {
       <div class="welcome-screen onboard-screen">
         <div class="welcome-card onboard-flow">
           <div class="welcome-top">
-            ${back && s.step > 0
+            ${back && (s.step > 0 || intro)
               ? html`<button type="button" class="icon-back-btn" data-nav="back" aria-label="Back">←</button>`
               : html`<span class="onboard-top-gap"></span>`}
             <div class="welcome-brand">
@@ -271,12 +344,12 @@ export function render(outlet, { signal } = {}) {
       frame(
         html`
           <header class="onboard-head">
-            <span class="tour-kicker">Karibu, ${firstName}</span>
+            <span class="tour-kicker">Karibu${firstName ? `, ${firstName}` : ""}</span>
             <h1 class="welcome-title tour-title onboard-title">Let's make SyncHela yours.</h1>
             <p class="welcome-subtitle">A few quick choices, about two minutes. You can skip anything and change it later.</p>
           </header>
         `,
-        { next: "Let's set up", back: false, visual: welcomeVisual() },
+        { next: "Let's set up", back: intro, visual: welcomeVisual() },
       ),
 
     goal: () =>
@@ -440,7 +513,23 @@ export function render(outlet, { signal } = {}) {
     },
 
     salary: () =>
-      frame(
+      intro
+        ? frame(
+            html`
+              <header class="onboard-head">
+                <span class="tour-kicker">Salary · optional</span>
+                <h1 class="welcome-title tour-title onboard-title">Know your real take-home pay.</h1>
+                <p class="welcome-subtitle">
+                  Enter your monthly gross. As soon as your account is ready we'll work out PAYE, SHIF, NSSF
+                  and the Housing Levy for 2026.
+                </p>
+              </header>
+              <input class="input" id="ob-gross" type="number" min="1" step="1" inputmode="numeric"
+                placeholder="Monthly gross, e.g. 120000" value="${s.grossMinor ? String(Math.round(s.grossMinor / 100)) : ""}" />
+            `,
+            { skip: !s.grossMinor, visual: salaryVisual() },
+          )
+        : frame(
         html`
           <header class="onboard-head">
             <span class="tour-kicker">Salary · optional</span>
@@ -523,7 +612,7 @@ export function render(outlet, { signal } = {}) {
             <span class="done-check" aria-hidden="true">✓</span>
             <span class="tour-kicker">All set</span>
           </div>
-          <h1 class="done-headline">You're ready, ${firstName}.</h1>
+          <h1 class="done-headline">You're ready${firstName ? `, ${firstName}` : ""}.</h1>
           <p class="welcome-subtitle">Here's what's set up. Anything left you can do later.</p>
           <ul class="done-checklist">
             ${recapItems().map(
@@ -531,6 +620,25 @@ export function render(outlet, { signal } = {}) {
             )}
           </ul>
         `,
+      ),
+
+    trial: () =>
+      frame(
+        html`
+          <header class="onboard-head">
+            <span class="pro-badge">30 DAYS OF PRO</span>
+            <h1 class="welcome-title tour-title onboard-title">Everything unlocked for 30 days.</h1>
+            <p class="welcome-subtitle">
+              No card, nothing to cancel. When the trial ends you move to Free and keep all your data.
+              Pro after that is KES 75 a week or KES 3,000 a year.
+            </p>
+          </header>
+          <details class="plan-compare" open>
+            <summary>What's in Free and Pro</summary>
+            ${featureTable()}
+          </details>
+        `,
+        { next: "Create my account" },
       ),
 
     plan: () => {
@@ -566,17 +674,25 @@ export function render(outlet, { signal } = {}) {
           showToast("Choose the one that matters most, or Skip.");
           return;
         }
-        api.patch("/auth/me", { onboarding_goal: s.goal }).catch(() => {});
-        saveHeardFrom();
+        if (!intro) {
+          api.patch("/auth/me", { onboarding_goal: s.goal }).catch(() => {});
+          saveHeardFrom();
+        }
       }
-      if (name === "sources" && s.picked.size && !s.sourcesSaved) await createWallets();
+      if (name === "sources" && intro) s.sourcesChosen = s.picked.size > 0;
+      if (name === "sources" && !intro && s.picked.size && !s.sourcesSaved) await createWallets();
       if (name === "history") loadInsight();
       if (name === "privacy") {
         localStorage.setItem(PRIVACY_KEY, s.hideBalances ? "1" : "0");
-        await refreshPlan();
+        if (!intro) await refreshPlan();
       }
-      if (name === "plan") {
-        finishOnboarding(getState().user);
+      if (s.step === STEPS.length - 1) {
+        if (intro) {
+          saveIntro({ finished: true });
+          onFinish?.();
+        } else {
+          finishOnboarding(getState().user);
+        }
         return;
       }
       go(1);
@@ -588,7 +704,7 @@ export function render(outlet, { signal } = {}) {
 
   // Sent once; the API keeps the first answer anyway.
   function saveHeardFrom() {
-    if (!s.heardFrom || s.heardSaved) return;
+    if (intro || !s.heardFrom || s.heardSaved) return;
     s.heardSaved = true;
     const detail = s.heardDetail.trim();
     api
@@ -596,6 +712,29 @@ export function render(outlet, { signal } = {}) {
       .catch(() => {
         s.heardSaved = false;
       });
+  }
+
+  async function applyIntroAnswers(a) {
+    s.goal = a.goal || s.goal;
+    s.heardFrom = a.heardFrom || s.heardFrom;
+    s.heardDetail = a.heardDetail || "";
+    if (a.picked?.length) s.picked = new Set(a.picked);
+    const profile = {};
+    if (a.goal) profile.onboarding_goal = a.goal;
+    if (a.heardFrom) {
+      profile.heard_from = a.heardFrom;
+      if (a.heardDetail?.trim()) profile.heard_from_detail = a.heardDetail.trim().slice(0, 120);
+    }
+    // Each part on its own: one failing must not lose the others.
+    if (Object.keys(profile).length) {
+      await api.patch("/auth/me", profile).then(() => (s.heardSaved = true)).catch(() => {});
+    }
+    if (a.picked?.length) await createWallets().catch(() => {});
+    if (a.grossMinor > 0) {
+      s.payroll = await api.put("/budgets/payroll", { gross_minor: a.grossMinor }).catch(() => null);
+    }
+    clearIntro();
+    refreshPlan().catch(() => {});
   }
 
   async function createWallets() {
@@ -762,6 +901,11 @@ export function render(outlet, { signal } = {}) {
       }
     });
 
+    outlet.querySelector("#ob-gross")?.addEventListener("input", (e) => {
+      const minor = toMinor(e.target.value || "");
+      s.grossMinor = minor && minor > 0 ? minor : null;
+    });
+
     outlet.querySelector("#ob-pay-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const minor = toMinor(e.target.elements.gross_kes?.value || "");
@@ -832,5 +976,23 @@ export function render(outlet, { signal } = {}) {
     bind();
   }
 
-  draw();
+  if (applyAnswers) {
+    setHTML(
+      outlet,
+      html`
+        <div class="welcome-screen onboard-screen">
+          <div class="welcome-card onboard-flow">
+            <div class="onboard-body onboard-applying" role="status">
+              <span class="tour-kicker">One moment</span>
+              <h1 class="welcome-title tour-title">Setting up your account…</h1>
+              <p class="welcome-subtitle">Creating your wallets and saving your answers.</p>
+            </div>
+          </div>
+        </div>
+      `,
+    );
+    applyIntroAnswers(finished).finally(draw);
+  } else {
+    draw();
+  }
 }
