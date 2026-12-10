@@ -361,6 +361,27 @@ function skeleton() {
 }
 
 function payrollPillsRow(payroll) {
+  if (payroll?.locked) {
+    // Free plan: the salary calculator is Pro. Same pills, opening the plan sheet.
+    return html`
+      <section class="payroll-pills-row" aria-label="Salary and deductions">
+        <button type="button" class="payroll-pill" data-open-plan="See your net pay after PAYE, SHIF, NSSF and the Housing Levy.">
+          <span class="payroll-pill-icon tile" data-tone="pos">${icon("wallet")}</span>
+          <span class="payroll-pill-body">
+            <span class="payroll-pill-label">Net Pay <span class="pro-badge pro-badge--sm">PRO</span></span>
+            <strong class="payroll-pill-value">Unlock</strong>
+          </span>
+        </button>
+        <button type="button" class="payroll-pill" data-open-plan="See your net pay after PAYE, SHIF, NSSF and the Housing Levy.">
+          <span class="payroll-pill-icon tile" data-tone="neg">${icon("tag")}</span>
+          <span class="payroll-pill-body">
+            <span class="payroll-pill-label">Deductions <span class="pro-badge pro-badge--sm">PRO</span></span>
+            <strong class="payroll-pill-value">PAYE · SHIF · NSSF</strong>
+          </span>
+        </button>
+      </section>
+    `;
+  }
   const hasPayroll = Boolean(payroll?.has_payroll && Number(payroll.gross_minor) > 0);
   const netLabel = hasPayroll ? formatKES(payroll.net_pay_minor, { cents: false }) : "Set salary";
   const dedLabel = hasPayroll

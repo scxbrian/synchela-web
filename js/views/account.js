@@ -2,8 +2,32 @@ import { getState, setState } from "../state.js";
 import { api } from "../api/client.js";
 import { handleSignOut } from "../main.js";
 import { showToast } from "../components/toast.js";
+import { planState, planSummaryLine, pricesLine } from "../lib/plan.js";
 
 const AVATAR_PREFIX = "synchela_avatar_";
+
+// Free-plan quotas, so nobody hits a limit by surprise. Pro shows nothing here.
+function usageRows(plan) {
+  if (!plan || plan.plan === "pro") return "";
+  const rows = [
+    ["Statement imports this month", plan.limits?.statements],
+    ["Auto-categorisation rules", plan.limits?.rules],
+    ["Budgeted categories", plan.limits?.budgets],
+  ];
+  return rows
+    .filter(([, u]) => u)
+    .map(
+      ([label, u]) => `
+        <div class="hub-row">
+          <span class="row-main">
+            <span class="row-title">${esc(label)}</span>
+            <span class="row-meta">${esc(u.used)} of ${esc(u.limit)} on Free</span>
+          </span>
+          <span class="chip" data-tone="${u.at_limit ? "neg" : "flat"}">${esc(u.used)}/${esc(u.limit)}</span>
+        </div>`,
+    )
+    .join("");
+}
 const PRIVACY_KEY = "synchela_hide_balances";
 
 function esc(str) {
@@ -158,8 +182,8 @@ function openPasswordSheet() {
         </label>
         <label class="field">
           <span>New password</span>
-          <input class="input" type="password" name="new_password" autocomplete="new-password" minlength="8" required>
-          <span class="field-hint">At least 8 characters.</span>
+          <input class="input" type="password" name="new_password" autocomplete="new-password" minlength="12" required>
+          <span class="field-hint">At least 12 characters.</span>
         </label>
         <button type="submit" class="btn btn-primary btn-block">Update Password</button>
       </form>
@@ -211,10 +235,15 @@ function openDeleteAccountSheet(user) {
           <span>Type <strong>DELETE</strong> to confirm</span>
           <input class="input" type="text" name="confirm_text" autocomplete="off" placeholder="DELETE" required>
         </label>
+        ${user?.has_password === false ? `
         <label class="field">
-          <span>Current password (if set)</span>
-          <input class="input" type="password" name="password" autocomplete="current-password" placeholder="Optional for Google sign-in">
-        </label>
+          <span>Type your email address</span>
+          <input class="input" type="email" name="confirm_email" autocomplete="off" placeholder="${user?.email || "you@example.com"}" required>
+        </label>` : `
+        <label class="field">
+          <span>Current password</span>
+          <input class="input" type="password" name="password" autocomplete="current-password" required>
+        </label>`}
         <button type="submit" class="btn btn-block btn--danger-solid">
           Permanently Delete Account
         </button>
@@ -228,7 +257,10 @@ function openDeleteAccountSheet(user) {
     const errEl = sheet.querySelector("#del-acc-error");
     const btn = e.target.querySelector("button[type='submit']");
     const typed = e.target.confirm_text.value.trim();
-    const password = e.target.password.value;
+    // Password accounts confirm with the password; Google-only accounts type their email.
+    const confirmation = e.target.password
+      ? { password: e.target.password.value }
+      : { confirm_email: e.target.confirm_email?.value.trim() || "" };
 
     errEl.hidden = true;
     if (typed !== "DELETE") {
@@ -239,11 +271,8 @@ function openDeleteAccountSheet(user) {
 
     btn.disabled = true;
     try {
-      if (typeof api.delete === "function") {
-        await api.delete("/auth/me", password ? { password } : undefined);
-      } else {
-        await api.post("/auth/delete-account", password ? { password } : {});
-      }
+      // POST, not DELETE: api.delete() sends no body, and the server needs the confirmation.
+      await api.post("/auth/delete-account", confirmation);
       saveAvatar(user, "");
       sheet.close();
       setState({ user: null });
@@ -308,6 +337,25 @@ export async function renderAccount(target) {
           </button>
         </div>
       </section>
+
+      <div class="stack stack--gap2">
+        <span class="eyebrow eyebrow--pad-x4">Plan & Billing</span>
+        <section class="card hub-menu">
+          <button type="button" class="hub-row hub-row--btn" data-open-plan>
+            <span class="tile"><span class="pro-badge pro-badge--sm">${planState()?.plan === "pro" ? "PRO" : "FREE"}</span></span>
+            <span class="row-main">
+              <span class="row-title">${esc(planSummaryLine(planState()) || "Your plan")}</span>
+              <span class="row-meta">${
+                planState()?.status === "active"
+                  ? "Thank you for supporting SyncHela"
+                  : esc(pricesLine(planState()) || "See plans")
+              }</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </button>
+          ${usageRows(planState())}
+        </section>
+      </div>
 
       <div class="stack stack--gap2">
         <span class="eyebrow eyebrow--pad-x4">Account & Preferences</span>

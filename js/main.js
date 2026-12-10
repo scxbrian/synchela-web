@@ -7,6 +7,8 @@ import { getState, setState, subscribe } from "./state.js";
 import { startRouter } from "./router.js";
 import { api } from "./api/client.js";
 import { resumeImportJobs } from "./lib/import-jobs.js";
+import { isPro, refreshPlan } from "./lib/plan.js";
+import { openPlanSheet } from "./components/plan-sheet.js";
 import { haptic } from "./lib/animate-number.js";
 
 const IDLE_LIMIT_MS = 15 * 60 * 1000;
@@ -238,12 +240,12 @@ function paintProfile(user) {
 async function refreshReconcileDot() {
   const dot = $("#reconcile-dot");
   if (!dot) return;
-  if (!getState().user) {
-    dot.hidden = true;
+  if (!getState().user || !isPro()) {
+    dot.hidden = true; // reconciliation is a Pro feature
     return;
   }
   try {
-    const data = await api.get("/reconcile");
+    const data = await api.get("/reconcile", { quietPlan: true });
     const hasMismatch = (data?.providers || []).some(
       (p) => Array.isArray(p.mismatches) && p.mismatches.length > 0,
     );
@@ -355,10 +357,20 @@ async function boot() {
   }
   setState({ user: sessionUser });
   paintAuth(getState());
+  bindPlan();
+  await refreshPlan();
+  paintPlanBanner(getState().plan);
   refreshReconcileDot();
 
   subscribe((state, changed) => {
-    if (changed.includes("user")) refreshReconcileDot();
+    if (changed.includes("user")) {
+      if (state.user) refreshPlan();
+      else setState({ plan: null });
+    }
+    if (changed.includes("plan")) {
+      paintPlanBanner(state.plan);
+      refreshReconcileDot();
+    }
   });
   window.addEventListener("reconcile:updated", refreshReconcileDot);
 
@@ -380,5 +392,73 @@ async function boot() {
   window.addEventListener("online", refreshConnection);
   window.addEventListener("offline", refreshConnection);
 }
+
+// ---- plans -----------------------------------------------------------------------------
+function bindPlan() {
+  // Any element with data-open-plan opens the plan sheet: Pro cards, locked pills, banners.
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest?.("[data-open-plan]");
+    if (!trigger) return;
+    e.preventDefault();
+    openPlanSheet({ reason: trigger.dataset.openPlan || "" });
+  });
+  // A write that hit a Pro gate or a Free quota (see api/client.js).
+  window.addEventListener("plan:required", (e) => {
+    openPlanSheet({ reason: e.detail?.message || "" });
+  });
+}
+
+const BANNER_SEEN_KEY = "plan_banner_seen";
+
+// A quiet line under the top bar near the end of the trial, and once it has ended.
+function paintPlanBanner(plan) {
+  const banner = $("#plan-banner");
+  if (!banner) return;
+  let text = "";
+  let tone = "info";
+  if (plan?.status === "trialing" && plan.trial_days_left != null && plan.trial_days_left <= 7) {
+    const d = plan.trial_days_left;
+    text = d <= 1 ? "Your Pro trial ends today." : `Your Pro trial ends in ${d} days.`;
+    tone = d <= 2 ? "warn" : "info";
+  } else if (plan?.status === "free" && plan.trial_ends_at && new Date(plan.trial_ends_at) < new Date()) {
+    text = "Your Pro trial has ended. Your data is all still here.";
+  }
+  const key = `${BANNER_SEEN_KEY}:${text}:${new Date().toISOString().slice(0, 10)}`;
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem(key) === "1";
+  } catch {
+    /* ignore */
+  }
+  if (!text || dismissed) {
+    banner.hidden = true;
+    return;
+  }
+  banner.dataset.tone = tone;
+  banner.replaceChildren();
+  const label = document.createElement("span");
+  label.textContent = text;
+  const cta = document.createElement("button");
+  cta.type = "button";
+  cta.className = "plan-banner-cta";
+  cta.dataset.openPlan = "";
+  cta.textContent = "See plans";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "plan-banner-close";
+  close.setAttribute("aria-label", "Dismiss");
+  close.textContent = "×";
+  close.addEventListener("click", () => {
+    banner.hidden = true;
+    try {
+      localStorage.setItem(key, "1");
+    } catch {
+      /* ignore */
+    }
+  });
+  banner.append(label, cta, close);
+  banner.hidden = false;
+}
+
 
 boot();

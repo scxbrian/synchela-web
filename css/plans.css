@@ -1,0 +1,462 @@
+/* Plans (Free / Pro), the plan sheet, Pro locks, the trial banner, and onboarding v2.
+   Only tokens from tokens.css; no inline styles (CSP style-src 'self'). */
+
+/* ---------- badges & locks ---------- */
+.pro-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.pro-badge--sm {
+  padding: 1px 6px;
+  font-size: 0.625rem;
+  vertical-align: middle;
+}
+
+.pro-lock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-6);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+}
+
+.pro-lock-title {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+
+.pro-lock-body {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.pro-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  padding: var(--s-3) var(--s-4);
+  border: 0;
+  border-radius: var(--r-tile);
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.payroll-pill {
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink-2);
+}
+
+/* ---------- trial banner ---------- */
+.plan-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: 0 var(--s-4) var(--s-3);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  border-radius: var(--r-pill);
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.plan-banner[hidden] {
+  display: none;
+}
+
+.plan-banner[data-tone="warn"] {
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+}
+
+.plan-banner > span {
+  flex: 1;
+}
+
+.plan-banner-cta,
+.plan-banner-close {
+  min-height: 32px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.plan-banner-cta {
+  padding: 0 var(--s-3);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.plan-banner-close {
+  width: 32px;
+  background: transparent;
+  color: inherit;
+  font-size: var(--fs-lg);
+}
+
+/* ---------- plan sheet ---------- */
+.plan-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding-bottom: calc(var(--s-6) + env(safe-area-inset-bottom, 0px));
+}
+
+.plan-reason {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-tile);
+  background: var(--accent-wash);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.plan-prices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+
+.plan-price {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--s-4) var(--s-3) var(--s-3);
+  border: 2px solid var(--line);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.1s ease;
+}
+
+.plan-price:active {
+  transform: scale(0.98);
+}
+
+.plan-price[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.plan-price-flag {
+  position: absolute;
+  top: -10px;
+  left: var(--s-3);
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--hero-ink);
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.plan-prices[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.plan-price-flag--offer {
+  background: var(--warn);
+}
+
+.plan-price-name {
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.plan-price-amount {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.plan-price-per,
+.plan-price-note {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+
+.plan-price-note {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.plan-compare summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.plan-table {
+  width: 100%;
+  margin-top: var(--s-3);
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+}
+
+.plan-table th,
+.plan-table td {
+  padding: var(--s-2) var(--s-1);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.plan-table thead th {
+  color: var(--ink-3);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.plan-table tbody th {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.plan-table td {
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.plan-table-pro {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.plan-fine {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+
+.plan-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+  text-align: center;
+}
+
+@media (max-width: 380px) {
+  .plan-prices {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- onboarding v2 ---------- */
+.onboard-progress {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.onboard-progress li {
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--track);
+}
+
+.onboard-progress li[data-state="done"],
+.onboard-progress li[data-state="current"] {
+  background: var(--accent);
+}
+
+.onboard-nav {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+
+.onboard-next {
+  flex: 1;
+}
+
+.onboard-points {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.onboard-points li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s-3) var(--s-4);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-tile);
+  background: var(--surface-2);
+}
+
+.onboard-points span {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.onboard-choices {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.onboard-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s-4);
+  border: 2px solid var(--line);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.onboard-choice span {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.onboard-choice[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.onboard-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.onboard-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.onboard-job {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+}
+
+.onboard-job progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.onboard-job[data-status="failed"] span {
+  color: var(--neg-ink);
+}
+
+.onboard-insight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  border-radius: var(--r-card);
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+  box-shadow: var(--shadow-hero);
+}
+
+.onboard-insight p {
+  color: var(--hero-sub);
+}
+
+.onboard-insight strong {
+  color: var(--hero-ink);
+}
+
+.onboard-insight-big {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.onboard-insight--empty {
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.onboard-insight--empty p,
+.onboard-insight--empty strong {
+  color: var(--ink-2);
+}
+
+.onboard-payslip {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-4);
+  border-radius: var(--r-tile);
+  background: var(--surface-2);
+}
+
+.onboard-payslip div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.onboard-payslip dt {
+  color: var(--ink-2);
+}
+
+.onboard-payslip dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.onboard-payslip-net {
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-lg);
+}
+
+.onboard-toggle {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-tile);
+  background: var(--surface-2);
+}

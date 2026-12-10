@@ -9,8 +9,24 @@ export function notice({ title, body, tone = "info" }) {
   `;
 }
 
+// A Pro feature on a Free account. The button is wired once, globally, in main.js.
+export function proLock({ title = "Part of SyncHela Pro", body = "", cta = "See Pro plans" } = {}) {
+  return html`
+    <section class="pro-lock" aria-label="${title}">
+      <span class="pro-badge">PRO</span>
+      <h2 class="pro-lock-title">${title}</h2>
+      ${body ? html`<p class="pro-lock-body">${body}</p>` : ""}
+      <button type="button" class="btn btn-primary" data-open-plan>${cta}</button>
+    </section>
+  `;
+}
+
 // Turns any thrown value into a message a person can act on.
 export function errorNotice(err) {
+  if (err?.status === 402) {
+    return proLock({ body: err.message || "Upgrade to unlock this." });
+  }
+
   if (err?.code === "not_configured") {
     return notice({
       tone: "warn",

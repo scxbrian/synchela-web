@@ -1,8 +1,12 @@
 # API contract
 
-This document is the agreement between `finance-web` and `finance-api`. The two
-repositories deploy separately, so neither can see the other's code. When a
-response shape changes, this file changes in the same commit on both sides.
+This document is the single source of truth between `synchela-web` (PWA),
+`synchela-mobile` (Kotlin Multiplatform / Compose), and `synchela-api`
+(FastAPI + PostgreSQL 18). The repositories deploy separately, so none can
+inspect the others' code at runtime. When a response shape or invariant changes,
+this file changes in the same commit across all sides.
+
+---
 
 ## Conventions
 
@@ -25,111 +29,229 @@ money between two of the user's own accounts and changes nothing overall. An
 account's `balance_minor` is signed, because an overdraft or a Fuliza balance
 is genuinely negative.
 
+Entries with `exclude_from_totals = true` remain stored and visible in
+`/api/transactions` (unless filtered out) but are excluded from the rollup
+totals in `/api/overview`, `/api/insights`, and `/api/budgets`.
+
 ### Dates are calendar dates in Africa/Nairobi
 
-Dates are `YYYY-MM-DD` strings with no time and no timezone. "Today" and "this
-month" are always computed in East Africa Time on the server. If the server
-used UTC, anything recorded between midnight and 3 a.m. would land on the
-previous day and quietly corrupt the weekly and monthly totals.
+Dates are `YYYY-MM-DD` strings with no time and no timezone. "Today", "this
+week", "this month", and "this year" are always computed in East Africa Time
+(`Africa/Nairobi`) on the server. If the server used UTC, anything recorded
+between midnight and 3 a.m. would land on the previous day and quietly corrupt
+daily, weekly, and monthly totals.
 
 ### Identifiers are opaque strings
 
-Ids are strings the frontend stores and sends back untouched. The backend may
-use UUIDs or integers internally; the frontend must not care.
+Ids are strings the web and mobile clients store and send back untouched. The
+backend may use UUIDs or integers internally; clients must not care.
 
 ### Errors share one shape
 
 Any non-2xx response has this body:
 
-```
-{ "error": { "code": "validation_error", "message": "Amount must be greater than zero.", "fields": { "amount_minor": "Must be greater than zero." } } }
-
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "Amount must be greater than zero.",
+    "fields": { "amount_minor": "Must be greater than zero." }
+  }
+}
 ```
 
 `code` is a stable machine-readable string, `message` is safe to show to a
-person, and `fields` is present only for validation errors. FastAPI's default
-body is `{"detail": ...}`, so the backend needs an exception handler that
-produces this shape. The frontend client tolerates `detail` as a fallback, but
-it should never be relied on.
+person, and `fields` is present only for validation errors.
 
-### Authentication and cross-origin requests
+`401 unauthorized` always means "not signed in": clients drop the session and show
+sign-in. A wrong password or email given to *re-confirm* an action
+(`change-password`, `delete-account`) is `403 wrong_password` instead, so the
+person stays signed in and can try again.
 
-In production the browser never calls this API directly. The frontend host
-(Vercel) proxies `/api/*` to the API, so every request is same-origin and the
-session cookie is first-party. There is therefore no CORS in production. (A
-cookie cannot be shared between two unrelated domains: Brave and Safari block
-third-party cookies by default.) In local development the frontend and API run
-on different ports of localhost, which browsers treat as same-site, so cookies
-still work and the API allows the development origin explicitly.
+`402` means the plan stands in the way: `plan_required` for a Pro feature on a
+Free account, `plan_limit_exceeded` for a used-up Free quota. Clients show the
+plan sheet (for an action) or a Pro card in place of the content (for a page
+load). See *Plans and billing*. FastAPI's default
+body is `{"detail": ...}`, so the backend registers custom exception handlers
+that produce this shape. Clients tolerate `detail` as a fallback, but never
+rely on it.
 
-Because a CDN sits in the path, the API sends `Cache-Control: no-store` on
-every response. Phone-side SMS forwarders and native mobile clients do not use
-the browser path: they call the API's public address directly and authenticate
-with a bearer session token or a per-user ingest token. A request without a
-valid session gets `401` with code `unauthorized`.
+### Authentication, origins, and offline mobile sync
+
+**Web (`synchela-web`).** In production the browser never calls the API host
+directly. Cloudflare Pages / Vercel proxies `/api/*` to the API, so every
+request is same-origin and the `HttpOnly; Secure; SameSite=Lax` session cookie
+is first-party. State-changing routes (`POST`, `PUT`, `PATCH`, `DELETE`)
+enforce `require_allowed_origin` for cookie-authenticated browser requests.
+
+**Mobile (`synchela-mobile`) and SMS forwarders.** Native clients and Android
+SMS forwarders call the API directly and authenticate with
+`Authorization: Bearer <token>` or a per-user ingest token. The mobile app gets
+its token by sending `device_name` to `POST /api/auth/login` or
+`/api/auth/register` (the response then includes `"token"`); `POST /api/auth/tokens`
+mints further named tokens. Tokens are stored in the Android Keystore / iOS
+Keychain.
+
+Origin rules for writes:
+
+- A request with a Bearer token **and no session cookie** skips the `Origin`
+  check. A request carrying a session cookie is always Origin-checked, whatever
+  other headers it has.
+- `login` and `register` accept a request with **no `Origin` header and no
+  cookies** (a native client). Anything that looks like a browser is
+  Origin-checked.
+
+**Caching.** Because a CDN sits in the path, the API sends
+`Cache-Control: no-store` on every response. A request without a valid session
+or Bearer token returns `401` with code `unauthorized`.
+
+**Offline idempotency.** `POST /api/transactions` accepts an
+`idempotency_key` (8–100 characters; the mobile outbox sends a UUID, and
+`external_ref` is accepted as an alias). The first request answers `201`; a
+replay with the same key answers `200` with the transaction already created, so
+background queue flushes never create duplicate ledger entries.
 
 ### No version prefix
 
-Paths are `/api/...` with no `/v1`. Until there is more than one client, changes
-are additive: new fields may appear and the frontend ignores fields it does not
-know. A rename or removal is a breaking change and needs a coordinated release.
-The trade-off is that a Vercel deploy is instant while the home server may lag,
-so breaking changes must ship backend-first.
+Paths are `/api/...` with no `/v1`. Changes are additive: new fields may appear
+and clients ignore unknown fields. A rename or removal is a breaking change and
+requires a coordinated release: the backend ships first, then `synchela-web`,
+then `synchela-mobile` with a matching SQLDelight `.sq` schema update.
+
+---
 
 ## Endpoints
 
-### GET /api/health
+### Health and readiness
 
-Used by the connection indicator. No authentication, no database access.
+#### `GET /api/health`
 
-```
+Used by the web status dot and the mobile connectivity banner. No
+authentication, no database access.
+
+```json
 { "status": "ok" }
-
 ```
 
-### GET /api/overview?month=YYYY-MM
+#### `GET /api/ready`
 
-Everything the Home screen shows, in one response. It is one request instead of
-four because every round trip crosses the tunnel to the home server, and four
-sequential waits are noticeably slower than one.
+Verifies database connectivity and that Alembic migrations are at head.
 
-`month` is optional and defaults to the current month.
+---
+
+### Authentication, tokens, and PIN
+
+#### `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout`
+
+Register and login set the web session cookie and return the user. With
+`device_name` in the body they also return a long-lived mobile `token`.
+
+```json
+{
+  "user": {
+    "id": "...",
+    "email": "...",
+    "display_name": "...",
+    "avatar_url": null,
+    "has_password": true
+  },
+  "token": "only when device_name was sent"
+}
+```
+
+`has_password` is `false` for accounts created through Google sign-in. The user
+object also carries
+`"onboarding": { "goal": "fees" | "budget" | "salary" | "overview" | null, "completed": bool, "heard_from": "..." | null }`.
+
+#### `GET /api/auth/me` · `PATCH /api/auth/me` · `DELETE /api/auth/me` · `POST /api/auth/delete-account`
+
+- `GET` returns `{ "user": ... }` as above.
+- `PATCH` updates `display_name`, `avatar_url`, `onboarding_goal`, and/or
+  `onboarding_completed: true` (which cannot be undone). Only keys that are sent
+  change. It also takes the "how did you hear about SyncHela" answer:
+  `heard_from` (`friend`, `tiktok`, `instagram`, `x`, `facebook`, `whatsapp`,
+  `youtube`, `google`, `app_store`, `ai`, `other`) with an optional
+  `heard_from_detail` (at most 120 characters, e.g. which AI tool). The first
+  answer is kept and later ones are ignored, so attribution reflects sign-up. `avatar_url` must be a `data:image/...` URL or an `https://` URL, at
+  most 200 000 characters; send `null` to remove the photo. Returns the user.
+- `DELETE /api/auth/me` and `POST /api/auth/delete-account` are the same
+  operation. `POST` exists because some clients cannot send a body with
+  `DELETE`. The body confirms the person, not just their token:
+  `{ "password": "..." }` for password accounts, or
+  `{ "confirm_email": "..." }` for Google-only accounts (`has_password = false`).
+  A missing or wrong confirmation is `403 wrong_password`. On success it
+  permanently erases the profile, ledger, budgets, payroll profile, sessions,
+  and tokens. Rate-limited to 5 per 5 minutes.
+
+#### `POST /api/auth/change-password`
+
+`{ "current_password": "...", "new_password": "..." }`. The new password needs at
+least 12 characters (`400` with `fields.new_password` otherwise). A wrong current
+password is `403 wrong_password`. On success every other browser session is
+signed out; the current session and device tokens are kept. Google-only accounts
+cannot set a password here. Rate-limited to 5 per 5 minutes.
+
+#### `POST /api/auth/tokens` · `DELETE /api/auth/tokens/{name}`
+
+Issues and revokes named Bearer tokens for `synchela-mobile` and SMS forwarders.
+
+#### `POST /api/auth/pin/set` · `POST /api/auth/pin/verify`
+
+Sets and verifies the 4-digit quick-unlock PIN used after the 15-minute idle
+auto-lock.
+
+#### `GET /api/auth/oauth/{provider}/start`
+
+Starts the OAuth login flow (e.g. Google).
+
+---
+
+### Overview, insights, and reconciliation
+
+#### `GET /api/overview?granularity={g}&date={YYYY-MM-DD}`
+
+Everything the Home screen shows, in one response.
+
+| Parameter     | Default                     | Values                                        |
+| ------------- | --------------------------- | --------------------------------------------- |
+| `granularity` | `month`                     | `day`, `week`, `month`, `year`, `all`         |
+| `date`        | today in `Africa/Nairobi`   | ISO calendar date anchoring the period        |
+
+`month=YYYY-MM` is still accepted as a legacy alias and resolves to
+`granularity=month&date=YYYY-MM-01`.
 
 **What the numbers mean**
 
-* `period` is the span the summary covers. For the current month it ends today;
-  for a past month it is the whole month.
-
-* `previous_period` is what the summary is compared against. Comparing a half-way
-  month to a whole previous month would make spending look like it fell by half,
-  so for the current month the comparison covers the *same number of days* at the
-  start of the previous month, clamped to that month's last day.
-
-* `income_minor` is money earned. Transfers between the user's own accounts and
-  opening balances are excluded, since neither is earning.
-
-* `expenses_minor` is everything spent, and it includes fees such as M-Pesa
-  transaction costs, because they are real costs.
-
-* `saved_minor` is income minus expenses. It can be negative.
-
-* `previous` is `null` when there is no earlier data to compare against, which is
-  different from `0`.
-
-* `total_balance_minor` is the sum of every account's balance, as of the end of
-  today (Nairobi), and does not depend on `month`. Entries dated later are not
-  included yet.
-
-* `recent_transactions` holds at most five entries within `period`, newest first.
+- `period` is the span the summary covers. For the current period it ends
+  today; for a past period it covers the full window.
+- `previous_period` covers the same number of elapsed days in the immediately
+  preceding period, clamped to that period's last day. It is `null` when
+  `granularity = all`.
+- `income_minor` is money earned. Internal transfers and opening balances are
+  excluded.
+- `expenses_minor` is everything spent, including M-Pesa transaction costs
+  (`fee_minor`).
+- `saved_minor` is `income_minor - expenses_minor`. It can be negative.
+- `fees_minor` is the total of transaction fees across all entries in `period`.
+- `total_balance_minor` is the sum of liquid wallet balances as of the end of
+  today (Nairobi), independent of `granularity` and `date`.
+- `total_saved_minor` is the sum of savings (MMF) account balances.
+- `payroll` is the active payroll summary scaled to the requested window (the
+  monthly base × 12 when `granularity = year`).
+- `recent_transactions` holds at most five entries within `period`, newest
+  first.
 
 **Response**
 
-```
+```json
 {
+  "granularity": "month",
+  "anchor_date": "2026-11-15",
   "month": "2026-11",
   "period": { "from": "2026-11-01", "to": "2026-11-15" },
   "previous_period": { "from": "2026-10-01", "to": "2026-10-15" },
   "total_balance_minor": 14695000,
+  "total_saved_minor": 64200,
   "accounts": [
     { "id": "acc_mpesa", "name": "M-Pesa", "type": "mpesa", "balance_minor": 1845000 }
   ],
@@ -137,11 +259,20 @@ sequential waits are noticeably slower than one.
     "income_minor": 6500000,
     "expenses_minor": 3124000,
     "saved_minor": 3376000,
+    "fees_minor": 14500,
     "previous": {
       "income_minor": 6200000,
       "expenses_minor": 3680000,
-      "saved_minor": 2520000
+      "saved_minor": 2520000,
+      "fees_minor": 18000
     }
+  },
+  "payroll": {
+    "has_payroll": true,
+    "gross_minor": 6000000,
+    "net_pay_minor": 4555900,
+    "total_deductions_minor": 1444100,
+    "effective_tax_rate_pct": 24.1
   },
   "recent_transactions": [
     {
@@ -149,55 +280,47 @@ sequential waits are noticeably slower than one.
       "occurred_on": "2026-11-14",
       "kind": "expense",
       "title": "Naivas",
+      "note": null,
       "amount_minor": 234000,
       "fee_minor": 0,
+      "exclude_from_totals": false,
       "category": "Groceries",
+      "category_id": "cat_groceries",
       "account": { "id": "acc_mpesa", "name": "M-Pesa" },
       "to_account": null,
       "source": "receipt"
     }
   ]
 }
-
 ```
 
 **Fields**
 
-| Field | Type | Notes | 
-| ----- | ----- | ----- | 
-| `accounts[].type` | string | `mpesa`, `bank`, `cash`, `savings`, `liability`, `other`. Money market funds are reported as `savings`. The frontend uses it to pick an icon and falls back to a generic one for unknown values. | 
-| `recent_transactions[].kind` | string | `income`, `expense`, `fee`, `transfer`, `opening`, `adjustment`. | 
-| `recent_transactions[].category` | string or null | `null` for transfers and opening balances. | 
-| `recent_transactions[].fee_minor` | integer | `0` when there is no fee. For an expense, `amount_minor` is everything that left the account, fee included. | 
-| `recent_transactions[].to_account` | object or null | Set only when `kind` is `transfer`. | 
-| `recent_transactions[].source` | string | `manual`, `receipt`, `sms`, `import`. | 
+| Field                                     | Type           | Notes                                                                                                         |
+| ----------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `accounts[].type`                         | string         | `mpesa`, `bank`, `cash`, `savings`, `liability`, `other`. Money market funds (Ziidi, Cytonn MMF, Etica) are reported as `savings`. |
+| `recent_transactions[].kind`              | string         | `income`, `expense`, `fee`, `transfer`, `opening`, `adjustment`.                                              |
+| `recent_transactions[].category`          | string or null | `null` for transfers, opening balances, and uncategorised entries.                                            |
+| `recent_transactions[].fee_minor`         | integer        | `0` when there is no fee. For an expense, `amount_minor` is everything that left the account, fee included.   |
+| `recent_transactions[].to_account`        | object or null | Set only when `kind` is `transfer`.                                                                           |
+| `recent_transactions[].exclude_from_totals` | boolean      | When `true`, excluded from overview and insights rollups.                                                     |
+| `recent_transactions[].source`            | string         | `manual`, `receipt`, `sms`, `import`.                                                                         |
 
-### GET /api/transactions
+#### `GET /api/insights?granularity={g}&date={YYYY-MM-DD}`
 
-Query: `month` (YYYY-MM, default current), `kind` (income, expense, transfer, opening,
-adjustment), `account` (id), `category` (name), `q` (text, matched in title and note,
-case-insensitive), `limit` (1-200, default 100), `offset` (default 0).
+Returns period outflow totals, uncategorised expense counts and amounts,
+transaction fee share, channel breakdown (M-Pesa, Bank, Card), top categories,
+and financial health scores (`ledger_score`, `savings_score`,
+`spend_discipline`).
 
-Unlike the overview, a list covers the WHOLE month, including days after today, so
-something dated tomorrow is visible. Newest first. `total` counts everything matching
-the filters, not only this page.
+#### `GET /api/reconcile?apply_opening={bool}`
 
-```
-{ "month": "2026-11", "period": { "from": "2026-11-01", "to": "2026-11-30" },
-  "total": 6, "transactions": [ ...same row shape as recent_transactions... ] }
-
-```
-
-### GET /api/reconcile
-
-Query: `apply_opening` (boolean, default `false`).
-
-Checks chronological mobile-money and MMF messages against ledger running
-balances using `balance_after_minor`. When `apply_opening` is `true`, infers and
-records a balanced `opening` transaction paired with equity (`Opening Balances`)
+Checks mobile-money and MMF messages, in chronological order, against ledger
+running balances using `balance_after_minor`. With `apply_opening=true`, it
+records a balanced `opening` transaction paired with equity (Opening Balances)
 without mutating historical entries.
 
-```
+```json
 {
   "providers": [
     {
@@ -210,69 +333,282 @@ without mutating historical entries.
     }
   ]
 }
-
 ```
 
-## Not yet specified
+---
 
-Creating and reversing transactions, receipt upload and review, SMS and
-statement ingestion, scores, and authentication. Each gets a section here
-before the frontend or the backend starts on it.
+### Ledger, accounts, categories, and rules
 
-### Features built
+#### `GET /api/transactions`
 
-* Ledger conventions: integer minor-unit (`_minor`) amounts, signed account
-  balances (`mpesa`, `bank`, `cash`, `savings`, `liability`, `other`), magnitude
-  `amount_minor` on transactions, `Africa/Nairobi` calendar dates (`YYYY-MM-DD`),
-  opaque string IDs, `Cache-Control: no-store`, and standard
-  `{ "error": { "code", "message", "fields" } }` error responses.
+| Parameter     | Notes                                                                  |
+| ------------- | ---------------------------------------------------------------------- |
+| `granularity` | As in `/api/overview`.                                                 |
+| `date`        | As in `/api/overview`.                                                 |
+| `month`       | `YYYY-MM`.                                                             |
+| `all_time`    | Boolean.                                                               |
+| `kind`        | `income`, `expense`, `transfer`, `opening`, `adjustment`.              |
+| `account`     | Account id.                                                            |
+| `category`    | Category name, or `uncategorised`.                                     |
+| `q`           | Case-insensitive search across title, counterparty, and note.          |
+| `limit`       | 1–5000, default 100.                                                   |
+| `offset`      | Default 0.                                                             |
 
-* Endpoints: `GET /api/health`, `GET /api/overview?month=YYYY-MM` (with
-  same-elapsed-day comparison, `fee_minor` on `recent_transactions`, and MMFs
-  reported under `savings`), full-month filtered `GET /api/transactions`, and
-  `GET /api/reconcile`.
+Unlike `/api/overview`, lists cover the entire requested period (including
+future-dated entries), newest first.
 
-### Features to be built
+```json
+{
+  "period": { "from": "2026-11-01", "to": "2026-11-30" },
+  "total": 6,
+  "transactions": ["...same row shape as recent_transactions..."]
+}
+```
 
-* Statement and SMS ingestion: ephemeral in-memory (`io.BytesIO`) password-protected
-  M-Pesa PDF and bank statement import with zero disk persistence and
-  `"raw_file_purged": true` confirmation; multi-bank and multi-vendor parser
-  registry; Android SMS auto-parsing plus iOS Shortcut / paste-SMS / statement
-  workflows; receipt OCR upload and review.
+#### `POST /api/transactions`
 
-* Categorization and spend controls: recurring Pochi / Send Money / time-window
-  pattern prompts and per-user auto-tagging rules; liquidity sweep and fee
-  handling; "Safe-to-Spend Today" daily allowance; Kenyan budget generator and
-  payday auto-splitter; 30/90-day fee and Fuliza leak detection; crowdsourced
-  local vendor and item price comparison across supermarkets, restaurants,
-  pharmacies, hardware stores, and fuel spots.
+Creates a balanced double-entry transaction (`income`, `expense`, `transfer`).
 
-* Yields, splits and tax lens: Money Market Fund (MMF) daily net interest and
-  15% withholding tax (WHT) tracking with monthly balance sync; shareable
-  bill-split and Chama links with M-Pesa repayment matching; Kenyan statutory
-  tax and payslip decoder (`PAYE`, `SHIF`, `NSSF`, `AHL`, `16% VAT`, EPRA fuel
-  levies, `15%` MMF WHT).
+```json
+{
+  "kind": "expense",
+  "title": "Naivas",
+  "amount_minor": 234000,
+  "occurred_at": "2026-11-14T12:30:00+03:00",
+  "account_id": "...",
+  "category_id": null,
+  "to_account_id": null,
+  "fee_minor": 0,
+  "note": null,
+  "idempotency_key": "6f1c2e0a-3b7d-4c55-9a1e-2f8b9d0c1a22"
+}
+```
 
-* Privacy and account controls: biometric lock, 1-tap balance masking,
-  JSON/CSV/PDF exports, live zero-retention audit log, and self-service account
-  and data deletion.
+Returns `201 { "transaction": ... }`, or `200` with the existing transaction when
+`idempotency_key` was seen before (see *Offline idempotency*).
 
-### Changes needed in `api-contract.md`
+#### `GET /api/transactions/{transaction_id}` · `PATCH /api/transactions/{transaction_id}`
 
-* Auth, sync and idempotency: add bearer session token authentication for
-  mobile/offline sync alongside session cookies, per-user SMS ingest tokens,
-  and `X-Idempotency-Key` / `client_tx_id` deduplication on write endpoints.
+Fetches full detail, or updates `title`, `note`, or `exclude_from_totals`. Only
+keys that are sent change; `"note": null` clears the note.
 
-* Transaction and account fields: add optional `occurred_at_time` (`HH:MM:SS` in
-  `Africa/Nairobi`), `counterparty_ref`, `counterparty_name`,
-  `tax_component_minor`, `tax_type` (`paye`, `shif`, `nssf`, `ahl`, `vat_16`,
-  `fuel_levy`, `wht_15`), rule/category `suggestion` hints on transactions, and
-  `annual_yield_bps` / `last_accrued_on` on `savings` (MMF) accounts.
+#### `PATCH /api/transactions/{transaction_id}/category`
 
-* Planned endpoints: specify endpoints for creating and reversing transactions,
-  ephemeral statement import (`POST /api/statements/import`), SMS ingestion,
-  receipt OCR review, Safe-to-Spend and budget planning, Kenyan tax/payslip
-  summary (`GET /api/tax/summary`), local price comparison
-  (`GET /api/catalog/compare`), bill/Chama splits (`POST /api/splits`,
-  `GET /api/splits/{share_token}`), privacy audit (`GET /api/privacy/audit`),
-  and account deletion (`DELETE /users/me`).
+Assigns a category with `{ "category_id": "..." }`, or clears it with
+`{ "category_id": null }`, which moves the entry back to *Uncategorised* (or
+*Uncategorised Income*). Only `expense` and `income` transactions can be
+recategorised.
+
+#### `GET /api/accounts` · `POST /api/accounts` · `PATCH /api/accounts/{account_id}` · `DELETE /api/accounts/{account_id}`
+
+Manages wallets (`mpesa`, `bank`, `cash`, `savings`) as well as expense and
+income categories (distinguished by `kind`).
+
+#### `POST /api/accounts/{account_id}/balance`
+
+Anchors the real-world account balance with `{ "balance_minor": 125000 }`,
+creating a balanced `adjustment` entry for any discrepancy.
+
+#### `GET /api/categories/{category_id}` · `POST /api/categories/{category_id}/entries` · `POST /api/categories/recategorize`
+
+- `GET /api/categories/{id}` returns category totals and entries.
+- `POST /api/categories/{id}/entries` bulk-assigns transaction ids to a category.
+- `POST /api/categories/recategorize` applies saved rules across past
+  uncategorised transactions.
+
+#### `POST /api/rules`
+
+Creates a recurring merchant/paybill auto-categorisation rule (`pattern`,
+`match_type`, `category_id`). Returns `201`.
+
+---
+
+### Plans and billing
+
+Every account starts with a **30-day Pro trial, no card**, from sign-up. When it
+ends the account is Free; nothing is deleted or hidden, only Pro tools lock.
+Payment is **web only** (no app-store billing) and **stubbed** until a provider is
+chosen.
+
+| | Free | Pro |
+|---|---|---|
+| Manual entries, all wallets, Home, Ledger | ✓ | ✓ |
+| SMS auto-capture | ✓ | ✓ |
+| Statement imports | 3 per billing cycle | Unlimited |
+| Auto-categorisation rules | 10 | Unlimited |
+| Budgets | 3 categories | Unlimited, with 80% / 100% alerts |
+| Insights | Current month (`granularity=month`) | Any period |
+| Payroll / PAYE (`/budgets/payroll`, `payroll` blocks) | Locked | ✓ |
+| Reconcile (`/reconcile`) | — | ✓ |
+| Receipt scan (`/import/receipt`) | — | ✓ |
+| Export / backup | ✓ | ✓ |
+
+On Free, the `payroll` block in `/api/overview` and `/api/budgets` is an empty
+calculation with `"locked": true`; on Pro, `"locked": false`. The billing cycle for
+the statement quota runs from the sign-up day of the month. Quotas count
+successful imports, and a ledger reset does not clear them.
+
+| Plan | Price | Pro for |
+|---|---|---|
+| `weekly` | KES 75 (`7500`) | 7 days |
+| `yearly` | KES 3,000 (`300000`, about 23% off 52 weeks of weekly) | 365 days |
+| `lifetime` | Set by the running offer (default KES 10,500), once | forever |
+
+**Lifetime is never on open sale.** It is sold only while the owner runs a
+*lifetime offer*, such as "Founding member" or any later promo. Each offer has a
+label, a price, a number of spots, and an optional end date, and at most one runs
+at a time. While none runs, or the running one is sold out or past its end date,
+`lifetime` is missing from `prices` and its checkout answers `409 conflict`. A
+started checkout holds its spot for 15 minutes; a paid one keeps it. Lifetime
+buyers keep Pro after the offer ends. The owner controls offers on the server:
+
+```
+python -m app.cli lifetime-offer status
+python -m app.cli lifetime-offer start --label "Founding member" --spots 500 [--price 10500] [--days 90 | --until 2027-03-31]
+python -m app.cli lifetime-offer update --spots 300 [--label ...] [--price ...] [--until ... | --days ... | --no-end]
+python -m app.cli lifetime-offer stop
+```
+
+#### `GET /api/billing/plan`
+
+```json
+{
+  "plan": "pro",
+  "status": "trialing",
+  "interval": null,
+  "expires_at": null,
+  "trial_ends_at": "2027-01-09T10:00:00+00:00",
+  "trial_days_left": 30,
+  "features": {
+    "unlimited_statements": true, "unlimited_rules": true, "unlimited_budgets": true,
+    "budget_alerts": true, "insights_full": true, "payroll": true,
+    "reconcile": true, "receipt_scan": true
+  },
+  "limits": {
+    "statements": { "used": 0, "limit": 3, "unlimited": true, "near_limit": false, "at_limit": false },
+    "rules": { "used": 0, "limit": 10, "unlimited": true, "near_limit": false, "at_limit": false },
+    "budgets": { "used": 0, "limit": 3, "unlimited": true, "near_limit": false, "at_limit": false }
+  },
+  "prices": [
+    { "plan": "weekly", "amount_minor": 7500, "days": 7 },
+    { "plan": "yearly", "amount_minor": 300000, "days": 365 },
+    { "plan": "lifetime", "amount_minor": 1050000, "days": null }
+  ],
+  "offer": {
+    "label": "Founding member",
+    "price_minor": 1050000,
+    "spots_total": 500,
+    "spots_left": 412,
+    "sold_out": false,
+    "ends_at": "2027-03-31T21:00:00+00:00"
+  }
+}
+```
+
+`offer` is `null` when no lifetime offer is running; then `prices` has no
+`lifetime` entry. `ends_at` is `null` for an offer with no end date. When an
+offer is sold out, `offer.sold_out` is `true` and `lifetime` is left out of
+`prices`.
+
+`status` is `trialing`, `active` (paid), or `free`. `interval` and `expires_at`
+are set only when `active`; `expires_at` is `null` for `lifetime`.
+
+#### `POST /api/billing/checkout` · `GET /api/billing/payments`
+
+`{ "plan": "weekly" | "yearly" | "lifetime", "phone": "07XXXXXXXX" }` (phone
+optional while stubbed) records a pending payment and returns
+`201 { "payment": {...}, "provider": "stub", "stub": bool, "message": "..." }`.
+Paid time adds on: buying during the trial or before expiry never loses days.
+
+#### `POST /api/billing/payments/{payment_id}/confirm` (stub only)
+
+Marks the payment paid with no money moving, and returns `{ "payment", "plan" }`.
+Confirming twice is a no-op. It answers `403` unless the server has the billing
+stub on: on by default in development, off in production unless
+`BILLING_STUB_ENABLED=true`. When a real provider lands, its webhook replaces this
+route.
+
+---
+
+### Budgets and Kenyan statutory payroll
+
+#### `GET /api/budgets?granularity={g}&date={YYYY-MM-DD}`
+
+Returns the total period budget cap, spent and remaining amounts, per-category
+limits with alert thresholds (80% and 100%), and the active statutory payroll
+breakdown.
+
+#### `PUT /api/budgets/{category_id}` · `DELETE /api/budgets/{category_id}`
+
+Sets or removes `{ "limit_minor": 1800000 }` for an expense category.
+
+#### `GET /api/budgets/payroll` · `PUT /api/budgets/payroll` · `DELETE /api/budgets/payroll`
+
+Manages the user's gross salary profile (`{ "gross_minor": 6000000 }`) and
+computes Kenyan statutory deductions for the active tax year:
+
+- **PAYE**: progressive bands, net of KES 2,400/month personal relief and SHIF relief
+- **SHIF**: 2.75% of gross
+- **NSSF**: Tier I and II, 6%
+- **Affordable Housing Levy (AHL)**: 1.5% of gross
+
+---
+
+### Ingestion (SMS, statements, and receipts)
+
+#### `POST /api/ingest/sms`
+
+Rate-limited to 60 requests per minute. Parses M-Pesa, Co-op, Equity, Etica,
+and Ziidi SMS messages idempotently, keyed on the provider's receipt reference
+code.
+
+#### `GET /api/import/providers`
+
+Lists supported statement import parsers (`mpesa`, `coop`, `equity`, `kcb`,
+`etica`, `ziidi`).
+
+#### `POST /api/import/receipt`
+
+Parses scanned receipt payloads or QR codes and either matches them against
+existing ledger transactions or stages a new entry.
+
+#### `GET /api/import/jobs/{job_id}`
+
+Polls asynchronous statement import progress and confirms zero disk retention
+after ephemeral in-memory parsing.
+
+#### `POST /api/ledger/reset`
+
+Clears the ledger: every transaction, its entries, and the SMS and statement
+messages behind them. `{ "keep_structure": true }` (the default) keeps wallets,
+categories, rules, budgets, and payroll. `false` removes those too and starts
+again from the default categories. Returns `{ "ok": true, "keep_structure": ... }`.
+
+---
+
+## Mobile SQLDelight parity (`synchela-mobile`)
+
+- **Local-first reads.** Compose UI observes SQLDelight flows
+  (`SynchelaDatabase`) immediately on startup; Ktor refreshes `/api/overview`,
+  `/api/transactions`, and `/api/budgets` in the background and upserts into
+  SQLite.
+- **Schema lockstep.** `Account.sq` and `Transaction.sq` mirror every `*_minor`
+  integer field, `exclude_from_totals`, `to_account`, and the payroll fields
+  defined above.
+- **Database compatibility.** Before pointing `synchela-mobile` at a server,
+  confirm the `synchela-api` PostgreSQL schema is at
+  `migrations/versions/0013_heard_from.py` (`alembic current`
+  reports `0013`).
+
+---
+
+## Planned / next iteration
+
+- **Daily safe-to-spend and fee-leak alerts:** `GET /api/budgets/safe-to-spend`
+  for a daily allowance, plus 30- and 90-day M-Pesa/Fuliza fee-leak summaries.
+- **MMF daily yield and 15% WHT accrual:** `annual_yield_bps` and
+  `last_accrued_on` tracking on savings accounts (Ziidi, Cytonn MMF, Etica).
+- **Bill and chama splits:** `POST /api/splits` and
+  `GET /api/splits/{share_token}` with automatic M-Pesa repayment matching.
+- **CSV/PDF statement export and privacy audit log:** `GET /api/export` and
+  `GET /api/privacy/audit`.

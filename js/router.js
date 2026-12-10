@@ -22,10 +22,17 @@ export const routes = {
 };
 const DEFAULT_ROUTE = "overview";
 
+// Pending when the server says onboarding is not finished (this covers Google sign-ups,
+// which never pass through the register form), unless this browser already finished it
+// before the server tracked it. Older API versions send no `onboarding`: then only the
+// local flag that sign-up sets counts.
 export function isOnboardingPending(user) {
   if (!user?.id) return false;
+  if (user.onboarding?.completed) return false;
   try {
-    return localStorage.getItem(`onboarding_pending:${user.id}`) === "1";
+    if (localStorage.getItem(`onboarding_pending:${user.id}`) === "1") return true;
+    if (!user.onboarding) return false;
+    return localStorage.getItem(`onboarding_done:${user.id}`) !== "1";
   } catch {
     return false;
   }

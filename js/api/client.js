@@ -29,7 +29,7 @@ function messageFrom(data) {
   return "";
 }
 
-export async function request(path, { method = "GET", query, body, signal, timeoutMs = 10000 } = {}) {
+export async function request(path, { method = "GET", query, body, signal, timeoutMs = 10000, quietPlan = false } = {}) {
   const { apiBase } = config();
 
   if (mocksEnabled()) {
@@ -106,8 +106,16 @@ export async function request(path, { method = "GET", query, body, signal, timeo
       apiBase === "same-origin" && data === null && (response.status === 404 || response.status === 405)
         ? "This address has no API behind it. Deployed, the host forwards /api to the server. Locally, use mock data (see js/config.js)."
         : "";
+    // 402: a Pro feature or a used-up Free quota. An action (POST/PUT/...) opens the plan
+    // sheet; a page load (GET) does not, because the view shows a Pro card in its place
+    // (see errorNotice). quietPlan silences it for background checks.
+    if (response.status === 402 && !quietPlan && method !== "GET") {
+      window.dispatchEvent(
+        new CustomEvent("plan:required", { detail: { message: messageFrom(data), code: data?.error?.code } }),
+      );
+    }
     throw new ApiError(messageFrom(data) || noApiHere || `Request failed (${response.status}).`, {
-      code: "http",
+      code: response.status === 402 ? data?.error?.code || "plan_required" : "http",
       status: response.status,
       details: data,
     });

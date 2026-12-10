@@ -4,7 +4,8 @@ import { $, html, setHTML } from "../lib/dom.js";
 import { formatKES, toMinor } from "../lib/money.js";
 import { todayISO } from "../lib/dates.js";
 import { icon } from "../components/icon.js";
-import { notice } from "../components/notice.js";
+import { notice, proLock } from "../components/notice.js";
+import { isPro } from "../lib/plan.js";
 import { showToast } from "../components/toast.js";
 import { categoryTile } from "../lib/category-badge.js";
 import { mountPeriodStepper } from "../components/month-nav.js";
@@ -280,6 +281,13 @@ function openPayrollSheet(payroll, { onSaved } = {}) {
 }
 
 function payrollSection(rawPayroll, totalBudgetMinor, granularity, anchorDate) {
+  if (rawPayroll?.locked) {
+    return proLock({
+      title: "Net Pay & Deductions",
+      body: "Enter your gross salary once and see Kenya 2026 PAYE, SHIF, NSSF and the Housing Levy, your net take-home pay, and how much of it your budgets cover.",
+      cta: "Unlock with Pro",
+    });
+  }
   const hasPayroll = Boolean(rawPayroll?.has_payroll && Number(rawPayroll.gross_minor) > 0);
   const pMeta = periodMeta(granularity);
 
@@ -606,6 +614,15 @@ function openBudgetSheet(item, periodLabel, granularity, { onSaved } = {}) {
 
 function alertsBanner(alerts) {
   if (!alerts || alerts.length === 0) return "";
+  if (!isPro()) {
+    // Threshold alerts are Pro. A Free account still sees each bar fill up below.
+    return html`
+      <button type="button" class="pro-inline" data-open-plan="Get warned at 80% and 100% of every budget.">
+        <span class="pro-badge pro-badge--sm">PRO</span>
+        ${alerts.length} budget${alerts.length === 1 ? "" : "s"} near or over the limit. Turn on alerts.
+      </button>
+    `;
+  }
   const exceeded = alerts.filter((a) => a.status === "exceeded");
   const warning = alerts.filter((a) => a.status === "warning");
 
