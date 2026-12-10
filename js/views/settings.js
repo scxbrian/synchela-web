@@ -397,10 +397,20 @@ export async function render(outlet, { signal } = {}) {
     exportBtn.disabled = true;
     if (exportTitle) exportTitle.textContent = "Preparing backup…";
     try {
-      const [accounts, transactions] = await Promise.all([
-        api.get("/accounts").catch(() => []),
-        api.get("/transactions?limit=5000").catch(() => []),
-      ]);
+      // The server serves at most 200 a page. Asking for 5,000 at once was refused, and the
+      // .catch(() => []) then saved backups with no transactions in them. Walk the pages.
+      const accounts = (await api.get("/accounts"))?.accounts || [];
+      const transactions = [];
+      for (let offset = 0; offset <= 200000; offset += 200) {
+        const page = await api.get("/transactions", {
+          query: { granularity: "all", all_time: "true", limit: 200, offset },
+          timeoutMs: 30000,
+        });
+        const rows = page?.transactions || [];
+        transactions.push(...rows);
+        if (exportTitle) exportTitle.textContent = `Preparing backup… ${transactions.length} entries`;
+        if (rows.length < 200) break;
+      }
       const payload = {
         exported_at: new Date().toISOString(),
         app: "SyncHela",
