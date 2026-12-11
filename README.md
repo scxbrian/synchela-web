@@ -4,7 +4,7 @@ The frontend of **SyncHela**, a personal finance ledger and cashflow tracker for
 
 The backend lives in its own repository: `synchela-api`.
 
-**Status:** live on Cloudflare Pages (`synchela.pages.dev`) and connected to `synchela-api`. The responsive PWA shell, light/dark theme boot, cookie/bearer session auth (including Google sign-in), strict `style-src 'self'` CSP compliance, and all core screens (`Overview`, `Ledger`, `Scan`, `Insights`, `Budgets`, `Categories`, `Account`, `Settings`) are deployed in production.
+**Status:** live on Cloudflare (`synchela.scxlabs.co.ke`, landing at `/`, app at `/app/`) and connected to `synchela-api`. The responsive PWA shell, light/dark theme boot, cookie/bearer session auth (including Google sign-in), strict `style-src 'self'` CSP compliance, and all core screens (`Overview`, `Ledger`, `Scan`, `Insights`, `Budgets`, `Categories`, `Account`, `Settings`) are deployed in production.
 
 ## Contents
 
@@ -123,13 +123,25 @@ Merchant names, M-Pesa SMS text, and parsed statement rows are escaped/inserted 
 - Without a build-time type checker, contract mismatches surface at runtime, making the testing checklist and `docs/api-contract.md` essential.
 - Write actions currently require connectivity to `synchela-api` (offline write queueing is planned).
 
-## Deploying to Cloudflare Pages
+## Deploying (Cloudflare Worker)
 
-1. Connect `scxbrian/synchela-web` to Cloudflare Pages.
-2. Leave the **Build command** empty and set the **Build output directory** to `/` (repository root).
-3. Push to `main` to publish to production (`synchela.pages.dev`); pull requests and feature branches receive preview URLs automatically.
+One Worker serves `synchela.scxlabs.co.ke`: the landing page at `/`, the web app at `/app/`, the
+Android APK under `/downloads/`, and `/api/*` forwarded to `synchela-api` (`worker/index.js`).
+`wrangler.jsonc` holds the config; `.assetsignore` keeps tests, docs and the Worker's own code off
+the site; `_headers` and `_redirects` apply as usual.
 
-`synchela-api` must be served over HTTPS and include the Pages origin in `APP_ORIGINS`.
+1. Cloudflare → Workers & Pages → Create → Import a repository → `synchela-web`.
+   Leave the build command empty; the deploy command is `npx wrangler deploy`.
+2. Add the custom domain under the Worker's Settings → Domains & Routes.
+3. Push to `main` to publish.
+
+Locally: `npx wrangler dev` serves the whole site, API proxy included, on http://localhost:8787.
+
+**New APK:** put it in `downloads/`, change line 1 of `_redirects` to its file name, push.
+The public link `/download/android` never changes. Files must stay under 25 MiB.
+
+`functions/` is the older Pages version of the API proxy, kept only while `synchela.pages.dev`
+is still in use. `synchela-api` must list the site's origin in `APP_ORIGINS` and `CORS_ORIGINS`.
 
 ## Testing checklist
 

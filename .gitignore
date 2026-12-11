@@ -7,3 +7,4 @@ node_modules/
 *.log
 graphify-out/
 .graphifyignoregraphify-out/
+.wrangler/

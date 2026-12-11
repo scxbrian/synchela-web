@@ -1,0 +1,16 @@
+// Deploys this repo as one Cloudflare Worker: `npx wrangler deploy` (what Cloudflare's Git
+// builds run). Everything is static except /api/*, which worker/index.js forwards to the API.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "synchela",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,23 @@
+# Files in the repo that must not be published as part of the site.
+.git
+.github
+.wrangler
+node_modules
+worker
+functions
+tests
+docs
+README.md
+vercel.json
+wrangler.jsonc
+package.json
+package-lock.json
+.assetsignore
+.gitignore
+graphify-out
+.graphifyignore
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
