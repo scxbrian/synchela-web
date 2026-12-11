@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10b981">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>SyncHela</title>
+  <link rel="icon" type="image/svg+xml" href="assets/sentisvg.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <!-- Must stay first and blocking: sets data-theme before first paint. -->
+  <script src="js/theme-boot.js"></script>
+
+  <link rel="preload" href="assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/entry-onboarding.css?v=2">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/views/transaction-detail.css">
+  <link rel="stylesheet" href="css/skeleton.css">
+  <link rel="stylesheet" href="css/polish.css">
+  <link rel="stylesheet" href="css/plans.css">
+</head>
+<!-- data-auth: "loading" until the app knows whether you are signed in, then "in" or "out". -->
+<body data-auth="loading">
+  <a class="skip-link" href="#view">Skip to content</a>
+
+  <div class="shell">
+    <!-- Sidebar on desktop, floating bottom pill on phones. -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/sentisvg.svg" alt="" width="24" height="24" aria-hidden="true">
+        <span class="brand-name">SyncHela</span>
+      </div>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="#overview" class="nav-link" data-route="overview">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#home"></use></svg>
+          <span>Home</span>
+        </a>
+        <a href="#ledger" class="nav-link" data-route="ledger">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#list"></use></svg>
+          <span>Ledger</span>
+        </a>
+        <a href="#insights" class="nav-link" data-route="insights">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#chart"></use></svg>
+          <span>Insights</span>
+        </a>
+        <a href="#budgets" class="nav-link" data-route="budgets">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#gauge"></use></svg>
+          <span>Budgets</span>
+        </a>
+        <a href="#categories" class="nav-link" data-route="categories">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#tag"></use></svg>
+          <span>Categories</span>
+        </a>
+      </nav>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="profile-cluster">
+          <a href="#account" id="profile-pill" class="profile-pill" aria-label="Account">
+            <span id="profile-avatar" class="profile-avatar" aria-hidden="true">B</span>
+            <span class="profile-meta">
+              <span id="profile-greeting" class="profile-greeting">Welcome back</span>
+              <span id="profile-name" class="profile-name">Account</span>
+            </span>
+          </a>
+          <span
+            id="reconcile-dot"
+            class="reconcile-dot"
+            title="Balance discrepancy detected — tap profile to view"
+            aria-label="Balance discrepancy detected"
+            hidden
+          ></span>
+        </div>
+
+        <a href="#overview" id="topbar-brand" class="topbar-brand" aria-label="SyncHela Home">
+          <img src="assets/sentisvg.svg" alt="" width="26" height="26" aria-hidden="true">
+        </a>
+
+        <h1 id="page-title" class="page-title">Home</h1>
+        <div id="topbar-controls" class="topbar-controls"></div>
+
+        <div class="topbar-end">
+          <span id="conn-status" class="conn" data-state="unknown" title="Checking…">
+            <span class="conn-label">Checking…</span>
+          </span>
+          <a
+            href="#settings"
+            id="topbar-settings-btn"
+            class="topbar-icon-btn"
+            aria-label="Settings"
+            title="Settings"
+          >
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg>
+          </a>
+        </div>
+      </header>
+      <div id="plan-banner" class="plan-banner" role="status" hidden></div>
+      <!-- Each screen gets its own container inside here. tabindex lets the router move focus here. -->
+      <main id="view" class="content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- One shared sheet (modal on desktop, bottom sheet on phones); views fill it. -->
+  <dialog id="sheet" class="sheet"></dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="route-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <noscript>This app needs JavaScript to run.</noscript>
+
+  <script src="js/config.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

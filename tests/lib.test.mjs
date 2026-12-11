@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { esc, html, raw, setHTML } from "../js/lib/dom.js";
-import { parseKES, formatKES } from "../js/lib/money.js";
-import { currentMonth, shiftMonth, formatMonth, todayISO, formatDayLong } from "../js/lib/dates.js";
-import { describeChange } from "../js/lib/delta.js";
+import { esc, html, raw, setHTML } from "../app/js/lib/dom.js";
+import { parseKES, formatKES } from "../app/js/lib/money.js";
+import { currentMonth, shiftMonth, formatMonth, todayISO, formatDayLong } from "../app/js/lib/dates.js";
+import { describeChange } from "../app/js/lib/delta.js";
 
 test("html`` escapes every interpolated value unless it is marked safe", () => {
   const evil = `<img src=x onerror="alert(1)">`;

@@ -1,0 +1,9 @@
+# Cloudflare Pages redirects. First match wins.
+
+# The Android download. For a new version: put the APK in downloads/ and change the file
+# name on the first line. Every "Download for Android" button points at /download/android.
+/download/android  /downloads/SyncHela-1.0.0.apk  302
+/download          /download/android               302
+
+# The web app lives under /app/.
+/app               /app/                           301

@@ -2,9 +2,9 @@ import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { installBrowser, fakeElement, flush } from "./env.mjs";
-import { resolveRoute, routes, startRouter } from "../js/router.js";
-import { currentMonth, shiftMonth } from "../js/lib/dates.js";
-import { setState } from "../js/state.js";
+import { resolveRoute, routes, startRouter } from "../app/js/router.js";
+import { currentMonth, shiftMonth } from "../app/js/lib/dates.js";
+import { setState } from "../app/js/state.js";
 
 const USER = { id: "u1", email: "a@b.co", display_name: "A" };
 

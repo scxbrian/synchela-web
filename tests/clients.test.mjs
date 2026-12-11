@@ -2,7 +2,7 @@ import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { installBrowser, jsonResponse } from "./env.mjs";
-import { api, ApiError, isAbort, mocksEnabled } from "../js/api/client.js";
+import { api, ApiError, isAbort, mocksEnabled } from "../app/js/api/client.js";
 
 let calls;
 beforeEach(() => {

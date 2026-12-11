@@ -2,12 +2,12 @@ import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { installBrowser, fakeElement } from "./env.mjs";
-import { buildQuery, groupByDay, KINDS, PAGE_SIZE } from "../js/views/ledger.js";
-import { failureMessage } from "../js/views/login.js";
-import { transactionRow } from "../js/components/transaction-row.js";
-import { mountMonthNav } from "../js/components/month-nav.js";
-import { currentMonth, shiftMonth } from "../js/lib/dates.js";
-import { getState, setState } from "../js/state.js";
+import { buildQuery, groupByDay, KINDS, PAGE_SIZE } from "../app/js/views/ledger.js";
+import { failureMessage } from "../app/js/views/login.js";
+import { transactionRow } from "../app/js/components/transaction-row.js";
+import { mountMonthNav } from "../app/js/components/month-nav.js";
+import { currentMonth, shiftMonth } from "../app/js/lib/dates.js";
+import { getState, setState } from "../app/js/state.js";
 
 beforeEach(() => installBrowser());
 

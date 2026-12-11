@@ -339,6 +339,14 @@ async function boot() {
   window.addEventListener("api:unauthorized", () => setState({ user: null }));
   const paintAuth = ({ user }) => {
     document.body.dataset.auth = user ? "in" : "out";
+    // The landing page at "/" reads this to send a signed-in visitor straight to the app.
+    // Only a yes/no lives here; the session itself stays in the HttpOnly cookie.
+    try {
+      if (user) localStorage.setItem("synchela:signed-in", "1");
+      else localStorage.removeItem("synchela:signed-in");
+    } catch {
+      /* private mode: the landing page just shows itself */
+    }
     paintProfile(user);
   };
   subscribe(paintAuth);
