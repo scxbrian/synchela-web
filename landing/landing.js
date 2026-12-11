@@ -1,5 +1,5 @@
-// The landing page's small amount of behaviour: live prices, reveal-on-scroll, and
-// videos that only play while on screen (saves data and battery on phones).
+// The landing page's small amount of behaviour: the phone menu, live prices, and videos that
+// only play while on screen (saves data and battery on phones).
 
 const KES = (minor) => "KES " + Math.round(minor / 100).toLocaleString("en-KE");
 
@@ -16,7 +16,7 @@ async function loadPrices() {
     if (by.weekly && by.yearly) {
       const saved = by.weekly * 52 - by.yearly;
       const note = document.querySelector("[data-yearly-note]");
-      if (note && saved > 0) note.textContent = `A full year of Pro. Saves ${KES(saved)} on paying weekly.`;
+      if (note && saved > 0) note.textContent = `Saves ${KES(saved)} on 52 weekly payments.`;
     }
     // The one-time plan shows only while an offer runs (started and stopped on the server).
     const card = document.querySelector("[data-offer]");
@@ -27,7 +27,7 @@ async function loadPrices() {
       if (label && offer.label) label.textContent = offer.label;
       const note = card.querySelector("[data-offer-note]");
       if (note) {
-        const parts = ["Pay once, keep Pro."];
+        const parts = ["Pay once and keep Pro."];
         if (offer.spots_left != null) parts.push(`${offer.spots_left.toLocaleString("en-KE")} spots left.`);
         if (offer.ends_at) {
           const end = new Date(offer.ends_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" });
@@ -41,24 +41,16 @@ async function loadPrices() {
   }
 }
 
-function reveal() {
-  const items = document.querySelectorAll(".reveal");
-  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    items.forEach((el) => el.classList.add("in"));
-    return;
-  }
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) {
-          e.target.classList.add("in");
-          io.unobserve(e.target);
-        }
-      }
-    },
-    { rootMargin: "0px 0px -8% 0px" },
-  );
-  items.forEach((el) => io.observe(el));
+function menu() {
+  const btn = document.querySelector(".menu");
+  const nav = document.getElementById("mnav");
+  if (!btn || !nav) return;
+  const set = (open) => {
+    nav.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  btn.addEventListener("click", () => set(!nav.classList.contains("open")));
+  nav.addEventListener("click", (e) => { if (e.target.closest("a")) set(false); });
 }
 
 function playWhenVisible() {
@@ -87,6 +79,6 @@ function playWhenVisible() {
 }
 
 document.querySelectorAll("[data-year]").forEach((el) => { el.textContent = String(new Date().getFullYear()); });
-reveal();
+menu();
 playWhenVisible();
 loadPrices();

@@ -1,298 +1,157 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>SyncHela: every shilling, in one calm place</title>
-  <meta name="description" content="SyncHela turns your M-Pesa, bank and money market SMS alerts into a tidy ledger. Budgets, payslips, statements and balances in Kenyan shillings, on Android and the web.">
-  <meta name="theme-color" content="#0c1411">
-  <meta property="og:title" content="SyncHela: every shilling, in one calm place">
-  <meta property="og:description" content="Your M-Pesa, bank and MMF alerts become a tidy ledger. Built in Kenya, tracked in KES.">
-  <meta property="og:image" content="/landing/media/og.jpg">
-  <link rel="icon" href="/app/assets/sentisvg.svg" type="image/svg+xml">
-  <link rel="preload" href="/app/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <!-- Before anything paints: a signed-in visitor goes straight to the app. -->
-  <script src="/landing/boot.js"></script>
-  <link rel="stylesheet" href="/landing/landing.css">
-  <script type="module" src="/landing/landing.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SyncHela: calm money tracking in KES</title>
+<meta name="description" content="SyncHela turns your M-Pesa, bank and money market SMS alerts into one calm ledger. Balances, budgets, payslips and statements in Kenyan shillings, on Android and the web.">
+<meta name="theme-color" content="#f1f1ef">
+<meta property="og:title" content="SyncHela: your M-Pesa statement, finally making sense">
+<meta property="og:description" content="M-Pesa, bank, cash and MMF in one calm ledger. Made in Nairobi, tracked in KES.">
+<meta property="og:image" content="/landing/media/og.jpg">
+<link rel="icon" href="/app/assets/sentisvg.svg" type="image/svg+xml">
+<link rel="preload" href="/landing/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/landing/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Before anything paints: a signed-in visitor goes straight to the app. -->
+<script src="/landing/boot.js"></script>
+<link rel="stylesheet" href="/landing/landing.css">
+<script type="module" src="/landing/landing.js"></script>
 </head>
 <body>
+<header class="nav"><div class="w">
+  <a class="brand" href="/?stay"><img src="/app/assets/sentisvg.svg" alt="" width="30" height="30">SyncHela</a>
+  <nav id="mnav" aria-label="Main"><a href="#features">Features</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+  <a class="btn ghost si" href="/app/#login">Sign in</a><a class="btn" href="#download">Get the app</a>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="mnav">Menu</button>
+</div></header>
 
-<header class="nav" id="top">
-  <div class="wrap nav-row">
-    <a class="brand" href="/?stay" aria-label="SyncHela home">
-      <img src="/app/assets/sentisvg.svg" alt="" width="30" height="30">
-      <span>SyncHela</span>
-    </a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="#features">Features</a>
-      <a href="#how">How it works</a>
-      <a href="#pricing">Pricing</a>
-      <a href="#faq">FAQ</a>
-    </nav>
-    <div class="nav-cta">
-      <a class="btn ghost small" href="/app/#login">Sign in</a>
-      <a class="btn small" href="#download">Get the app</a>
+<main id="top">
+<section class="hero"><div class="w">
+  <div>
+    <span class="tag">Made for KES · Nairobi</span>
+    <h1>Your M-Pesa statement, <em>finally</em> making sense.</h1>
+    <p class="lead">SyncHela reads your M-Pesa, bank and money market alerts and keeps them in one calm ledger, so you always know where every shilling went.</p>
+    <div class="row"><a class="btn" href="#download">Download for Android</a><a class="btn ghost" href="/app/#login">Open the web app</a></div>
+    <p class="fine">30 days of Pro free on every new account. No card needed.</p>
+  </div>
+  <div class="stage" aria-label="SyncHela app screens">
+    <div class="phone p2"><img class="screen" src="/landing/media/ledger.jpg" alt="SyncHela ledger with transfers grouped by day" width="540" height="1200"></div>
+    <div class="phone p3"><img class="screen" src="/landing/media/insights.jpg" alt="SyncHela insights with daily outflow and pace" width="540" height="1200"></div>
+    <div class="phone p1"><video class="screen" autoplay muted loop playsinline preload="metadata" poster="/landing/media/hero.jpg" aria-label="SyncHela on a phone: Home, tapping a wallet, then Insights"><source src="/landing/media/hero.mp4" type="video/mp4"></video></div>
+  </div>
+</div></section>
+
+<div class="proof"><ul><li>Built for KES</li><li>M-Pesa</li><li>M-Shwari</li><li>Equity</li><li>Co-op Bank</li><li>KCB</li><li>Ziidi</li><li>Etica</li></ul></div>
+
+<section><div class="w">
+  <h2>Your money is in four places. Your view of it shouldn’t be.</h2>
+  <div class="split">
+    <div class="card"><h3>Without a ledger</h3><ul class="mu"><li>Balances scattered across M-Pesa, bank, cash and your MMF</li><li>Scrolling old SMS to work out where the money went</li><li>Typing every till payment by hand, until you stop</li><li>Spreadsheets you fix on Sunday nights</li></ul></div>
+    <div class="card g"><h3>With SyncHela</h3><ul><li>One view of what’s liquid and what’s saved or earning</li><li>Fees, transfers and reversals kept straight</li><li>Your alerts and statements do the typing for you</li><li>A clear answer to “how is my month going?”</li></ul></div>
+  </div>
+</div></section>
+
+<section id="features"><div class="w">
+  <h2>Everything a calm ledger needs</h2>
+  <div class="feats">
+    <div class="feat">
+      <div><h3>Your SMS alerts become your ledger</h3><p class="mu">Allow SyncHela once and it reads the M-Pesa, bank and MMF messages already on your phone, the last 30 days or all of them. New ones land on their own, even with the app closed. Duplicates are skipped, and only the transaction is kept, never the message.</p></div>
+      <div class="phone"><video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/sms.jpg" aria-label="Turning on SMS capture from Settings"><source src="/landing/media/sms.mp4" type="video/mp4"></video></div>
+    </div>
+    <div class="feat">
+      <div><h3>Balances you can trust</h3><p class="mu">Each wallet’s balance comes from the latest message that states one, so what you see matches what M-Pesa and your bank say. Liquid money and MMF savings sit side by side, never blurred together. Tap a wallet to see just its money.</p></div>
+      <div class="phone"><video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/home.jpg" aria-label="Home: available balance, tapping the M-Pesa wallet, then the month’s summary"><source src="/landing/media/home.mp4" type="video/mp4"></video></div>
+    </div>
+    <div class="feat">
+      <div><h3>Bring in the past from a statement</h3><p class="mu">Upload an M-Pesa, bank or MMF statement PDF, password and all. History fills in by day, newest first, and anything SMS already recorded is matched, not doubled. Search, or filter by spending, income or transfers.</p></div>
+      <div class="phone"><video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/ledger.jpg" aria-label="The ledger: transfers grouped by day, newest first"><source src="/landing/media/ledger.mp4" type="video/mp4"></video></div>
+    </div>
+    <div class="feat">
+      <div><h3>Budgets and your payslip</h3><p class="mu">Set a monthly cap per category and get a nudge at 80% and 100%. Add your gross pay and SyncHela works out PAYE, SHIF, NSSF and the Housing Levy, so you plan from what actually lands.</p></div>
+      <div class="phone"><video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/budgets.jpg" aria-label="Budgets: payslip breakdown and expense categories"><source src="/landing/media/budgets.mp4" type="video/mp4"></video></div>
+    </div>
+    <div class="feat">
+      <div><h3>Insights and a ledger score</h3><p class="mu">See your daily outflow and pace, where money moved and a score for savings and spending discipline, all on one screen. Spot the leaks early.</p></div>
+      <div class="phone"><video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/insights.jpg" aria-label="Insights: daily outflow, where money moved and the ledger score"><source src="/landing/media/insights.mp4" type="video/mp4"></video></div>
     </div>
   </div>
-</header>
+</div></section>
 
-<main>
+<section id="how" class="dk"><div class="w">
+  <h2>Set up in three steps</h2>
+  <div class="steps">
+    <div class="card"><b>1</b><h3>Install and sign in</h3><p class="mu">Get the Android app or open the web app. Sign in with Google or email.</p></div>
+    <div class="card"><b>2</b><h3>Let it read your alerts</h3><p class="mu">Allow SMS once, or upload statements for anything older.</p></div>
+    <div class="card"><b>3</b><h3>Review your month</h3><p class="mu">Check balances, budgets, insights and your ledger score.</p></div>
+  </div>
+</div></section>
 
-  <!-- Hero -->
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div class="hero-copy reveal">
-        <p class="eyebrow"><span class="dot"></span> Made in Nairobi · tracked in KES</p>
-        <h1>Every shilling,<br>in one calm place.</h1>
-        <p class="lead">SyncHela reads your M-Pesa, bank and money market SMS alerts and turns them into a tidy ledger. Balances, budgets and your month at a glance, without typing a thing.</p>
-        <div class="cta-row">
-          <a class="btn big" href="#download">Download for Android</a>
-          <a class="btn ghost big" href="/app/#login">Open the web app</a>
-        </div>
-        <p class="fine">30 days of Pro free on every new account · no card needed</p>
-      </div>
-      <div class="hero-phone reveal">
-        <div class="phone">
-          <video class="screen" autoplay muted loop playsinline preload="metadata" poster="/landing/media/hero.jpg" aria-label="SyncHela on a phone: Home, tapping a wallet, then Insights">
-            <source src="/landing/media/hero.mp4" type="video/mp4">
-          </video>
-        </div>
-        <div class="glow" aria-hidden="true"></div>
-      </div>
-    </div>
-  </section>
+<section><div class="w">
+  <h2>Built for how you actually use money</h2>
+  <div class="who">
+    <div class="card"><h3>Everyday earners</h3><p class="mu">Know where every shilling goes across M-Pesa, bank, cash and MMF, in one calm view.</p></div>
+    <div class="card"><h3>Detail-minded builders</h3><p class="mu">Fees, transfers and balances that add up, without enterprise bloat.</p></div>
+    <div class="card"><h3>Habit-focused savers</h3><p class="mu">Turn everyday spending into clear insights and a healthier money score.</p></div>
+  </div>
+</div></section>
 
-  <!-- Works with -->
-  <section class="strip" aria-label="Works with">
-    <div class="wrap strip-row">
-      <span class="strip-label">Reads alerts and statements from</span>
-      <ul class="logos">
-        <li>M-Pesa</li><li>M-Shwari</li><li>Equity</li><li>Co-op Bank</li><li>KCB</li><li>Ziidi</li><li>Etica</li>
-      </ul>
-    </div>
-  </section>
+<!-- Prices are filled in from the live price list; these are the fallbacks. -->
+<section id="pricing"><div class="w">
+  <h2>Simple pricing in shillings</h2>
+  <p class="mu intro">Free covers the basics for as long as you like. Every new account gets 30 days of Pro to try everything.</p>
+  <div class="price" data-plans>
+    <div class="card plan"><h3>Free</h3><div class="amt">KES 0</div><p class="mu">SMS ledger, balances, categories and the basics of budgets and insights.</p><a class="btn ghost" href="#download">Get started</a></div>
+    <div class="card plan"><h3>Weekly</h3><div class="amt"><span data-price="weekly">KES 75</span><small> / week</small></div><p class="mu">Everything in Pro. Stop whenever you like.</p><a class="btn ghost" href="/app/#login">Choose weekly</a></div>
+    <div class="card plan best"><span class="tag">Best for most people</span><h3>Yearly</h3><div class="amt"><span data-price="yearly">KES 3,000</span><small> / year</small></div><p class="mu" data-yearly-note>Costs less than 52 weekly payments.</p><a class="btn" href="/app/#login">Choose yearly</a></div>
+    <div class="card plan" data-offer hidden><span class="tag soon" data-offer-label>Limited offer</span><h3>One time</h3><div class="amt"><span data-price="lifetime">KES 15,000</span><small> once</small></div><p class="mu" data-offer-note>Pay once and keep Pro.</p><a class="btn ghost" href="/app/#login">Claim a spot</a></div>
+  </div>
+  <p class="mu note"><b>Pro adds</b> unlimited statements, budgets and rules, budget alerts, full insights, payslips, balance checks and receipt scanning. Payment is by M-Pesa.</p>
+</div></section>
 
-  <!-- Features -->
-  <section class="features" id="features">
-    <div class="wrap">
-      <header class="section-head reveal">
-        <p class="kicker">What it does</p>
-        <h2>Your money is in many places.<br>Your view of it shouldn't be.</h2>
-      </header>
+<section><div class="w">
+  <h2>Your records stay yours</h2>
+  <div class="split">
+    <div class="card"><h3>What we don’t do</h3><p class="mu">SyncHela never asks for your M-Pesa PIN or bank passwords. It reads alerts; it can’t move money. Personal chats and one-time codes never leave your phone.</p></div>
+    <div class="card"><h3>How you sign in</h3><p class="mu">Sign in with Google or email, then lock the app with a PIN and your fingerprint. Hide balances with one tap when someone’s looking.</p></div>
+  </div>
+</div></section>
 
-      <article class="feature reveal">
-        <div class="feature-copy">
-          <h3>Your SMS alerts become your ledger</h3>
-          <p>Give SyncHela permission once and it reads the M-Pesa, bank and MMF messages already on your phone, the last 30 days or all of them. New ones arrive on their own, even with the app closed.</p>
-          <ul class="ticks">
-            <li>Fees, transfers and reversals kept straight</li>
-            <li>Duplicates are recognised and skipped</li>
-            <li>Raw message text is never stored</li>
-          </ul>
-        </div>
-        <div class="feature-media">
-          <div class="phone small">
-            <video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/sms.jpg" aria-label="Turning on SMS capture from Settings">
-              <source src="/landing/media/sms.mp4" type="video/mp4">
-            </video>
-          </div>
-        </div>
-      </article>
+<section id="download"><div class="w">
+  <h2>On Android now. Everywhere on the web.</h2>
+  <p class="mu intro">The Android app installs straight from here while we get it onto the Play Store. On an iPhone, use the web app in Safari.</p>
+  <div class="split">
+    <div class="card g"><h3>Android app</h3><p>Reads your alerts as they arrive. Needs Android 8 or newer.</p><div class="row"><a class="btn light" href="/download/android">Download for Android</a></div></div>
+    <div class="card"><h3>Web app</h3><p class="mu">The same account and ledger on a bigger screen, on any computer or phone.</p><div class="row"><a class="btn ghost" href="/app/#login">Open the web app</a></div></div>
+  </div>
+  <details class="help"><summary>How to install the Android app</summary>
+    <ol class="mu">
+      <li>Tap <b>Download for Android</b> on your phone and open the file when it finishes.</li>
+      <li>If Android asks, allow installs from your browser. If Play Protect warns, choose <b>Install anyway</b>.</li>
+      <li>Turning on SMS and Android says “Restricted setting”? Open <b>Settings → Apps → SyncHela → ⋮ → Allow restricted settings</b>, then try again.</li>
+      <li>Updates install over the old version. Nothing is lost.</li>
+    </ol>
+  </details>
+</div></section>
 
-      <article class="feature flip reveal">
-        <div class="feature-copy">
-          <h3>Balances you can trust</h3>
-          <p>Each wallet's balance comes from the latest message that states one, so what you see matches what your bank and M-Pesa say. Liquid money and savings sit side by side, never blurred together.</p>
-          <ul class="ticks">
-            <li>M-Pesa, banks, MMFs and cash in one view</li>
-            <li>Tap a wallet to see just its money</li>
-            <li>Remove an account you've closed</li>
-          </ul>
-        </div>
-        <div class="feature-media">
-          <div class="phone small">
-            <video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/home.jpg" aria-label="Scrolling through Home: available balance, accounts and the month's summary">
-              <source src="/landing/media/home.mp4" type="video/mp4">
-            </video>
-          </div>
-        </div>
-      </article>
+<section id="faq"><div class="w">
+  <h2>Questions, answered</h2>
+  <div class="qs">
+    <details><summary>Does SyncHela work in Kenyan shillings?</summary><p>Yes. Everything is tracked in KES to the cent, so balances stay exact.</p></details>
+    <details><summary>Do I need to link my bank or M-Pesa account?</summary><p>No. SyncHela reads the alerts Safaricom and your bank already send you, or statements you upload. It never asks for your PIN or passwords and cannot move money.</p></details>
+    <details><summary>What happens to my SMS messages?</summary><p>Only messages from the institutions listed above are read. Each one becomes a ledger entry; the server keeps the transaction, not the message. Personal chats and one-time codes never leave your phone.</p></details>
+    <details><summary>Can I track my Ziidi or other MMF?</summary><p>Yes. Ziidi, Etica, Cytonn and other MMFs sit as savings next to your liquid wallets, so you see what’s available versus set aside.</p></details>
+    <details><summary>I have an iPhone. Can I use it?</summary><p>Yes, through the web app. iPhones don’t let apps read SMS, so upload statements or log entries there. An iPhone app is planned.</p></details>
+    <details><summary>Can I delete my data?</summary><p>Yes. Account → Reset and deletion lets you clear your financial data and start over, or delete your account and everything in it.</p></details>
+    <details><summary>How do I pay for Pro?</summary><p>By M-Pesa, from the plan screen. Until you pay, every new account gets 30 days of Pro free.</p></details>
+  </div>
+</div></section>
 
-      <article class="feature reveal">
-        <div class="feature-copy">
-          <h3>Bring in the past from a statement</h3>
-          <p>Upload an M-Pesa, bank or MMF statement PDF, password and all. History fills in without touching today's balance, and anything SMS already recorded is updated, not doubled.</p>
-          <ul class="ticks">
-            <li>M-Pesa, Equity, Co-op, KCB and Etica statements</li>
-            <li>Keeps going in the background while you browse</li>
-          </ul>
-        </div>
-        <div class="feature-media">
-          <div class="phone small">
-            <video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/ledger.jpg" aria-label="The ledger: transfers grouped by day, newest first">
-              <source src="/landing/media/ledger.mp4" type="video/mp4">
-            </video>
-          </div>
-        </div>
-      </article>
-
-      <article class="feature flip reveal">
-        <div class="feature-copy">
-          <h3>Budgets that keep themselves</h3>
-          <p>Set a limit per category and SyncHela tracks it from your messages as they arrive. You get a nudge before a budget runs out, not after.</p>
-          <ul class="ticks">
-            <li>Weekly or monthly, per category</li>
-            <li>Categorise a payment once; look-alikes follow</li>
-            <li>Payslip view: net pay and deductions</li>
-          </ul>
-        </div>
-        <div class="feature-media">
-          <div class="phone small">
-            <video class="screen" autoplay muted loop playsinline preload="none" poster="/landing/media/budgets.jpg" aria-label="Budgets: payslip breakdown and expense categories">
-              <source src="/landing/media/budgets.mp4" type="video/mp4">
-            </video>
-          </div>
-        </div>
-      </article>
-
-      <div class="mini-grid reveal">
-        <div class="mini">
-          <h4>Locked to you</h4>
-          <p>A PIN and your fingerprint guard the app. Hide balances with one tap when someone's looking.</p>
-        </div>
-        <div class="mini">
-          <h4>Never your PIN</h4>
-          <p>SyncHela never asks for your M-Pesa PIN or bank passwords. It reads alerts, it can't move money.</p>
-        </div>
-        <div class="mini">
-          <h4>Phone and web</h4>
-          <p>Use the Android app on the go and the web app on a big screen. Same account, same ledger.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- How it works -->
-  <section class="how" id="how">
-    <div class="wrap">
-      <header class="section-head reveal">
-        <p class="kicker">How it works</p>
-        <h2>Set up in three steps</h2>
-      </header>
-      <ol class="steps reveal">
-        <li><span class="num">1</span><h4>Install and sign in</h4><p>Get the Android app or open the web app. Sign in with Google or email.</p></li>
-        <li><span class="num">2</span><h4>Let it read your alerts</h4><p>Allow SMS once and pick the last 30 days or all time. Add statements for anything older.</p></li>
-        <li><span class="num">3</span><h4>See your month</h4><p>Balances, budgets and where the money went, kept up to date as new messages arrive.</p></li>
-      </ol>
-    </div>
-  </section>
-
-  <!-- Pricing: filled in from the live price list; these are the fallbacks. -->
-  <section class="pricing" id="pricing">
-    <div class="wrap">
-      <header class="section-head reveal">
-        <p class="kicker">Pricing</p>
-        <h2>Simple, in shillings</h2>
-        <p class="sub">Free covers the basics for as long as you like. Every new account gets 30 days of Pro to try everything.</p>
-      </header>
-      <div class="plans reveal" data-plans>
-        <div class="plan">
-          <h3>Free</h3>
-          <div class="amt">KES 0</div>
-          <p class="mu">SMS ledger, balances, categories and the basics of budgets and insights.</p>
-          <a class="btn ghost" href="#download">Get started</a>
-        </div>
-        <div class="plan">
-          <h3>Pro weekly</h3>
-          <div class="amt"><span data-price="weekly">KES 75</span><small> / week</small></div>
-          <p class="mu">Everything in Pro. Stop whenever you like.</p>
-          <a class="btn ghost" href="/app/#login">Choose weekly</a>
-        </div>
-        <div class="plan best">
-          <span class="tag">Best value</span>
-          <h3>Pro yearly</h3>
-          <div class="amt"><span data-price="yearly">KES 3,000</span><small> / year</small></div>
-          <p class="mu" data-yearly-note>A full year of Pro for less than 52 weeks.</p>
-          <a class="btn" href="/app/#login">Choose yearly</a>
-        </div>
-        <div class="plan offer" data-offer hidden>
-          <span class="tag gold" data-offer-label>Limited offer</span>
-          <h3>Pro forever</h3>
-          <div class="amt"><span data-price="lifetime">KES 15,000</span><small> once</small></div>
-          <p class="mu" data-offer-note>Pay once, keep Pro.</p>
-          <a class="btn ghost" href="/app/#login">Claim a spot</a>
-        </div>
-      </div>
-      <p class="pro-list reveal"><strong>Pro adds:</strong> unlimited statements, budgets and rules, budget alerts, full insights, payslips, balance checks and receipt scanning.</p>
-    </div>
-  </section>
-
-  <!-- Download -->
-  <section class="download" id="download">
-    <div class="wrap download-card reveal">
-      <div>
-        <p class="kicker">Get SyncHela</p>
-        <h2>On Android now. Everywhere on the web.</h2>
-        <p class="sub">The Android app is installed straight from here while we get it onto the Play Store. iPhone users can use the web app in Safari.</p>
-        <div class="cta-row">
-          <a class="btn big" href="/download/android" data-apk>Download for Android</a>
-          <a class="btn ghost big" href="/app/#login">Open the web app</a>
-        </div>
-        <details class="install-help">
-          <summary>How to install the Android app</summary>
-          <ol>
-            <li>Tap <strong>Download for Android</strong> on your phone and open the file when it finishes.</li>
-            <li>If Android asks, allow installs from your browser. If Play Protect warns, choose <strong>Install anyway</strong>.</li>
-            <li>Turning on SMS reading and Android says "Restricted setting"? Open <strong>Settings → Apps → SyncHela → ⋮ → Allow restricted settings</strong>, then try again.</li>
-            <li>Updates install over the old version. Nothing is lost.</li>
-          </ol>
-          <p class="fine">Needs Android 8 or newer.</p>
-        </details>
-      </div>
-    </div>
-  </section>
-
-  <!-- FAQ -->
-  <section class="faq" id="faq">
-    <div class="wrap narrow">
-      <header class="section-head reveal">
-        <p class="kicker">Questions</p>
-        <h2>Answered</h2>
-      </header>
-      <div class="qs reveal">
-        <details><summary>Does SyncHela link to my M-Pesa or bank?</summary><p>No. It reads the alert messages your bank and Safaricom already send you, or statements you upload. It never asks for a PIN or password and cannot move money.</p></details>
-        <details><summary>What happens to my SMS messages?</summary><p>Only messages from the institutions above are read. Each one is turned into an entry and the raw text is never stored. Personal chats are never touched.</p></details>
-        <details><summary>I have an iPhone. Can I use it?</summary><p>Yes, through the web app. iPhones don't let apps read SMS, so add statements or log entries there. An iPhone app is planned.</p></details>
-        <details><summary>Which banks and wallets work?</summary><p>M-Pesa and M-Shwari, Equity, Co-op Bank, KCB statements, Ziidi and Etica, with more being added. Anything else can be logged by hand or scanned from a receipt.</p></details>
-        <details><summary>Can I delete my data?</summary><p>Yes. Account → Reset and deletion lets you clear your financial data and start over, or delete your account and everything in it.</p></details>
-        <details><summary>How do I pay for Pro?</summary><p>By M-Pesa, from the plan screen in the app. Payments are opening soon; until then every new account gets 30 days of Pro free.</p></details>
-      </div>
-    </div>
-  </section>
-
-  <section class="final">
-    <div class="wrap final-card reveal">
-      <h2>See where every shilling went.</h2>
-      <p class="sub">M-Pesa, bank, savings and cash, finally in one place.</p>
-      <div class="cta-row center">
-        <a class="btn big" href="#download">Get the app</a>
-        <a class="btn ghost big" href="/app/#login">Open the web app</a>
-      </div>
-    </div>
-  </section>
+<div class="cta"><h2>See where every shilling went.</h2><p class="mu">M-Pesa, bank, cash and MMF, finally in one place.</p><div class="row"><a class="btn" href="#download">Get the app</a><a class="btn ghost" href="/app/#login">Open the web app</a></div></div>
 </main>
 
-<footer class="foot">
-  <div class="wrap foot-row">
-    <span>© <span data-year>2026</span> SyncHela by SCX Labs · Made in Nairobi</span>
-    <nav aria-label="Legal">
-      <a href="/app/assets/SyncHela%20Terms%20of%20Service.pdf">Terms</a>
-      <a href="/app/assets/SyncHela%20Privacy%20Policy.pdf">Privacy</a>
-      <a href="mailto:support@scxlabs.co.ke">support@scxlabs.co.ke</a>
-    </nav>
-  </div>
-</footer>
-
+<footer><div class="w">
+  <span>© <span data-year>2026</span> SyncHela by SCX Labs · Made in Nairobi, tracked in KES</span>
+  <nav aria-label="Legal"><a href="/app/assets/SyncHela%20Terms%20of%20Service.pdf">Terms</a><a href="/app/assets/SyncHela%20Privacy%20Policy.pdf">Privacy</a><a href="mailto:support@scxlabs.co.ke">support@scxlabs.co.ke</a></nav>
+</div></footer>
 </body>
 </html>
