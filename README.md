@@ -133,7 +133,10 @@ the site; `_headers` and `_redirects` apply as usual.
 1. Cloudflare → Workers & Pages → Create → Import a repository → `synchela-web`.
    Leave the build command empty; the deploy command is `npx wrangler deploy`.
 2. Add the custom domain under the Worker's Settings → Domains & Routes.
-3. Push to `main` to publish.
+3. Add the secret `PROXY_SECRET` under Settings → Variables and Secrets (type Secret), with the
+   same value as `PROXY_SECRET` in the API's `.env`. With it the API rate-limits each visitor by
+   their own IP; without it every web visitor shares a few Cloudflare addresses' allowance.
+4. Push to `main` to publish.
 
 Locally: `npx wrangler dev` serves the whole site, API proxy included, on http://localhost:8787.
 

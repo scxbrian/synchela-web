@@ -6,13 +6,25 @@
 
 const API_ORIGIN = "https://server.tail24046f.ts.net:8443";
 
-async function proxyApi(request) {
+async function proxyApi(request, env) {
   const url = new URL(request.url);
   const target = new URL(url.pathname + url.search, API_ORIGIN);
 
   const headers = new Headers(request.headers);
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Proto", "https");
+
+  // The API sees this Worker's Cloudflare address, shared by many visitors, so pass on the
+  // visitor's own address for rate limiting. The API believes it only with the shared secret
+  // (a Worker secret: `npx wrangler secret put PROXY_SECRET`), and anything a visitor sent
+  // under these names is dropped first.
+  headers.delete("X-Synchela-Client-IP");
+  headers.delete("X-Synchela-Proxy-Key");
+  const visitor = request.headers.get("CF-Connecting-IP");
+  if (env.PROXY_SECRET && visitor) {
+    headers.set("X-Synchela-Client-IP", visitor);
+    headers.set("X-Synchela-Proxy-Key", env.PROXY_SECRET);
+  }
 
   const init = { method: request.method, headers, redirect: "manual" };
   if (!["GET", "HEAD"].includes(request.method)) {
@@ -29,7 +41,7 @@ async function proxyApi(request) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname === "/api" || pathname.startsWith("/api/")) return proxyApi(request);
+    if (pathname === "/api" || pathname.startsWith("/api/")) return proxyApi(request, env);
     return env.ASSETS.fetch(request);
   },
 };
