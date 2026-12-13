@@ -84,7 +84,10 @@ function sortAccountsByRecent(accounts, transactions) {
     if (dstId && !rank.has(dstId)) rank.set(dstId, step++);
   }
 
+  // Debts (Fuliza, a loan) go after wallets: they move often, and Coming up already shows them.
+  const debt = (a) => (a.type === "liability" ? 1 : 0);
   return [...(accounts || [])].sort((a, b) => {
+    if (debt(a) !== debt(b)) return debt(a) - debt(b);
     const ra = rank.has(String(a.id)) ? rank.get(String(a.id)) : Number.MAX_SAFE_INTEGER;
     const rb = rank.has(String(b.id)) ? rank.get(String(b.id)) : Number.MAX_SAFE_INTEGER;
     return ra - rb;

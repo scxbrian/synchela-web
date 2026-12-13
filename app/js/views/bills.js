@@ -57,6 +57,48 @@ function billRow(b, { interactive = true } = {}) {
   `;
 }
 
+// ---------------------------------------------------------------- loans
+// Fuliza (from statements) and any loan wallet: what is owed, and what borrowing cost.
+function loanOwedText(l) {
+  return l.due_on ? `You owe this · due ${formatDay(l.due_on)}` : "You owe this";
+}
+
+function loanRow(l) {
+  const owed = l.owed_minor > 0;
+  const month = [];
+  if (l.borrowed_month_minor) month.push(`Borrowed ${formatKES(l.borrowed_month_minor, { cents: false })}`);
+  if (l.fees_month_minor) month.push(`fees ${formatKES(l.fees_month_minor)}`);
+  return html`
+    <li class="row">
+      ${categoryTile(l.name, "expense")}
+      <div class="row-main">
+        <span class="row-title">${l.name}</span>
+        <span class="row-meta bill-due" data-tone="${owed ? "neg" : "pos"}">${owed ? loanOwedText(l) : "Paid off"}</span>
+        ${month.length ? html`<span class="row-meta">${month.join(" · ")} this month</span>` : ""}
+      </div>
+      <span class="amount num">${formatKES(l.owed_minor, { cents: false })}</span>
+    </li>
+  `;
+}
+
+function loansCard(loans) {
+  if (!loans.length) return "";
+  const year = loans.reduce((sum, l) => (l.fees_year_minor == null ? null : sum == null ? null : sum + l.fees_year_minor), 0);
+  return html`
+    <section class="card" aria-labelledby="loans-title">
+      <div class="card-head"><h2 id="loans-title" class="card-title">Loans</h2></div>
+      <ul class="rows">${loans.map(loanRow)}</ul>
+      <p class="field-hint loans-cost">
+        ${year == null
+          ? "See what borrowing cost you this year with Pro."
+          : year > 0
+            ? `Borrowing cost you ${formatKES(year)} in fees this year.`
+            : "No borrowing fees this year."}
+      </p>
+    </section>
+  `;
+}
+
 /** Home's "Coming up" card: unpaid bills due soon (a payment takes one off by itself),
  * or a nudge to review suggestions. Nothing at all when nothing is due. */
 export function comingUpCard(data) {
@@ -64,8 +106,9 @@ export function comingUpCard(data) {
   const tracked = data.bills || [];
   const bills = tracked.filter((b) => b.coming_up ?? true);
   const suggested = (data.suggestions || []).length;
-  if (!bills.length && (!suggested || tracked.length)) return "";
-  if (!bills.length) {
+  const owing = (data.loans || []).filter((l) => l.owed_minor > 0);
+  if (!bills.length && !owing.length && (!suggested || tracked.length)) return "";
+  if (!bills.length && !owing.length) {
     return html`
       <a class="card bills-nudge" href="#bills">
         <span class="tile tile--circle" data-cat-tone="amber">${icon("repeat")}</span>
@@ -81,9 +124,21 @@ export function comingUpCard(data) {
     <section class="card coming-up" aria-labelledby="coming-up-title" data-go-bills>
       <div class="card-head">
         <h2 id="coming-up-title" class="card-title">Coming up</h2>
-        <a class="card-link" href="#bills">All bills${suggested ? html` <span class="count-dot">${suggested}</span>` : ""}</a>
+        <a class="card-link" href="#bills">Bills & loans${suggested ? html` <span class="count-dot">${suggested}</span>` : ""}</a>
       </div>
-      <ul class="rows">${bills.slice(0, 3).map((b) => billRow(b, { interactive: false }))}</ul>
+      <ul class="rows">
+        ${owing.map((l) => html`
+          <li class="row">
+            ${categoryTile(l.name, "expense")}
+            <div class="row-main">
+              <span class="row-title">${l.name}</span>
+              <span class="row-meta bill-due" data-tone="neg">${l.due_on ? loanOwedText(l) : "You owe this · clears when money comes in"}</span>
+            </div>
+            <span class="amount num">${formatKES(l.owed_minor, { cents: false })}</span>
+          </li>
+        `)}
+        ${bills.slice(0, Math.max(0, 3 - owing.length)).map((b) => billRow(b, { interactive: false }))}
+      </ul>
     </section>
   `;
 }
@@ -275,12 +330,13 @@ export async function render(outlet, { signal }) {
     return;
   }
   const reload = () => render(outlet, { signal });
-  const { bills = [], suggestions = [], usage = {} } = data;
+  const { bills = [], suggestions = [], usage = {}, loans = [] } = data;
 
   setHTML(
     outlet,
     html`
       <div class="stack stack--gap4">
+        ${loansCard(loans)}
         ${bills.length
           ? html`
               <section class="card bills-summary" aria-label="Bills total">
