@@ -321,6 +321,111 @@ function openVerifySheet(user, onVerified) {
   send();
 }
 
+// Topics match the API (POST /api/support).
+const SUPPORT_TOPICS = [
+  ["question", "A question"],
+  ["bug", "Something isn't working"],
+  ["sms", "SMS or statement import"],
+  ["account", "Account and sign-in"],
+  ["billing", "Plans and payment"],
+  ["idea", "An idea or feedback"],
+];
+
+// "Chrome on Android", "Safari on iPhone"… enough to reproduce a problem, nothing identifying.
+function deviceSummary() {
+  const ua = navigator.userAgent;
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox"
+    : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Windows/.test(ua) ? "Windows"
+    : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown OS";
+  return `${browser} on ${os}, ${window.innerWidth}×${window.innerHeight}`;
+}
+
+function openSupportSheet(user) {
+  const sheet = document.getElementById("sheet");
+  if (!sheet) return;
+  const hiddenEmail = (user?.email || "").endsWith("@oauth.synchela.local");
+
+  sheet.innerHTML = `
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 class="sheet-title">Contact support</h2>
+        <button type="button" class="sheet-close" data-close>Close</button>
+      </div>
+      <p class="field-hint">Quick answers on the <a href="/help/" target="_blank" rel="noopener">help page</a>.
+        A real person reads every message, usually within a day.
+        ${hiddenEmail ? "" : `We'll reply to <strong>${esc(user?.email || "")}</strong>.`}</p>
+      <form id="support-form" class="stack form-stack--mt4">
+        <div id="support-error" class="form-error" hidden></div>
+        <label class="field">
+          <span>What's it about?</span>
+          <select class="input" name="topic">
+            ${SUPPORT_TOPICS.map(([v, label]) => `<option value="${v}">${label}</option>`).join("")}
+          </select>
+        </label>
+        <label class="field">
+          <span>Your message</span>
+          <textarea class="input" name="message" rows="6" maxlength="4000" required
+            placeholder="What happened, and what did you expect? Please don't include PINs or passwords."></textarea>
+        </label>
+        ${hiddenEmail ? `
+        <label class="field">
+          <span>Email to reply to</span>
+          <input class="input" type="email" name="reply_email" autocomplete="email" required>
+          <span class="field-hint">Your account uses a hidden Apple address, so tell us where to answer.</span>
+        </label>` : ""}
+        <p class="field-hint">We'll see your app version, device and plan, never your transactions or balances.</p>
+        <button type="submit" class="btn btn-primary btn-block">Send message</button>
+      </form>
+    </div>
+  `;
+
+  const form = sheet.querySelector("#support-form");
+  const errEl = sheet.querySelector("#support-error");
+  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  form.addEventListener("input", () => { errEl.hidden = true; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const message = form.message.value.trim();
+    if (message.length < 10) {
+      errEl.textContent = "Tell us a little more, so we can help.";
+      errEl.hidden = false;
+      return;
+    }
+    const btn = form.querySelector("button[type='submit']");
+    btn.disabled = true;
+    btn.textContent = "Sending…";
+    try {
+      const res = await api.post("/support", {
+        topic: form.topic.value,
+        message,
+        client: "web",
+        device: deviceSummary(),
+        ...(hiddenEmail ? { reply_email: form.reply_email.value.trim() } : {}),
+      });
+      sheet.querySelector(".sheet-body").innerHTML = `
+        <div class="sheet-head">
+          <h2 class="sheet-title">Message sent</h2>
+          <button type="button" class="sheet-close" data-close>Close</button>
+        </div>
+        <p class="field-hint">Thanks. We'll reply to <strong>${esc(res?.reply_to || "")}</strong>, usually within a day.
+          Check spam if you don't see it.</p>
+        <button type="button" class="btn btn-primary btn-block" data-close>Done</button>`;
+      sheet.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => sheet.close()));
+    } catch (err) {
+      errEl.textContent = err?.status === 429
+        ? "That's a lot of messages in an hour. Wait a bit, or email support@scxlabs.co.ke."
+        : err?.message || "Your message didn't send. Try again.";
+      errEl.hidden = false;
+      btn.disabled = false;
+      btn.textContent = "Send message";
+    }
+  });
+
+  sheet.showModal();
+  form.message.focus();
+}
+
 function openDeleteAccountSheet(user) {
   const sheet = document.getElementById("sheet");
   if (!sheet) return;
@@ -453,7 +558,9 @@ export async function renderAccount(target) {
             <span class="row-main">
               <span class="row-title">${esc(planSummaryLine(planState()) || "Your plan")}</span>
               <span class="row-meta">${
-                planState()?.status === "active"
+                planState()?.gift
+                  ? "A gift from SyncHela. Nothing to pay"
+                  : planState()?.status === "active"
                   ? "Thank you for supporting SyncHela"
                   : esc(pricesLine(planState()) || "See plans")
               }</span>
@@ -513,6 +620,24 @@ export async function renderAccount(target) {
             </span>
             <input id="toggle-theme" type="checkbox" class="hub-switch" ${isDark ? "checked" : ""}>
           </label>
+        </section>
+      </div>
+
+      <div class="stack stack--gap2">
+        <span class="eyebrow eyebrow--pad-x4">Help</span>
+        <section class="card hub-menu">
+          <button type="button" id="support-btn" class="hub-row hub-row--btn">
+            <span class="tile">
+              <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              </svg>
+            </span>
+            <span class="row-main">
+              <span class="row-title">Contact Support</span>
+              <span class="row-meta">Questions, problems or ideas. A real person replies</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </button>
         </section>
       </div>
 
@@ -603,6 +728,8 @@ export async function renderAccount(target) {
     showToast("Profile picture removed.");
     api.patch("/auth/me", { avatar_url: null }).catch(() => {});
   });
+
+  root.querySelector("#support-btn")?.addEventListener("click", () => openSupportSheet(getState().user));
 
   root.querySelector("#verify-email-btn")?.addEventListener("click", () => {
     openVerifySheet(getState().user, () => renderAccount(root));

@@ -285,3 +285,15 @@ footer a:hover { color: var(--tx); }
 .unsub { max-width: 640px; margin: 40px auto; }
 .unsub p { margin-top: 12px; }
 .unsub .wl-msg { margin-top: 18px; }
+
+/* Help page */
+.help h1 { font-size: clamp(32px, 5vw, 44px); margin-bottom: 8px; }
+.help h2 { margin-bottom: 8px; }
+.help section { padding-block: 28px; }
+.help .qs details p a, .help .mu a { color: inherit; text-decoration: underline; }
+.help-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.help-toc a { border: 1px solid var(--ln); border-radius: 999px; padding: 6px 14px; font-weight: 600; text-decoration: none; color: inherit; }
+.help-toc a:hover { border-color: currentColor; }
+.help-contact .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }
+.help-contact .small { font-size: 14px; }
+.help section[id] { scroll-margin-top: 80px; }

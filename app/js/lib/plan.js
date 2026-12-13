@@ -78,7 +78,8 @@ export function planSummaryLine(plan) {
   if (plan.status === "active") {
     if (plan.interval === "lifetime") return "Pro · Forever";
     const until = plan.expires_at ? new Date(plan.expires_at).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "";
-    return `Pro · ${PLAN_LABELS[plan.interval]?.name || ""}${until ? ` · until ${until}` : ""}`;
+    const name = plan.interval === "gift" ? "Gift" : PLAN_LABELS[plan.interval]?.name || "";
+    return `Pro · ${name}${until ? ` · until ${until}` : ""}`;
   }
   return "Free plan";
 }

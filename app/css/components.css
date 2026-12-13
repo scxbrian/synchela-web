@@ -1009,6 +1009,14 @@ body[data-auth="out"] .content {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
+textarea.input {
+  height: auto;
+  min-height: 132px;
+  padding: var(--s-3) var(--s-4);
+  line-height: 1.45;
+  resize: vertical;
+}
+
 .input-wrap .input {
   padding-left: 2.75rem;
 }
