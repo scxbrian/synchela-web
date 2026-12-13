@@ -151,13 +151,14 @@ function openResetDataSheet({ onConfirm }) {
 
         <div class="legal-sheet-body">
           <p>
-            This permanently deletes all transactions, double-entry lines, budgets, and import logs so you can redo
-            clean statement uploads. Your <strong>account, login, and SMS forwarder token</strong> remain intact.
+            This permanently deletes all your transactions, import history and salary details (Net Pay and
+            deductions), so you can start clean with fresh uploads. Your <strong>account, login and SMS forwarder
+            token</strong> stay.
           </p>
 
           <label class="ref-consent-row ref-consent-row--spaced">
             <input type="checkbox" id="keep-structure-box" checked />
-            <span>Keep my accounts (M-Pesa, Bank, MMF) and custom categories—only wipe transactions, import history, and reset balances to KES 0.</span>
+            <span>Keep my accounts (M-Pesa, Bank, MMF), categories, rules and budgets. Only the money goes; balances return to KES 0.</span>
           </label>
 
           <label class="ref-field ref-field--mt12">
@@ -263,6 +264,15 @@ export async function render(outlet, { signal } = {}) {
               ${icon("contrast")}
             </button>
           </div>
+
+          <a href="#wallets" class="hub-row">
+            <span class="tile tile--circle" data-cat-tone="green">${icon("wallet")}</span>
+            <span class="row-main">
+              <span class="row-title">Accounts</span>
+              <span class="row-meta">Choose which accounts are tracked, or add one</span>
+            </span>
+            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
+          </a>
 
           <a href="#import" class="hub-row">
             <span class="tile tile--circle" data-cat-tone="amber">${icon("plus")}</span>

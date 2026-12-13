@@ -2633,3 +2633,8 @@ body.hide-balances .payslip-item strong {
   filter: blur(7px);
   user-select: none;
 }
+
+/* Accounts screen: a switched-off wallet reads as off */
+.wallet-row--off .row-title { color: var(--ink-3); }
+.wallets-intro { margin: 0 var(--s-4); }
+.accounts-manage { margin-left: auto; margin-right: var(--s-3); }

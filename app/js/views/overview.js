@@ -304,6 +304,8 @@ function openAnchorSheet(acct, { onSaved } = {}) {
           <p id="anchor-error" class="form-error" role="alert" hidden></p>
           <button type="submit" id="anchor-submit" class="btn btn-primary btn-block">Update balance</button>
         </form>
+        <button type="button" id="wallet-hide-btn" class="btn btn-ghost btn-block">Stop tracking ${acct.name}</button>
+        <p class="field-hint">Hides it and its transactions from Home, insights and lists. Nothing is deleted; bring it back from Settings → Accounts.</p>
       </div>
     `,
   );
@@ -316,6 +318,21 @@ function openAnchorSheet(acct, { onSaved } = {}) {
     else sheet.removeAttribute("open");
   };
   sheet.querySelector("#sheet-close")?.addEventListener("click", close);
+
+  sheet.querySelector("#wallet-hide-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const { setWalletShown } = await import("./wallets.js");
+      await setWalletShown(acct, false);
+      close();
+      showToast(`${acct.name} hidden. Bring it back from Settings → Accounts.`);
+      if (typeof onSaved === "function") onSaved();
+    } catch (err) {
+      btn.disabled = false;
+      showToast(err?.message || "Couldn't hide it. Try again.");
+    }
+  });
 
   const form = sheet.querySelector("#anchor-form");
   const errEl = sheet.querySelector("#anchor-error");
@@ -531,6 +548,7 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
     <section class="accounts-section" aria-labelledby="acc-title">
       <div class="accounts-head">
         <h2 id="acc-title" class="card-title">Accounts</h2>
+        <a href="#wallets" class="accounts-see-all accounts-manage">Manage</a>
         ${hasMore
           ? html`
               <button type="button" class="accounts-see-all" data-toggle-accounts aria-expanded="${showAllAccounts}">
