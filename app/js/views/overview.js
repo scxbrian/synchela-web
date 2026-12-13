@@ -13,6 +13,7 @@ import { showToast } from "../components/toast.js";
 import { mountMonthNav, mountPeriodStepper } from "../components/month-nav.js";
 import { providerSlug } from "../lib/animate-number.js";
 import { cachedBills, comingUpCard, loadBills } from "./bills.js";
+import { cachedGoals, goalCard, loadGoals } from "./goals.js";
 
 const ACCOUNT_ICONS = { mpesa: "phone", bank: "bank", cash: "cash", savings: "wallet" };
 const ACCOUNT_TYPE_LABELS = {
@@ -206,6 +207,12 @@ export async function render(outlet, { signal }) {
           if (slot && !signal.aborted) setHTML(slot, comingUpCard(bills));
         })
         .catch(() => {});
+      loadGoals({ signal: ctrl.signal })
+        .then((goals) => {
+          const slot = outlet.querySelector("#goals-slot");
+          if (slot && !signal.aborted) setHTML(slot, goalCard(goals));
+        })
+        .catch(() => {});
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       throw err;
@@ -260,6 +267,11 @@ export async function render(outlet, { signal }) {
 
     if (event.target.closest("[data-go-bills]") && !event.target.closest("a")) {
       location.hash = "#bills";
+      return;
+    }
+
+    if (event.target.closest("[data-go-goals]") && !event.target.closest("a")) {
+      location.hash = "#goals";
       return;
     }
 
@@ -504,11 +516,15 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
                 <strong class="num">${formatKES(selectedAccount.balance_minor)}</strong>
               `
             : html`
-                <span>Total saved (${savingsAccounts.length} ${savingsAccounts.length === 1 ? "account" : "accounts"})</span>
-                <strong class="num">${formatKES(d.total_saved_minor ?? 0, { cents: false })}</strong>
+                <a class="hero-foot-link" href="#goals" title="Savings goals">
+                  <span>Total saved (${savingsAccounts.length} ${savingsAccounts.length === 1 ? "account" : "accounts"})</span>
+                  <strong class="num">${formatKES(d.total_saved_minor ?? 0, { cents: false })}</strong>
+                </a>
               `}
         </div>
       </section>
+
+      <div id="goals-slot">${goalCard(cachedGoals())}</div>
 
       ${accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts })}
 

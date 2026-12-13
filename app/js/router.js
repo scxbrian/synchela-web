@@ -20,6 +20,7 @@ export const routes = {
   settings:   { title: "Settings",                   load: () => import("./views/settings.js") },
   wallets:    { title: "Accounts",                   load: () => import("./views/wallets.js") },
   bills:      { title: "Bills & loans",              load: () => import("./views/bills.js") },
+  goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
   budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
 };
 const DEFAULT_ROUTE = "overview";
