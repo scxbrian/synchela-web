@@ -263,6 +263,47 @@
   gap: 12px;
 }
 
+/* "Forgot password?" sits under the password box, at its right edge. */
+.ref-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+  font-size: 13px;
+}
+
+/* The 6-digit email code: big, spaced digits that are easy to check against the email. */
+.ref-input--code {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ref-input--code::placeholder {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+.ref-inline-link:disabled {
+  color: var(--ink-3);
+  cursor: default;
+  text-decoration: none;
+}
+
+/* The address moves to its own line when it doesn't fit, and only a very long one breaks. */
+.auth-screen-card .auth-legal strong,
+.sheet-body .field-hint strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.auth-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
 .ref-field {
   display: grid;
   gap: 6px;

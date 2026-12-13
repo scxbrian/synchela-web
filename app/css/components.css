@@ -2420,6 +2420,17 @@ body[data-view="onboarding"] .workspace {
   color: var(--neg-ink);
 }
 
+/* An account whose email isn't confirmed yet: a quiet amber note, and the pill that fixes it. */
+.hub-unverified {
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
+#verify-email-btn {
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+}
+
 .hub-switch {
   appearance: none;
   -webkit-appearance: none;

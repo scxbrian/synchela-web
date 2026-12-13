@@ -1,9 +1,12 @@
 import { html, setHTML } from "../lib/dom.js";
-import { signIn, signUp } from "../api/auth.js";
+import { requestPasswordReset, resetPassword, sendEmailCode, signIn, signUp, verifyEmail } from "../api/auth.js";
 import { setState } from "../state.js";
 import { showToast } from "../components/toast.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
+import { RESEND_SECONDS, cleanCode, codeField, isEmail, startResendCountdown } from "../components/email-code.js";
 import { renderIntro } from "./onboarding.js";
+
+const MIN_PASSWORD = 12;
 
 export function failureMessage(err) {
   if (err?.code === "network") return "Can't reach the server. Check your connection and try again.";
@@ -41,11 +44,300 @@ function triggerOAuth(provider) {
 
 export function render(outlet) {
   const brand = appName();
-  let stage = "landing"; // "landing" | "intro" | "auth"
+  let stage = "landing"; // "landing" | "intro" | "auth" | "forgot" | "reset" | "verify"
   let authMode = "signup"; // "signup" | "signin"
   let errorMessage = "";
+  let resetEmail = ""; // the address a reset code went to
+  let resendAt = 0; // when a new code may be asked for (Date.now() ms)
+  let pendingUser = null; // signed up but not verified yet; entered on "Verify" or "Do it later"
+
+  function errorBlock() {
+    return html`<p id="auth-error" class="form-error" role="alert" ${errorMessage ? "" : "hidden"}>${errorMessage}</p>`;
+  }
+
+  function showError(message) {
+    errorMessage = message;
+    const el = outlet.querySelector("#auth-error");
+    if (el) {
+      el.textContent = message;
+      el.hidden = !message;
+    }
+  }
+
+  function drawForgot() {
+    setHTML(
+      outlet,
+      html`
+        <div class="welcome-screen">
+          <div class="welcome-card auth-screen-card">
+            <div class="auth-topbar">
+              <button type="button" id="auth-back-btn" class="icon-back-btn" aria-label="Back">←</button>
+            </div>
+            <div class="auth-hero">
+              <h1 class="auth-heading">Reset password</h1>
+              <p class="auth-legal">Enter your account's email and we'll send a code to set a new password.</p>
+            </div>
+            ${errorBlock()}
+            <form id="forgot-form" class="auth-ref-form" novalidate>
+              <label class="ref-field">
+                <span>Email</span>
+                <input
+                  class="ref-input"
+                  name="email"
+                  type="email"
+                  autocomplete="username"
+                  inputmode="email"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="you@example.com"
+                  value="${resetEmail}"
+                  required
+                />
+              </label>
+              <button type="submit" id="forgot-submit" class="ref-primary-btn">Send code</button>
+            </form>
+          </div>
+        </div>
+      `,
+    );
+
+    outlet.querySelector("#auth-back-btn")?.addEventListener("click", () => {
+      errorMessage = "";
+      stage = "auth";
+      authMode = "signin";
+      draw();
+    });
+
+    const form = outlet.querySelector("#forgot-form");
+    form.addEventListener("input", () => showError(""));
+    form.elements.email.focus();
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = form.elements.email.value.trim();
+      if (!isEmail(email)) {
+        showError("Enter the email address you signed up with.");
+        return;
+      }
+      const btn = outlet.querySelector("#forgot-submit");
+      btn.disabled = true;
+      btn.textContent = "Sending…";
+      try {
+        await requestPasswordReset(email);
+        resetEmail = email;
+        resendAt = Date.now() + RESEND_SECONDS * 1000;
+        errorMessage = "";
+        stage = "reset";
+        draw();
+        showToast(`If ${email} has an account, a code is on its way.`);
+      } catch (err) {
+        showError(failureMessage(err));
+        btn.disabled = false;
+        btn.textContent = "Send code";
+      }
+    });
+  }
+
+  function drawReset() {
+    setHTML(
+      outlet,
+      html`
+        <div class="welcome-screen">
+          <div class="welcome-card auth-screen-card">
+            <div class="auth-topbar">
+              <button type="button" id="auth-back-btn" class="icon-back-btn" aria-label="Back">←</button>
+            </div>
+            <div class="auth-hero">
+              <h1 class="auth-heading">Check your email</h1>
+              <p class="auth-legal">
+                If <strong>${resetEmail}</strong> has a ${brand} account, we sent it a 6-digit code. Enter it with
+                your new password. You'll be signed out everywhere else.
+              </p>
+            </div>
+            ${errorBlock()}
+            <form id="reset-form" class="auth-ref-form" novalidate>
+              ${codeField()}
+              <label class="ref-field">
+                <span>New password</span>
+                <input
+                  class="ref-input"
+                  name="new_password"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="At least ${MIN_PASSWORD} characters"
+                  required
+                />
+              </label>
+              <label class="ref-field">
+                <span>Confirm new password</span>
+                <input
+                  class="ref-input"
+                  name="confirm_password"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="Type it again"
+                  required
+                />
+                <span id="pw-match" class="field-hint" aria-live="polite"></span>
+              </label>
+              <button type="submit" id="reset-submit" class="ref-primary-btn">Set new password</button>
+            </form>
+            <p class="ref-privacy-note">
+              No email?
+              <button type="button" id="resend-btn" class="ref-inline-link">Send a new code</button>
+              · Check spam too. Codes expire after 15 minutes.
+            </p>
+          </div>
+        </div>
+      `,
+    );
+
+    const form = outlet.querySelector("#reset-form");
+    form.addEventListener("input", () => showError(""));
+    const matchHint = outlet.querySelector("#pw-match");
+    const resendBtn = outlet.querySelector("#resend-btn");
+    startResendCountdown(resendBtn, resendAt);
+    form.elements.code.focus();
+
+    outlet.querySelector("#auth-back-btn")?.addEventListener("click", () => {
+      errorMessage = "";
+      stage = "forgot";
+      draw();
+    });
+
+    const updateMatch = () => {
+      const a = form.elements.new_password.value;
+      const b = form.elements.confirm_password.value;
+      matchHint.textContent = b ? (a === b ? "Passwords match" : "Passwords don't match yet") : "";
+    };
+    form.elements.new_password.addEventListener("input", updateMatch);
+    form.elements.confirm_password.addEventListener("input", updateMatch);
+
+    resendBtn.addEventListener("click", async () => {
+      resendBtn.disabled = true;
+      try {
+        await requestPasswordReset(resetEmail);
+        resendAt = Date.now() + RESEND_SECONDS * 1000;
+        startResendCountdown(resendBtn, resendAt);
+        showToast(`If ${resetEmail} has an account, a new code is on its way.`);
+      } catch (err) {
+        resendBtn.disabled = false;
+        showError(failureMessage(err));
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const code = cleanCode(form.elements.code.value);
+      const password = form.elements.new_password.value;
+      if (code.length !== 6) return showError("Enter the 6-digit code from the email.");
+      if (password.length < MIN_PASSWORD) return showError(`Use at least ${MIN_PASSWORD} characters for your password.`);
+      if (password !== form.elements.confirm_password.value) return showError("The two passwords don't match.");
+
+      const btn = outlet.querySelector("#reset-submit");
+      btn.disabled = true;
+      btn.textContent = "Changing password…";
+      try {
+        await resetPassword(resetEmail, code, password);
+      } catch (err) {
+        showError(failureMessage(err));
+        btn.disabled = false;
+        btn.textContent = "Set new password";
+        return;
+      }
+      // The reset signed this person out everywhere; sign them back in here with the new one.
+      try {
+        const user = await signIn(resetEmail, password);
+        showToast("Password changed. You're signed in.");
+        setState({ user });
+      } catch {
+        errorMessage = "";
+        stage = "auth";
+        authMode = "signin";
+        draw();
+        showToast("Password changed. Log in with your new password.");
+      }
+    });
+  }
+
+  function drawVerify() {
+    const email = pendingUser?.email || "";
+    setHTML(
+      outlet,
+      html`
+        <div class="welcome-screen">
+          <div class="welcome-card auth-screen-card">
+            <div class="auth-hero">
+              <h1 class="auth-heading">Check your email</h1>
+              <p class="auth-legal">
+                Enter the 6-digit code we sent to <strong>${email}</strong>. It proves the address is yours, so
+                nobody else can claim your account.
+              </p>
+            </div>
+            ${errorBlock()}
+            <form id="verify-form" class="auth-ref-form" novalidate>
+              ${codeField()}
+              <button type="submit" id="verify-submit" class="ref-primary-btn">Verify email</button>
+            </form>
+            <button type="button" id="verify-later" class="btn btn-soft btn-block entry-pill-btn">Do it later</button>
+            <p class="ref-privacy-note">
+              Didn't get it?
+              <button type="button" id="resend-btn" class="ref-inline-link">Send a new code</button>
+              · Check your spam folder too. Codes expire after 15 minutes.
+            </p>
+          </div>
+        </div>
+      `,
+    );
+
+    const form = outlet.querySelector("#verify-form");
+    form.addEventListener("input", () => showError(""));
+    const resendBtn = outlet.querySelector("#resend-btn");
+    startResendCountdown(resendBtn, resendAt);
+    form.elements.code.focus();
+
+    outlet.querySelector("#verify-later")?.addEventListener("click", () => setState({ user: pendingUser }));
+
+    resendBtn.addEventListener("click", async () => {
+      resendBtn.disabled = true;
+      try {
+        const res = await sendEmailCode();
+        if (res?.already_verified) {
+          setState({ user: { ...pendingUser, email_verified: true } });
+          return;
+        }
+        resendAt = Date.now() + RESEND_SECONDS * 1000;
+        startResendCountdown(resendBtn, resendAt);
+        showToast(`Code sent to ${email}.`);
+      } catch (err) {
+        resendBtn.disabled = false;
+        showError(failureMessage(err));
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const code = cleanCode(form.elements.code.value);
+      if (code.length !== 6) return showError("Enter the 6-digit code from the email.");
+      const btn = outlet.querySelector("#verify-submit");
+      btn.disabled = true;
+      btn.textContent = "Checking…";
+      try {
+        const user = await verifyEmail(code);
+        showToast("Email verified.");
+        setState({ user });
+      } catch (err) {
+        showError(failureMessage(err));
+        btn.disabled = false;
+        btn.textContent = "Verify email";
+      }
+    });
+  }
 
   function draw() {
+    if (stage === "forgot") return drawForgot();
+    if (stage === "reset") return drawReset();
+    if (stage === "verify") return drawVerify();
+
     if (stage === "landing") {
       setHTML(
         outlet,
@@ -240,6 +532,16 @@ export function render(outlet) {
 
               ${
                 isSignUp
+                  ? ""
+                  : html`
+                      <div class="ref-forgot-row">
+                        <button type="button" id="forgot-link" class="ref-inline-link">Forgot password?</button>
+                      </div>
+                    `
+              }
+
+              ${
+                isSignUp
                   ? html`
                       <label class="ref-consent-row">
                         <input type="checkbox" id="legal-consent" name="legal_consent" required />
@@ -315,6 +617,13 @@ export function render(outlet) {
     };
     outlet.querySelector("#mode-switch-top")?.addEventListener("click", toggleAuthMode);
     outlet.querySelector("#auth-switch-inline")?.addEventListener("click", toggleAuthMode);
+
+    outlet.querySelector("#forgot-link")?.addEventListener("click", () => {
+      resetEmail = form.elements.email.value.trim() || resetEmail; // carry over what was typed
+      errorMessage = "";
+      stage = "forgot";
+      draw();
+    });
 
     outlet.querySelectorAll("[data-legal]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
@@ -398,6 +707,15 @@ export function render(outlet) {
           } catch {
             /* ignore storage restrictions */
           }
+        }
+        if (isSignUp && user && user.email_verified === false) {
+          // Sign-up already emailed a code; ask for it now, with "Do it later" as the way past.
+          pendingUser = user;
+          resendAt = Date.now() + RESEND_SECONDS * 1000;
+          errorMessage = "";
+          stage = "verify";
+          draw();
+          return;
         }
         setState({ user });
       } catch (err) {

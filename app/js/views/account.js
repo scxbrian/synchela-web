@@ -3,6 +3,8 @@ import { api } from "../api/client.js";
 import { handleSignOut } from "../main.js";
 import { showToast } from "../components/toast.js";
 import { planState, planSummaryLine, pricesLine } from "../lib/plan.js";
+import { sendEmailCode, verifyEmail } from "../api/auth.js";
+import { RESEND_SECONDS, cleanCode, startResendCountdown } from "../components/email-code.js";
 
 const AVATAR_PREFIX = "synchela_avatar_";
 
@@ -216,6 +218,109 @@ function openPasswordSheet() {
   sheet.showModal();
 }
 
+// Sends a code as it opens (the person asked to verify), then takes the 6 digits.
+function openVerifySheet(user, onVerified) {
+  const sheet = document.getElementById("sheet");
+  if (!sheet) return;
+
+  sheet.innerHTML = `
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 class="sheet-title">Verify email</h2>
+        <button type="button" class="sheet-close" data-close>Close</button>
+      </div>
+      <p class="field-hint">
+        Enter the 6-digit code we sent to <strong>${esc(user?.email || "your email")}</strong>. It proves the
+        address is yours, so nobody else can claim your account.
+      </p>
+      <form id="verify-email-form" class="stack form-stack--mt4">
+        <div id="verify-error" class="form-error" hidden></div>
+        <p id="verify-note" class="auth-note" hidden></p>
+        <label class="field">
+          <span>6-digit code</span>
+          <input class="input ref-input--code" type="text" name="code" inputmode="numeric"
+                 autocomplete="one-time-code" maxlength="7" placeholder="6 digits" required>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" disabled>Sending a code…</button>
+        <p class="field-hint">
+          Didn't get it? <button type="button" id="verify-resend" class="ref-inline-link" disabled>Send a new code</button>
+          · Check your spam folder too. Codes expire after 15 minutes.
+        </p>
+      </form>
+    </div>
+  `;
+
+  const form = sheet.querySelector("#verify-email-form");
+  const errEl = sheet.querySelector("#verify-error");
+  const submit = form.querySelector("button[type='submit']");
+  const resend = sheet.querySelector("#verify-resend");
+  const noteEl = sheet.querySelector("#verify-note");
+  const showError = (message) => {
+    errEl.textContent = message;
+    errEl.hidden = !message;
+    if (message) noteEl.hidden = true;
+  };
+  const showNote = (message) => {
+    noteEl.textContent = message;
+    noteEl.hidden = !message;
+  };
+
+  async function send() {
+    showError("");
+    resend.disabled = true;
+    try {
+      const res = await sendEmailCode();
+      if (res?.already_verified) {
+        setState({ user: { ...getState().user, email_verified: true } });
+        showToast("Your email is already verified.");
+        sheet.close();
+        onVerified?.();
+        return;
+      }
+      startResendCountdown(resend, Date.now() + RESEND_SECONDS * 1000);
+    } catch (err) {
+      // A 4xx here is "a code went out under a minute ago": the earlier code still works, and
+      // asking again right away would only be refused again.
+      if (err?.status >= 400 && err?.status < 500) {
+        showNote(err.message);
+        startResendCountdown(resend, Date.now() + RESEND_SECONDS * 1000);
+      } else {
+        showError(err?.message || "Could not send a code. Try again in a minute.");
+        resend.disabled = false;
+      }
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Verify email";
+    }
+  }
+
+  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  resend.addEventListener("click", send);
+  form.addEventListener("input", () => showError(""));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = cleanCode(form.code.value);
+    if (code.length !== 6) return showError("Enter the 6-digit code from the email.");
+    submit.disabled = true;
+    submit.textContent = "Checking…";
+    try {
+      const fresh = await verifyEmail(code);
+      setState({ user: fresh });
+      showToast("Email verified.");
+      sheet.close();
+      onVerified?.();
+    } catch (err) {
+      showError(err?.message || "Could not check the code. Try again.");
+      submit.disabled = false;
+      submit.textContent = "Verify email";
+    }
+  });
+
+  sheet.showModal();
+  form.code.focus();
+  send();
+}
+
 function openDeleteAccountSheet(user) {
   const sheet = document.getElementById("sheet");
   if (!sheet) return;
@@ -323,6 +428,7 @@ export async function renderAccount(target) {
           <div class="row-main">
             <div class="hub-name" id="hub-display-name">${esc(fullName)}</div>
             <div class="row-meta">${esc(user.email || "Signed in")}</div>
+            ${user.email_verified === false ? `<div class="row-meta hub-unverified">Email not verified</div>` : ""}
           </div>
 
           <button type="button" id="edit-name-btn" class="btn btn-soft btn--compact-sm">
@@ -331,6 +437,7 @@ export async function renderAccount(target) {
         </div>
 
         <div class="hub-avatar-actions">
+          ${user.email_verified === false ? `<button type="button" id="verify-email-btn" class="hub-pill-action">Verify email</button>` : ""}
           <label for="avatar-file-input" class="hub-pill-action">Change photo</label>
           <button type="button" id="remove-avatar-btn" class="hub-pill-action hub-pill-action--danger" ${hasPhoto ? "" : "hidden"}>
             Remove photo
@@ -481,6 +588,10 @@ export async function renderAccount(target) {
     removeBtn.hidden = true;
     showToast("Profile picture removed.");
     api.patch("/auth/me", { avatar_url: null }).catch(() => {});
+  });
+
+  root.querySelector("#verify-email-btn")?.addEventListener("click", () => {
+    openVerifySheet(getState().user, () => renderAccount(root));
   });
 
   root.querySelector("#edit-name-btn")?.addEventListener("click", () => {
