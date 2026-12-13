@@ -143,8 +143,8 @@ Locally: `npx wrangler dev` serves the whole site, API proxy included, on http:/
 **New APK:** put it in `downloads/`, change line 1 of `_redirects` to its file name, push.
 The public link `/download/android` never changes. Files must stay under 25 MiB.
 
-`functions/` is the older Pages version of the API proxy, kept only while `synchela.pages.dev`
-is still in use. `synchela-api` must list the site's origin in `APP_ORIGINS` and `CORS_ORIGINS`.
+`synchela-api` must list the site's origin in `APP_ORIGINS` and `CORS_ORIGINS`. (The old
+`synchela.pages.dev` site and its `functions/` API proxy were retired on 13 Dec 2026.)
 
 ## Testing checklist
 

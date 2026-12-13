@@ -15,6 +15,7 @@ function usageRows(plan) {
     ["Statement imports this month", plan.limits?.statements],
     ["Auto-categorisation rules", plan.limits?.rules],
     ["Budgeted categories", plan.limits?.budgets],
+    ["Tracked bills", plan.limits?.bills],
   ];
   return rows
     .filter(([, u]) => u)

@@ -8,7 +8,7 @@ const LEGAL_DOCS = {
       <p>
         Welcome to <strong>SyncHela</strong> (“SyncHela,” “we,” “our,” or “us”), a personal finance tracking and ledger
         management platform operated by <strong>SCX Labs</strong>, based in Eldoret, Kenya. By accessing or using the
-        SyncHela web application (<code>synchela.pages.dev</code>), mobile applications, or related APIs (collectively,
+        SyncHela web application (<code>synchela.scxlabs.co.ke</code>), mobile applications, or related APIs (collectively,
         the “Service”), you agree to be bound by these Terms of Service (“Terms”).
       </p>
 

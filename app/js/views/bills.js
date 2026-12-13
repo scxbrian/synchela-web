@@ -1,0 +1,375 @@
+// Bills: recurring payments (rent, KPLC, DSTV, Netflix, a chama) and what's due next.
+// The server spots payees paid at a steady interval and suggests them; nothing is tracked
+// until the person taps Track. Free tracks 3, Pro any number (a 402 opens the plan sheet).
+// Payments are recognised by payee name, so a new SMS for the payee counts automatically.
+// Reminders (the day before) come from the Android app; the web shows what's coming.
+import { api, isAbort } from "../api/client.js";
+import { html, setHTML } from "../lib/dom.js";
+import { formatKES, parseKES } from "../lib/money.js";
+import { formatDay, todayISO } from "../lib/dates.js";
+import { categoryTile } from "../lib/category-badge.js";
+import { icon } from "../components/icon.js";
+import { notice, errorNotice } from "../components/notice.js";
+import { showToast } from "../components/toast.js";
+
+export const CADENCES = [
+  ["weekly", "Weekly"],
+  ["monthly", "Monthly"],
+  ["quarterly", "Every 3 months"],
+  ["yearly", "Yearly"],
+];
+const cadenceLabel = (c) => (CADENCES.find(([v]) => v === c) || [c, c])[1];
+
+let cached = null; // the last GET /bills, so Home can draw its card at once
+
+/** "Due tomorrow", "Overdue 2 days", "Due 5 Jan". */
+export function dueText(bill) {
+  const n = Number(bill.days_until);
+  if (n < 0) return `Overdue ${-n} ${n === -1 ? "day" : "days"}`;
+  if (n === 0) return "Due today";
+  if (n === 1) return "Due tomorrow";
+  if (n <= 7) return `Due in ${n} days`;
+  return `Due ${formatDay(bill.next_due)}`;
+}
+
+export async function loadBills({ signal } = {}) {
+  cached = await api.get("/bills", { signal });
+  return cached;
+}
+
+export function cachedBills() {
+  return cached;
+}
+
+function billRow(b, { interactive = true } = {}) {
+  const tone = b.status === "overdue" ? "neg" : b.status === "due_soon" ? "warn" : "";
+  return html`
+    <li class="row${interactive ? " row--interactive" : ""}" ${interactive ? html`data-bill-id="${b.id}" tabindex="0" role="button"` : ""}>
+      ${categoryTile(b.name, "expense")}
+      <div class="row-main">
+        <span class="row-title">${b.name}</span>
+        <span class="row-meta bill-due" data-tone="${tone}">${dueText(b)} · ${cadenceLabel(b.cadence)}</span>
+      </div>
+      <span class="amount num">${formatKES(b.amount_minor, { cents: false })}</span>
+    </li>
+  `;
+}
+
+/** Home's "Coming up" card: the next three bills, or a nudge to review suggestions. */
+export function comingUpCard(data) {
+  if (!data) return "";
+  const bills = data.bills || [];
+  const suggested = (data.suggestions || []).length;
+  if (!bills.length && !suggested) return "";
+  if (!bills.length) {
+    return html`
+      <a class="card bills-nudge" href="#bills">
+        <span class="tile tile--circle" data-cat-tone="amber">${icon("repeat")}</span>
+        <span class="row-main">
+          <span class="row-title">SyncHela spotted ${suggested} recurring ${suggested === 1 ? "payment" : "payments"}</span>
+          <span class="row-meta">Track your bills and get a reminder before each one.</span>
+        </span>
+        ${icon("chevron-right")}
+      </a>
+    `;
+  }
+  return html`
+    <section class="card coming-up" aria-labelledby="coming-up-title" data-go-bills>
+      <div class="card-head">
+        <h2 id="coming-up-title" class="card-title">Coming up</h2>
+        <a class="card-link" href="#bills">All bills${suggested ? html` <span class="count-dot">${suggested}</span>` : ""}</a>
+      </div>
+      <ul class="rows">${bills.slice(0, 3).map((b) => billRow(b, { interactive: false }))}</ul>
+    </section>
+  `;
+}
+
+// ---------------------------------------------------------------- sheets
+function sheetEl() {
+  return document.getElementById("sheet");
+}
+
+function billForm(b = {}) {
+  return html`
+    <p id="bill-err" class="form-error" role="alert" hidden></p>
+    <label class="field">
+      <span>Name</span>
+      <input class="input" name="name" type="text" maxlength="80" value="${b.name || ""}"
+        placeholder="e.g. Rent, KPLC, DSTV, Netflix" required>
+    </label>
+    <label class="field">
+      <span>Usual amount (KES)</span>
+      <input class="input num" name="amount" type="text" inputmode="decimal"
+        value="${b.amount_minor != null ? String(Math.round(b.amount_minor / 100)) : ""}" placeholder="0" required>
+    </label>
+    <label class="field">
+      <span>How often</span>
+      <select class="input" name="cadence">
+        ${CADENCES.map(([v, label]) => html`<option value="${v}" ${v === (b.cadence || "monthly") ? "selected" : ""}>${label}</option>`)}
+      </select>
+    </label>
+    <label class="field">
+      <span>Next due</span>
+      <input class="input" name="next_due" type="date" value="${b.next_due || todayISO()}" required>
+    </label>
+  `;
+}
+
+function readForm(form, err) {
+  const name = form.name.value.trim();
+  const amount = parseKES(form.amount.value);
+  const fail = (msg) => {
+    err.textContent = msg;
+    err.hidden = false;
+    return null;
+  };
+  if (!name) return fail("Give the bill a name.");
+  if (amount == null || amount < 0) return fail("Enter the usual amount in KES.");
+  if (!form.next_due.value) return fail("Pick the next due date.");
+  return { name, amount_minor: amount, cadence: form.cadence.value, next_due: form.next_due.value };
+}
+
+function openAddSheet(onDone) {
+  const sheet = sheetEl();
+  if (!sheet) return;
+  setHTML(
+    sheet,
+    html`
+      <div class="sheet-body">
+        <div class="sheet-head">
+          <h2 class="sheet-title">Add a bill</h2>
+          <button type="button" class="sheet-close" data-close>Close</button>
+        </div>
+        <form id="bill-add-form" class="stack form-stack--mt4" novalidate>
+          ${billForm()}
+          <p class="field-hint">Use the payee's name as it shows on your M-Pesa or bank messages, so payments are recognised.</p>
+          <button type="submit" class="btn btn-primary btn-block">Add bill</button>
+        </form>
+      </div>
+    `,
+  );
+  const form = sheet.querySelector("#bill-add-form");
+  const err = sheet.querySelector("#bill-err");
+  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  form.addEventListener("input", () => { err.hidden = true; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = readForm(form, err);
+    if (!body) return;
+    const btn = form.querySelector("button[type=submit]");
+    btn.disabled = true;
+    try {
+      await api.post("/bills", body);
+      sheet.close();
+      showToast(`${body.name} added.`);
+      onDone?.();
+    } catch (error) {
+      if (error?.status === 402) sheet.close();
+      err.textContent = error?.message || "Could not add the bill.";
+      err.hidden = false;
+      btn.disabled = false;
+    }
+  });
+  sheet.showModal();
+  form.name.focus();
+}
+
+async function openBillSheet(id, onDone) {
+  const sheet = sheetEl();
+  if (!sheet) return;
+  let bill;
+  try {
+    bill = (await api.get(`/bills/${encodeURIComponent(id)}`)).bill;
+  } catch (error) {
+    showToast(error?.message || "Couldn't open that bill.");
+    return;
+  }
+  setHTML(
+    sheet,
+    html`
+      <div class="sheet-body">
+        <div class="sheet-head">
+          <h2 class="sheet-title">${bill.name}</h2>
+          <button type="button" class="sheet-close" data-close>Close</button>
+        </div>
+        <p class="field-hint">
+          ${dueText(bill)}${bill.last_paid_on ? ` · last paid ${formatDay(bill.last_paid_on)} (${formatKES(bill.last_amount_minor, { cents: false })})` : " · no payment seen yet"}
+        </p>
+        <form id="bill-edit-form" class="stack form-stack--mt4" novalidate>
+          ${billForm(bill)}
+          <label class="hub-row hub-row--pointer bill-remind">
+            <span class="row-main">
+              <span class="row-title">Remind me the day before</span>
+              <span class="row-meta">On the Android app</span>
+            </span>
+            <input type="checkbox" class="hub-switch" name="remind" ${bill.remind ? "checked" : ""}>
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">Save</button>
+        </form>
+        ${bill.payments?.length
+          ? html`
+              <h3 class="eyebrow bill-payments-title">Payments</h3>
+              <ul class="rows">
+                ${bill.payments.map((p) => html`
+                  <li class="row">
+                    <div class="row-main"><span class="row-title">${formatDay(p.on)}</span></div>
+                    <span class="amount num">${formatKES(p.amount_minor, { cents: false })}</span>
+                  </li>
+                `)}
+              </ul>
+            `
+          : ""}
+        <button type="button" id="bill-stop-btn" class="btn btn-soft btn-block">Stop tracking ${bill.name}</button>
+      </div>
+    `,
+  );
+  const form = sheet.querySelector("#bill-edit-form");
+  const err = sheet.querySelector("#bill-err");
+  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  form.addEventListener("input", () => { err.hidden = true; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = readForm(form, err);
+    if (!body) return;
+    body.remind = form.remind.checked;
+    const btn = form.querySelector("button[type=submit]");
+    btn.disabled = true;
+    try {
+      await api.patch(`/bills/${encodeURIComponent(bill.id)}`, body);
+      sheet.close();
+      showToast("Saved.");
+      onDone?.();
+    } catch (error) {
+      err.textContent = error?.message || "Could not save.";
+      err.hidden = false;
+      btn.disabled = false;
+    }
+  });
+  sheet.querySelector("#bill-stop-btn")?.addEventListener("click", async () => {
+    if (!confirm(`Stop tracking ${bill.name}? It won't be suggested again. Its payments stay in your ledger.`)) return;
+    try {
+      await api.del(`/bills/${encodeURIComponent(bill.id)}`);
+      sheet.close();
+      showToast(`${bill.name} is no longer tracked.`);
+      onDone?.();
+    } catch (error) {
+      showToast(error?.message || "Couldn't stop tracking it.");
+    }
+  });
+  sheet.showModal();
+}
+
+// ---------------------------------------------------------------- the screen
+export async function render(outlet, { signal }) {
+  setHTML(outlet, html`<div class="stack" aria-hidden="true"><div class="skeleton skeleton--card"></div></div>`);
+  let data;
+  try {
+    data = await loadBills({ signal });
+  } catch (error) {
+    if (isAbort(error)) return;
+    setHTML(outlet, errorNotice(error));
+    return;
+  }
+  const reload = () => render(outlet, { signal });
+  const { bills = [], suggestions = [], usage = {} } = data;
+
+  setHTML(
+    outlet,
+    html`
+      <div class="stack stack--gap4">
+        ${bills.length
+          ? html`
+              <section class="card bills-summary" aria-label="Bills total">
+                <div>
+                  <span class="eyebrow">About a month</span>
+                  <strong class="num">${formatKES(data.monthly_total_minor, { cents: false })}</strong>
+                </div>
+                <div>
+                  <span class="eyebrow">Next 30 days</span>
+                  <strong class="num">${formatKES(data.next_30_days_minor, { cents: false })}</strong>
+                </div>
+              </section>
+              <section class="card" aria-labelledby="bills-title">
+                <div class="card-head"><h2 id="bills-title" class="card-title">Your bills</h2></div>
+                <ul class="rows">${bills.map((b) => billRow(b))}</ul>
+              </section>
+            `
+          : notice({
+              title: "No bills tracked yet",
+              body: suggestions.length
+                ? "SyncHela found payments that repeat. Track the ones that are bills and you'll see what's due next."
+                : "Add rent, KPLC, DSTV, a chama or any payment that repeats, and see what's due next.",
+            })}
+
+        ${suggestions.length
+          ? html`
+              <section class="card" aria-labelledby="suggested-title">
+                <div class="card-head">
+                  <h2 id="suggested-title" class="card-title">Spotted in your payments</h2>
+                </div>
+                <ul class="rows">
+                  ${suggestions.map((s) => html`
+                    <li class="row bill-suggestion" data-key="${s.match_key}">
+                      ${categoryTile(s.name, "expense")}
+                      <div class="row-main">
+                        <span class="row-title">${s.name}</span>
+                        <span class="row-meta">${cadenceLabel(s.cadence)} · ${formatKES(s.amount_minor, { cents: false })} · paid ${s.payments} times</span>
+                        <span class="bill-suggestion-actions">
+                          <button type="button" class="btn btn-primary btn-sm" data-track="${s.match_key}">Track</button>
+                          <button type="button" class="btn btn-soft btn-sm" data-dismiss="${s.match_key}">Not a bill</button>
+                        </span>
+                      </div>
+                    </li>
+                  `)}
+                </ul>
+              </section>
+            `
+          : ""}
+
+        <button type="button" id="bill-add-btn" class="btn btn-primary btn-block">${icon("plus")} Add a bill</button>
+        <p class="field-hint">
+          ${usage.unlimited
+            ? "Reminders arrive on the Android app the day before each bill."
+            : `${usage.used ?? bills.length} of ${usage.limit ?? 3} free bills tracked. Pro tracks any number. Reminders arrive on the Android app the day before each bill.`}
+        </p>
+      </div>
+    `,
+  );
+
+  outlet.querySelector("#bill-add-btn")?.addEventListener("click", () => openAddSheet(reload));
+  outlet.querySelectorAll("[data-bill-id]").forEach((row) => {
+    const open = () => openBillSheet(row.dataset.billId, reload);
+    row.addEventListener("click", open);
+    row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  });
+  outlet.querySelectorAll("[data-track]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const s = suggestions.find((x) => x.match_key === btn.dataset.track);
+      btn.disabled = true;
+      try {
+        await api.post("/bills", {
+          name: s.name, cadence: s.cadence, amount_minor: s.amount_minor, next_due: s.next_due, match_key: s.match_key,
+        });
+        showToast(`Tracking ${s.name}. Next due ${formatDay(s.next_due)}.`);
+        reload();
+      } catch (error) {
+        btn.disabled = false;
+        if (error?.status !== 402) showToast(error?.message || "Couldn't track it.");
+      }
+    });
+  });
+  outlet.querySelectorAll("[data-dismiss]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const s = suggestions.find((x) => x.match_key === btn.dataset.dismiss);
+      btn.disabled = true;
+      try {
+        await api.post("/bills/dismiss", { match_key: s.match_key, name: s.name });
+        showToast(`${s.name} won't be suggested again.`);
+        reload();
+      } catch (error) {
+        btn.disabled = false;
+        showToast(error?.message || "Couldn't do that.");
+      }
+    });
+  });
+}

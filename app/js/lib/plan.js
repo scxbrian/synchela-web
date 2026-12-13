@@ -37,6 +37,7 @@ export const FEATURE_TABLE = [
   { label: "Statement imports", free: "3 / month", pro: "Unlimited" },
   { label: "Auto-categorisation rules", free: "10", pro: "Unlimited" },
   { label: "Budgets", free: "3 categories", pro: "Unlimited + alerts" },
+  { label: "Bills & reminders", free: "3 bills", pro: "Unlimited" },
   { label: "Insights & health scores", free: "This month", pro: "Any period" },
   { label: "Salary & PAYE calculator", free: "—", pro: "✓" },
   { label: "Balance reconciliation", free: "—", pro: "✓" },

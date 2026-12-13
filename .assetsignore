@@ -4,7 +4,6 @@
 .wrangler
 node_modules
 worker
-functions
 tests
 docs
 README.md

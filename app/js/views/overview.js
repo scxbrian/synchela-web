@@ -12,6 +12,7 @@ import { openTxDetailSheet } from "../components/tx-detail-sheet.js";
 import { showToast } from "../components/toast.js";
 import { mountMonthNav, mountPeriodStepper } from "../components/month-nav.js";
 import { providerSlug } from "../lib/animate-number.js";
+import { cachedBills, comingUpCard, loadBills } from "./bills.js";
 
 const ACCOUNT_ICONS = { mpesa: "phone", bank: "bank", cash: "cash", savings: "wallet" };
 const ACCOUNT_TYPE_LABELS = {
@@ -195,6 +196,13 @@ export async function render(outlet, { signal }) {
 
       draw({ animate });
       window.dispatchEvent(new Event("reconcile:updated"));
+      // Bills load after Home has drawn, so a slow bills read never holds Home up.
+      loadBills({ signal: ctrl.signal })
+        .then((bills) => {
+          const slot = outlet.querySelector("#bills-slot");
+          if (slot && !signal.aborted) setHTML(slot, comingUpCard(bills));
+        })
+        .catch(() => {});
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       throw err;
@@ -244,6 +252,11 @@ export async function render(outlet, { signal }) {
     if (event.target.closest("[data-toggle-accounts]")) {
       showAllAccounts = !showAllAccounts;
       draw();
+      return;
+    }
+
+    if (event.target.closest("[data-go-bills]") && !event.target.closest("a")) {
+      location.hash = "#bills";
       return;
     }
 
@@ -495,6 +508,8 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
       </section>
 
       ${accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts })}
+
+      <div id="bills-slot">${comingUpCard(cachedBills())}</div>
 
       <div class="overview-period-row">
         <div id="overview-period-granularity"></div>

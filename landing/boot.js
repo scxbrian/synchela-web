@@ -1,6 +1,6 @@
 // Runs before the landing page paints (a plain script in <head>, CSP-safe).
 //
-// 1. Old links into the app (synchela.pages.dev/#login, /#overview ...) land on "/" with a
+// 1. Old links into the app (/#login, /#overview ..., from before the app moved to /app/) land on "/" with a
 //    hash: send them on to the same screen under /app/.
 // 2. Someone already signed in on this browser skips the landing page and goes to the app.
 //    The web app sets "synchela:signed-in"; "/?stay" shows the landing page anyway.
