@@ -509,14 +509,14 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
 
       ${accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts })}
 
-      <div id="bills-slot">${comingUpCard(cachedBills())}</div>
-
       <div class="overview-period-row">
         <div id="overview-period-granularity"></div>
         <div id="overview-period-stepper"></div>
       </div>
 
       ${payrollPillsRow(d.payroll)}
+
+      <div id="bills-slot">${comingUpCard(cachedBills())}</div>
 
       <section class="summary-grid" aria-label="This period">
         ${statCard({
@@ -555,8 +555,8 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
     return notice({ title: "No accounts yet", body: "Accounts appear here as your transactions come in." });
   }
 
-  const hasMore = accounts.length > 4;
-  const visible = showAllAccounts ? accounts : accounts.slice(0, 4);
+  const hasMore = accounts.length > 2;
+  const visible = showAllAccounts ? accounts : accounts.slice(0, 2);
   const selectedId = selectedAccount ? String(selectedAccount.id) : null;
 
   return html`

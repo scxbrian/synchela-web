@@ -42,25 +42,29 @@ export function cachedBills() {
 }
 
 function billRow(b, { interactive = true } = {}) {
-  const tone = b.status === "overdue" ? "neg" : b.status === "due_soon" ? "warn" : "";
+  const paid = b.status === "paid";
+  const tone = b.status === "overdue" ? "neg" : b.status === "due_soon" ? "warn" : paid ? "pos" : "";
+  const when = paid ? `Paid ${formatDay(b.last_paid_on)} · next ${formatDay(b.next_due)}` : dueText(b);
   return html`
     <li class="row${interactive ? " row--interactive" : ""}" ${interactive ? html`data-bill-id="${b.id}" tabindex="0" role="button"` : ""}>
       ${categoryTile(b.name, "expense")}
       <div class="row-main">
         <span class="row-title">${b.name}</span>
-        <span class="row-meta bill-due" data-tone="${tone}">${dueText(b)} · ${cadenceLabel(b.cadence)}</span>
+        <span class="row-meta bill-due" data-tone="${tone}">${when} · ${cadenceLabel(b.cadence)}</span>
       </div>
       <span class="amount num">${formatKES(b.amount_minor, { cents: false })}</span>
     </li>
   `;
 }
 
-/** Home's "Coming up" card: the next three bills, or a nudge to review suggestions. */
+/** Home's "Coming up" card: unpaid bills due soon (a payment takes one off by itself),
+ * or a nudge to review suggestions. Nothing at all when nothing is due. */
 export function comingUpCard(data) {
   if (!data) return "";
-  const bills = data.bills || [];
+  const tracked = data.bills || [];
+  const bills = tracked.filter((b) => b.coming_up ?? true);
   const suggested = (data.suggestions || []).length;
-  if (!bills.length && !suggested) return "";
+  if (!bills.length && (!suggested || tracked.length)) return "";
   if (!bills.length) {
     return html`
       <a class="card bills-nudge" href="#bills">
