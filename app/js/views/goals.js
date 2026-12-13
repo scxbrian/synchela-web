@@ -66,11 +66,23 @@ export function topGoal(goals) {
   return dated[0] || open[0] || goals[0] || null;
 }
 
-/** Home's goal card, under the hero's "Total saved". Nothing when there are no goals. */
+/** Home's goal card, under the hero's "Total saved". With no goals yet, a nudge to set one. */
 export function goalCard(data) {
-  const goals = data?.goals || [];
+  if (!data) return "";
+  const goals = data.goals || [];
   const top = topGoal(goals);
-  if (!top) return "";
+  if (!top) {
+    return html`
+      <a class="card bills-nudge" href="#goals">
+        <span class="tile tile--circle" data-cat-tone="green">${icon("plus")}</span>
+        <span class="row-main">
+          <span class="row-title">Set a savings goal</span>
+          <span class="row-meta">Name what you're saving for and watch the bar fill as money lands in your wallet.</span>
+        </span>
+        ${icon("chevron-right")}
+      </a>
+    `;
+  }
   const more = goals.length - 1;
   return html`
     <section class="card goal-card" aria-labelledby="goal-card-title" data-go-goals>
