@@ -44,6 +44,7 @@ h3 { font-size: 1.2rem; font-weight: 600; letter-spacing: -.01em; }
   border: 1px solid transparent; white-space: nowrap; transition: transform .15s ease, background-color .15s ease;
 }
 .btn:hover { transform: translateY(-1px); }
+button.btn { font: inherit; font-weight: 700; cursor: pointer; }
 .btn.ghost { background: transparent; color: var(--tx); border-color: var(--ln-2); }
 .btn.light { background: #fff; color: var(--gr); }
 a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px solid var(--ac); outline-offset: 3px; }
@@ -219,6 +220,35 @@ footer a { text-decoration: none; }
 footer a:hover { color: var(--tx); }
 
 /* ---- smaller screens ---- */
+/* ---- waitlist ---- */
+.wl { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; padding: 48px; }
+.wl h2 { color: #fff; }
+.wl-copy p { margin-top: 14px; max-width: 46ch; }
+.wl .tag { background: rgba(255, 255, 255, .14); color: #fff; }
+.wl-form { display: grid; gap: 16px; }
+.wl-field { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; font-weight: 600; color: #fff; }
+.wl-field small { font-weight: 400; color: var(--on-gr); }
+.wl-field input:not([type=radio]), .wl-field select {
+  min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid transparent;
+  background: #fff; color: var(--tx); font: inherit; font-weight: 500; width: 100%;
+}
+.wl-field input:focus-visible, .wl-field select:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wl-phones { display: flex; flex-wrap: wrap; gap: 8px; }
+.wl-phones legend { margin-bottom: 6px; padding: 0; }
+.wl-phones label {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, .35); font-weight: 600; cursor: pointer;
+}
+.wl-phones label:has(input:checked) { background: #fff; color: var(--gr); border-color: #fff; }
+.wl-phones input { accent-color: var(--gr); margin: 0; }
+.wl-form .btn { justify-self: start; }
+.wl-form .btn:disabled { opacity: .7; cursor: wait; transform: none; }
+.wl-msg { margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--wbg); color: var(--warn); font-weight: 600; }
+.wl-fine { margin: 0; font-size: .85rem; color: var(--on-gr); }
+.wl-fine a, .wl-done a { color: #fff; }
+.wl-done h3 { color: #fff; font-size: 1.6rem; }
+.wl-done p { margin-top: 10px; }
+
 @media (max-width: 1000px) {
   .price.four { grid-template-columns: repeat(2, 1fr); }
 }
@@ -234,6 +264,7 @@ footer a:hover { color: var(--tx); }
   .steps, .who, .price, .price.four { grid-template-columns: 1fr; }
 }
 @media (max-width: 780px) {
+  .wl { grid-template-columns: 1fr; gap: 28px; padding: 30px 22px; }
   .split { grid-template-columns: 1fr; }
   .feat, .feat:nth-child(even) { grid-template-columns: 1fr; gap: 28px; }
   .feat:nth-child(even) .phone { order: 0; }
@@ -249,3 +280,8 @@ footer a:hover { color: var(--tx); }
   .btn { transition: none; }
   .btn:hover { transform: none; }
 }
+
+/* ---- unsubscribe page ---- */
+.unsub { max-width: 640px; margin: 40px auto; }
+.unsub p { margin-top: 12px; }
+.unsub .wl-msg { margin-top: 18px; }

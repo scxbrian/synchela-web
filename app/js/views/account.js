@@ -479,6 +479,20 @@ export async function renderAccount(target) {
           <label class="hub-row hub-row--pointer">
             <span class="tile">
               <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="m22 7-10 6L2 7"/>
+              </svg>
+            </span>
+            <span class="row-main">
+              <span class="row-title">Product News by Email</span>
+              <span class="row-meta">New features and tips, now and then</span>
+            </span>
+            <input id="toggle-marketing" type="checkbox" class="hub-switch" ${user.marketing_opt_in ? "checked" : ""}>
+          </label>
+
+          <label class="hub-row hub-row--pointer">
+            <span class="tile">
+              <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
                 <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
                 <line x1="1" y1="1" x2="23" y2="23"/>
@@ -596,6 +610,22 @@ export async function renderAccount(target) {
 
   root.querySelector("#edit-name-btn")?.addEventListener("click", () => {
     openNameSheet(getState().user, () => renderAccount(root));
+  });
+
+  root.querySelector("#toggle-marketing")?.addEventListener("change", async (e) => {
+    const box = e.target;
+    const want = box.checked;
+    box.disabled = true;
+    try {
+      const { user: fresh } = await api.patch("/auth/me", { marketing_opt_in: want });
+      setState({ user: fresh });
+      showToast(want ? "You'll get product news by email." : "No more product news emails.");
+    } catch (err) {
+      box.checked = !want;
+      showToast(err?.message || "Couldn't save that. Try again.");
+    } finally {
+      box.disabled = false;
+    }
   });
 
   root.querySelector("#toggle-privacy")?.addEventListener("change", (e) => {

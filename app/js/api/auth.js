@@ -13,8 +13,22 @@ export async function fetchSession() {
 export const signIn = (email, password) =>
   api.post("/auth/login", { email, password }).then((r) => r.user);
 
-export const signUp = (email, displayName, password) =>
-  api.post("/auth/register", { email, display_name: displayName, password }).then((r) => r.user);
+// `invite` is the token from an invite link (invite-only sign-up); marketingOptIn is the
+// optional "product news" box, off unless ticked.
+export const signUp = (email, displayName, password, { invite = null, marketingOptIn = false } = {}) =>
+  api
+    .post("/auth/register", {
+      email,
+      display_name: displayName,
+      password,
+      marketing_opt_in: marketingOptIn,
+      ...(invite ? { invite } : {}),
+    })
+    .then((r) => r.user);
+
+// "invite" while sign-up needs a waitlist invite, "open" otherwise.
+export const signupMode = () =>
+  api.get("/waitlist/info").then((r) => r.signup).catch(() => "open");
 
 export const signOut = () => api.post("/auth/logout");
 // Forgot password: the server answers the same whether or not the email has an account.

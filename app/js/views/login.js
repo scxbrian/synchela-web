@@ -1,5 +1,13 @@
 import { html, setHTML } from "../lib/dom.js";
-import { requestPasswordReset, resetPassword, sendEmailCode, signIn, signUp, verifyEmail } from "../api/auth.js";
+import {
+  requestPasswordReset,
+  resetPassword,
+  sendEmailCode,
+  signIn,
+  signUp,
+  signupMode,
+  verifyEmail,
+} from "../api/auth.js";
 import { setState } from "../state.js";
 import { showToast } from "../components/toast.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
@@ -7,6 +15,7 @@ import { RESEND_SECONDS, cleanCode, codeField, isEmail, startResendCountdown } f
 import { renderIntro } from "./onboarding.js";
 
 const MIN_PASSWORD = 12;
+const INVITE_KEY = "synchela_invite";
 
 export function failureMessage(err) {
   if (err?.code === "network") return "Can't reach the server. Check your connection and try again.";
@@ -19,17 +28,36 @@ function appName() {
   return window.FINANCE_CONFIG?.appName || "SyncHela";
 }
 
-function readOAuthErrorFromHash() {
+// Reads #login?oauth_error=… and #login?invite=…, then removes them from the address bar
+// (an invite token shouldn't linger in history or be shared by copying the URL).
+function readHashParams() {
   const hash = window.location.hash || "";
   const qIndex = hash.indexOf("?");
-  if (qIndex === -1) return null;
+  if (qIndex === -1) return {};
   const params = new URLSearchParams(hash.slice(qIndex + 1));
+  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash.slice(0, qIndex)}`);
   const err = params.get("oauth_error");
-  if (!err) return null;
+  return {
+    oauthError: err ? decodeURIComponent(err).replace(/\+/g, " ") : null,
+    invite: params.get("invite") || null,
+  };
+}
 
-  const cleanHash = hash.slice(0, qIndex);
-  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${cleanHash}`);
-  return decodeURIComponent(err).replace(/\+/g, " ");
+function savedInvite() {
+  try {
+    return sessionStorage.getItem(INVITE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberInvite(token) {
+  try {
+    if (token) sessionStorage.setItem(INVITE_KEY, token);
+    else sessionStorage.removeItem(INVITE_KEY);
+  } catch {
+    /* private mode: the invite still works for this page load */
+  }
 }
 
 function triggerOAuth(provider) {
@@ -50,6 +78,11 @@ export function render(outlet) {
   let resetEmail = ""; // the address a reset code went to
   let resendAt = 0; // when a new code may be asked for (Date.now() ms)
   let pendingUser = null; // signed up but not verified yet; entered on "Verify" or "Do it later"
+  const hashParams = readHashParams();
+  let invite = hashParams.invite || savedInvite(); // token from an invite link, kept for this tab
+  if (hashParams.invite) rememberInvite(hashParams.invite);
+  let mode = null; // "invite" | "open" once known; sign-up shows how to get in while invite-only
+  if (invite) stage = "intro"; // an invite link goes straight to getting set up
 
   function errorBlock() {
     return html`<p id="auth-error" class="form-error" role="alert" ${errorMessage ? "" : "hidden"}>${errorMessage}</p>`;
@@ -472,6 +505,17 @@ export function render(outlet) {
               </p>
             </div>
 
+            ${
+              isSignUp && invite
+                ? html`<p class="auth-invite-note auth-invite-note--ok">You’re signing up with an invite. Welcome in.</p>`
+                : isSignUp && mode === "invite"
+                  ? html`<p class="auth-invite-note">
+                      ${brand} is invite-only for now. Sign up with the email address your invite went to.
+                      No invite yet? <a href="/#waitlist">Join the waitlist</a>.
+                    </p>`
+                  : ""
+            }
+
             <p id="auth-error" class="form-error" role="alert" ${errorMessage ? "" : "hidden"}>
               ${errorMessage}
             </p>
@@ -551,6 +595,10 @@ export function render(outlet) {
                           and
                           <button type="button" class="ref-inline-link" data-legal="privacy">Privacy Policy</button>.
                         </span>
+                      </label>
+                      <label class="ref-consent-row">
+                        <input type="checkbox" id="marketing-consent" name="marketing_opt_in" />
+                        <span>Email me product news and tips now and then (optional). Unsubscribe any time.</span>
                       </label>
                     `
                   : ""
@@ -699,8 +747,15 @@ export function render(outlet) {
 
       try {
         const user = isSignUp
-          ? await signUp(email, displayName, password)
+          ? await signUp(email, displayName, password, {
+              invite,
+              marketingOptIn: Boolean(outlet.querySelector("#marketing-consent")?.checked),
+            })
           : await signIn(email, password);
+        if (isSignUp) {
+          invite = null;
+          rememberInvite(null); // used up
+        }
         if (isSignUp && user?.id) {
           try {
             localStorage.setItem(`onboarding_pending:${user.id}`, "1");
@@ -719,7 +774,10 @@ export function render(outlet) {
         }
         setState({ user });
       } catch (err) {
-        errorMessage = failureMessage(err);
+        // Invite-only refusal: the note above already explains how to get in; say what's new.
+        const notInvited = isSignUp && err?.status === 403 && /invite-only/i.test(err?.message || "");
+        if (notInvited) mode = "invite";
+        errorMessage = notInvited ? `${email} hasn't been invited yet.` : failureMessage(err);
         draw();
       } finally {
         const activeBtn = outlet.querySelector("#auth-submit");
@@ -732,10 +790,18 @@ export function render(outlet) {
     });
   }
 
-  const oauthError = readOAuthErrorFromHash();
-  if (oauthError) {
-    showToast(`Sign-in failed: ${oauthError}`);
+  if (hashParams.oauthError) {
+    showToast(`Sign-in failed: ${hashParams.oauthError}`);
+  }
+  if (hashParams.invite) {
+    showToast("You're invited! A few quick questions, then create your account.");
   }
 
   draw();
+  signupMode().then((m) => {
+    mode = m;
+    // Show the invite-only note, unless the person has started typing (a redraw would clear it).
+    const typed = [...outlet.querySelectorAll("#auth-form input:not([type=checkbox])")].some((i) => i.value);
+    if (stage === "auth" && authMode === "signup" && !typed) draw();
+  });
 }

@@ -1,4 +1,4 @@
-// The landing page's small amount of behaviour: the phone menu, live prices, and videos that
+// The landing page's small amount of behaviour: the phone menu, live prices, the waitlist form, and videos that
 // only play while on screen (saves data and battery on phones).
 
 const KES = (minor) => "KES " + Math.round(minor / 100).toLocaleString("en-KE");
@@ -78,7 +78,71 @@ function playWhenVisible() {
   videos.forEach((v) => io.observe(v));
 }
 
+// The waitlist form. Links like /?ref=tiktok (or utm_source=tiktok) pick "where did you hear"
+// for the visitor, and the phone type is guessed from the device; both can be changed.
+function waitlist() {
+  const form = document.getElementById("wl-form");
+  if (!form) return;
+  const msg = form.querySelector(".wl-msg");
+  const btn = form.querySelector("button[type=submit]");
+  const say = (text) => { msg.textContent = text; msg.hidden = !text; };
+
+  const params = new URLSearchParams(location.search);
+  const ref = (params.get("ref") || params.get("utm_source") || "").toLowerCase();
+  const select = form.elements.heard_from;
+  if (ref && [...select.options].some((o) => o.value === ref)) select.value = ref;
+  const ua = navigator.userAgent;
+  const guess = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "iphone" : "";
+  if (guess) form.querySelector(`input[name=platform][value=${guess}]`).checked = true;
+
+  form.addEventListener("input", () => say(""));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = form.elements.email.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      say("Enter your email address.");
+      form.elements.email.focus();
+      return;
+    }
+    const firstName = form.elements.first_name.value.trim();
+    const body = {
+      email,
+      first_name: firstName || null,
+      platform: form.querySelector("input[name=platform]:checked")?.value || null,
+      heard_from: select.value || null,
+    };
+    btn.disabled = true;
+    btn.textContent = "Joining…";
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(
+          res.status === 429
+            ? "Too many tries from this connection. Wait a few minutes, then try again."
+            : data?.error?.message || "Something went wrong. Try again in a moment.",
+        );
+      }
+      const done = document.querySelector(".wl-done");
+      done.querySelector("[data-wl-name]").textContent = firstName ? `, ${firstName.split(" ")[0]}` : "";
+      done.querySelector("[data-wl-email]").textContent = email;
+      form.hidden = true;
+      done.hidden = false;
+    } catch (err) {
+      say(err instanceof TypeError ? "Can't reach SyncHela right now. Check your connection and try again." : err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Join the waitlist";
+    }
+  });
+}
+
 document.querySelectorAll("[data-year]").forEach((el) => { el.textContent = String(new Date().getFullYear()); });
 menu();
 playWhenVisible();
 loadPrices();
+waitlist();

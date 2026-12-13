@@ -21,7 +21,7 @@
 <header class="nav"><div class="w">
   <a class="brand" href="/?stay"><img src="/app/assets/sentisvg.svg" alt="" width="30" height="30">SyncHela</a>
   <nav id="mnav" aria-label="Main"><a href="#features">Features</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
-  <a class="btn ghost si" href="/app/#login">Sign in</a><a class="btn" href="#download">Get the app</a>
+  <a class="btn ghost si" href="/app/#login">Sign in</a><a class="btn" href="#waitlist">Join the waitlist</a>
   <button class="menu" type="button" aria-expanded="false" aria-controls="mnav">Menu</button>
 </div></header>
 
@@ -31,8 +31,8 @@
     <span class="tag">Made for KES · Nairobi</span>
     <h1>Your M-Pesa statement, <em>finally</em> making sense.</h1>
     <p class="lead">SyncHela reads your M-Pesa, bank and money market alerts and keeps them in one calm ledger, so you always know where every shilling went.</p>
-    <div class="row"><a class="btn" href="#download">Download for Android</a><a class="btn ghost" href="/app/#login">Open the web app</a></div>
-    <p class="fine">30 days of Pro free on every new account. No card needed.</p>
+    <div class="row"><a class="btn" href="#waitlist">Join the waitlist</a><a class="btn ghost" href="/app/#login">Sign in</a></div>
+    <p class="fine">We’re letting people in a few at a time. Every new account gets 30 days of Pro free, no card needed.</p>
   </div>
   <div class="stage" aria-label="SyncHela app screens">
     <div class="phone p2"><img class="screen" src="/landing/media/ledger.jpg" alt="SyncHela ledger with transfers grouped by day" width="540" height="1200"></div>
@@ -100,9 +100,9 @@
   <h2>Simple pricing in shillings</h2>
   <p class="mu intro">Free covers the basics for as long as you like. Every new account gets 30 days of Pro to try everything.</p>
   <div class="price" data-plans>
-    <div class="card plan"><h3>Free</h3><div class="amt">KES 0</div><p class="mu">SMS ledger, balances, categories and the basics of budgets and insights.</p><a class="btn ghost" href="#download">Get started</a></div>
-    <div class="card plan"><h3>Weekly</h3><div class="amt"><span data-price="weekly">KES 75</span><small> / week</small></div><p class="mu">Everything in Pro. Stop whenever you like.</p><a class="btn ghost" href="/app/#login">Choose weekly</a></div>
-    <div class="card plan best"><span class="tag">Best for most people</span><h3>Yearly</h3><div class="amt"><span data-price="yearly">KES 3,000</span><small> / year</small></div><p class="mu" data-yearly-note>Costs less than 52 weekly payments.</p><a class="btn" href="/app/#login">Choose yearly</a></div>
+    <div class="card plan"><h3>Free</h3><div class="amt">KES 0</div><p class="mu">SMS ledger, balances, categories and the basics of budgets and insights.</p><a class="btn ghost" href="#waitlist">Join the waitlist</a></div>
+    <div class="card plan"><h3>Weekly</h3><div class="amt"><span data-price="weekly">KES 75</span><small> / week</small></div><p class="mu">Everything in Pro. Stop whenever you like.</p><a class="btn ghost" href="#waitlist">Join the waitlist</a></div>
+    <div class="card plan best"><span class="tag">Best for most people</span><h3>Yearly</h3><div class="amt"><span data-price="yearly">KES 3,000</span><small> / year</small></div><p class="mu" data-yearly-note>Costs less than 52 weekly payments.</p><a class="btn" href="#waitlist">Join the waitlist</a></div>
     <div class="card plan" data-offer hidden><span class="tag soon" data-offer-label>Limited offer</span><h3>One time</h3><div class="amt"><span data-price="lifetime">KES 15,000</span><small> once</small></div><p class="mu" data-offer-note>Pay once and keep Pro.</p><a class="btn ghost" href="/app/#login">Claim a spot</a></div>
   </div>
   <p class="mu note"><b>Pro adds</b> unlimited statements, budgets and rules, budget alerts, full insights, payslips, balance checks and receipt scanning. Payment is by M-Pesa.</p>
@@ -116,9 +116,51 @@
   </div>
 </div></section>
 
+<section id="waitlist"><div class="w">
+  <div class="card g wl">
+    <div class="wl-copy">
+      <span class="tag">Soft launch</span>
+      <h2>Join the waitlist</h2>
+      <p>We’re opening SyncHela a few people at a time while we test it with real M-Pesa and bank alerts. Leave your email and we’ll send your invite when it’s your turn.</p>
+    </div>
+    <form id="wl-form" class="wl-form" novalidate>
+      <label class="wl-field"><span>Email</span>
+        <input type="email" name="email" required autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@example.com"></label>
+      <label class="wl-field"><span>First name <small>(optional)</small></span>
+        <input name="first_name" autocomplete="given-name" maxlength="60" placeholder="So we can say hi"></label>
+      <fieldset class="wl-field wl-phones"><legend>Your phone</legend>
+        <label><input type="radio" name="platform" value="android"> Android</label>
+        <label><input type="radio" name="platform" value="iphone"> iPhone</label>
+        <label><input type="radio" name="platform" value="other"> Other</label>
+      </fieldset>
+      <label class="wl-field"><span>Where did you hear about us?</span>
+        <select name="heard_from">
+          <option value="">Choose one (optional)</option>
+          <option value="tiktok">TikTok</option>
+          <option value="friend">A friend</option>
+          <option value="instagram">Instagram</option>
+          <option value="x">X (Twitter)</option>
+          <option value="facebook">Facebook</option>
+          <option value="whatsapp">WhatsApp</option>
+          <option value="youtube">YouTube</option>
+          <option value="google">Google search</option>
+          <option value="ai">An AI assistant</option>
+          <option value="other">Somewhere else</option>
+        </select></label>
+      <button class="btn light" type="submit">Join the waitlist</button>
+      <p class="wl-msg" role="status" aria-live="polite" hidden></p>
+      <p class="wl-fine">We’ll only email you about your invite and SyncHela’s launch. Unsubscribe any time. <a href="/app/assets/SyncHela%20Privacy%20Policy.pdf">Privacy Policy</a></p>
+    </form>
+    <div class="wl-done" hidden>
+      <h3>You’re on the list<span data-wl-name></span>.</h3>
+      <p>We’ve sent a confirmation to <b data-wl-email></b>. Your invite will come to the same address, so check spam if you don’t see it.</p>
+    </div>
+  </div>
+</div></section>
+
 <section id="download"><div class="w">
   <h2>On Android now. Everywhere on the web.</h2>
-  <p class="mu intro">The Android app installs straight from here while we get it onto the Play Store. On an iPhone, use the web app in Safari.</p>
+  <p class="mu intro">Got your invite? The Android app installs straight from here while we get it onto the Play Store. On an iPhone, use the web app in Safari.</p>
   <div class="split">
     <div class="card g"><h3>Android app</h3><p>Reads your alerts as they arrive. Needs Android 8 or newer.</p><div class="row"><a class="btn light" href="/download/android">Download for Android</a></div></div>
     <div class="card"><h3>Web app</h3><p class="mu">The same account and ledger on a bigger screen, on any computer or phone.</p><div class="row"><a class="btn ghost" href="/app/#login">Open the web app</a></div></div>
@@ -136,6 +178,7 @@
 <section id="faq"><div class="w">
   <h2>Questions, answered</h2>
   <div class="qs">
+    <details><summary>How do I get in?</summary><p>Join the waitlist above. We’re letting people in a few at a time, oldest first, and your invite comes by email. Sign up with the address it went to, on Android or the web.</p></details>
     <details><summary>Does SyncHela work in Kenyan shillings?</summary><p>Yes. Everything is tracked in KES to the cent, so balances stay exact.</p></details>
     <details><summary>Do I need to link my bank or M-Pesa account?</summary><p>No. SyncHela reads the alerts Safaricom and your bank already send you, or statements you upload. It never asks for your PIN or passwords and cannot move money.</p></details>
     <details><summary>What happens to my SMS messages?</summary><p>Only messages from the institutions listed above are read. Each one becomes a ledger entry; the server keeps the transaction, not the message. Personal chats and one-time codes never leave your phone.</p></details>
@@ -146,7 +189,7 @@
   </div>
 </div></section>
 
-<div class="cta"><h2>See where every shilling went.</h2><p class="mu">M-Pesa, bank, cash and MMF, finally in one place.</p><div class="row"><a class="btn" href="#download">Get the app</a><a class="btn ghost" href="/app/#login">Open the web app</a></div></div>
+<div class="cta"><h2>See where every shilling went.</h2><p class="mu">M-Pesa, bank, cash and MMF, finally in one place.</p><div class="row"><a class="btn" href="#waitlist">Join the waitlist</a><a class="btn ghost" href="/app/#login">Sign in</a></div></div>
 </main>
 
 <footer><div class="w">

@@ -263,6 +263,27 @@
   gap: 12px;
 }
 
+/* Invite-only sign-up: how to get in (or that the invite was picked up). */
+.auth-invite-note {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.auth-invite-note a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.auth-invite-note--ok {
+  background: var(--pos-wash, var(--surface-2));
+  color: var(--pos-ink, var(--ink));
+}
+
 /* "Forgot password?" sits under the password box, at its right edge. */
 .ref-forgot-row {
   display: flex;

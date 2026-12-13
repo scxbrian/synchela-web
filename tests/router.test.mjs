@@ -16,6 +16,15 @@ test("signed out, every private address leads to the sign-in screen", () => {
   assert.deepEqual(resolveRoute("#login", null), { name: "login", redirected: false });
 });
 
+test("parameters after ? (invite links, sign-in errors) keep the page and are not redirected away", () => {
+  for (const hash of ["#login?invite=abc_DEF-123", "#login?oauth_error=Access%20denied"]) {
+    const r = resolveRoute(hash, null);
+    assert.equal(r.name, "login", hash);
+    assert.equal(r.redirected, false, hash);
+  }
+  assert.equal(resolveRoute("#ledger?x=1", null).name, "login"); // still private when signed out
+});
+
 test("signed in, the sign-in screen leads home and unknown addresses fall back", () => {
   assert.deepEqual(resolveRoute("#login", USER), { name: "overview", redirected: true });
   assert.deepEqual(resolveRoute("#ledger", USER), { name: "ledger", redirected: false });

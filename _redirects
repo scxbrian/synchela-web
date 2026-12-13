@@ -7,3 +7,4 @@
 
 # The web app lives under /app/.
 /app               /app/                           301
+/unsubscribe       /unsubscribe/                   301

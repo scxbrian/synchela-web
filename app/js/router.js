@@ -39,7 +39,9 @@ export function isOnboardingPending(user) {
 }
 
 export function resolveRoute(hash, user, table = routes) {
-  const raw = hash.replace(/^#/, "");
+  // "#login?invite=…" is the login page with parameters for it to read: the part after "?"
+  // must not change which page shows, and must survive (a redirect would erase it).
+  const raw = hash.replace(/^#/, "").split("?")[0];
   const [base, subId] = raw.split("/");
   const isTxDetail = base === "tx" && Boolean(subId);
   const isCatDetail = base === "category" && Boolean(subId);
