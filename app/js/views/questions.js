@@ -32,6 +32,7 @@ function answersFor(type) {
 }
 
 const LABELS = { kept: "Kept as cash", spent: "Spent it", from_cash: "Cash I had", income: "New money" };
+const SHORT = { kept: "Kept", spent: "Spent", from_cash: "Had it", income: "New" };
 
 function prompt(type) {
   return type === DEPOSIT ? "Was this cash you already had, or new money?" : "Did you keep this cash, or spend it?";
@@ -55,7 +56,7 @@ export function questionsCard(data) {
       <span class="row-main">
         <span class="row-title">${count} ${noun} to sort</span>
         <span class="row-meta">${withdrawals > 0
-          ? "Kept as cash, or spent? Your totals count it right once you say."
+          ? "Kept as cash, or spent? Answer them all in one tap."
           : "Cash you had, or new money? Your income counts it right once you say."}</span>
       </span>
       ${icon("chevron-right")}
@@ -63,17 +64,56 @@ export function questionsCard(data) {
   `;
 }
 
-/** The sheet: every open question with its two answers, and "leave the rest as cash". */
+const DEFAULTS = [["ask", "Ask me"], ["kept", "Always kept"], ["spent", "Always spent"]];
+
+/**
+ * The sheet, built to be quick: a row's own button answers it at once (it leaves the list before
+ * the server replies), ticked rows are answered together, "All kept"/"All spent" answer every
+ * waiting withdrawal, and "Always kept/spent" answers new ones as they arrive. Home is refreshed
+ * once, when the sheet closes, if anything changed.
+ */
 export function openQuestionsSheet(data, onChanged) {
   const sheet = document.getElementById("sheet");
   if (!sheet || !data) return;
   let open = [...(data.questions || [])];
+  let total = data.count || open.length;
+  const ticked = new Set();
+  let changed = false;
+  let current = null; // the saved default, once read
+  let offer = null; // "kept" | "spent": offer to apply the new default to those waiting
+
+  const withdrawals = () => open.filter((q) => q.type === WITHDRAWAL);
+  const waiting = () => withdrawals().length + Math.max(0, total - open.length);
+
+  const send = (answer, ids) => {
+    changed = true;
+    const type = answer === "from_cash" || answer === "income" ? DEPOSIT : WITHDRAWAL;
+    const before = { open, total };
+    const gone = open.filter((q) => q.type === type && (!ids || ids.includes(q.transaction_id)));
+    open = open.filter((q) => !gone.includes(q));
+    total = ids ? Math.max(open.length, total - gone.length) : open.filter((q) => q.type !== type).length;
+    gone.forEach((q) => ticked.delete(q.transaction_id));
+    cached = { questions: open, count: total };
+    draw();
+    api
+      .post("/questions/answer-many", ids ? { answer, transaction_ids: ids } : { answer })
+      .then((res) => {
+        total = res.count;
+        cached = { questions: open, count: total };
+        draw();
+      })
+      .catch((err) => {
+        ({ open, total } = before);
+        cached = { questions: open, count: total };
+        showToast(err?.message || "Could not save. Check your connection.");
+        draw();
+      });
+  };
 
   const draw = () => {
-    if (!open.length) {
-      sheet.close();
-      return;
-    }
+    const w = withdrawals();
+    const tickedNow = [...ticked].filter((id) => w.some((q) => q.transaction_id === id));
+    const n = tickedNow.length || waiting();
     setHTML(
       sheet,
       html`
@@ -82,59 +122,119 @@ export function openQuestionsSheet(data, onChanged) {
             <h2 class="sheet-title">Sort your cash</h2>
             <button type="button" class="sheet-close" data-close>Close</button>
           </div>
-          <p class="field-hint">Cash from an agent or ATM is moved to your Cash wallet. If you spent it, say so and it counts as spending. You can change an answer later on the transaction.</p>
-          ${data.count > open.length ? html`<p class="field-hint">Showing the newest ${open.length} of ${data.count}.</p>` : ""}
-          <ul class="rows">
-            ${open.map((q) => {
-              const [keep, other] = answersFor(q.type);
-              return html`
-                <li class="row question-row" data-q="${q.transaction_id}">
-                  <span class="row-main">
-                    <span class="row-title">${q.title}</span>
-                    <span class="row-meta">${formatDay(q.occurred_on)}</span>
-                  </span>
-                  <span class="num">${formatKES(q.amount_minor)}</span>
-                  <span class="question-actions">
-                    <button type="button" class="btn btn-soft btn-sm" data-answer="${keep}">${LABELS[keep]}</button>
-                    <button type="button" class="btn btn-primary btn-sm" data-answer="${other}">${LABELS[other]}</button>
-                  </span>
-                </li>
-              `;
-            })}
-          </ul>
-          <button type="button" class="btn btn-soft btn-block" data-accept-all>Leave the rest as cash</button>
+          <p class="field-hint"><strong>New cash withdrawals</strong></p>
+          <div class="view-switch question-default" role="radiogroup" aria-label="New cash withdrawals">
+            ${DEFAULTS.map(
+              ([value, label]) => html`<button type="button" role="radio" class="view-switch-tab"
+                aria-checked="${(current || "ask") === value}" data-default="${value}">${label}</button>`,
+            )}
+          </div>
+          ${offer && w.length
+            ? html`<button type="button" class="btn btn-soft btn-sm btn-block" data-apply="${offer}">Also mark the ${waiting()} waiting as ${offer}</button>`
+            : ""}
+          ${open.length
+            ? html`
+                <div class="question-tools">
+                  <span class="field-hint">${tickedNow.length ? `${tickedNow.length} ticked` : "Tap Kept or Spent on each, or tick several."}</span>
+                  ${w.length > 1
+                    ? html`<button type="button" class="card-link" data-tick-all>${tickedNow.length === w.length ? "Clear" : "Tick all"}</button>`
+                    : ""}
+                </div>
+                ${total > open.length ? html`<p class="field-hint">Showing the newest ${open.length} of ${total}. "All" answers every one.</p>` : ""}
+                <ul class="rows">
+                  ${open.map((q) => {
+                    const [keep, other] = answersFor(q.type);
+                    const tickable = q.type === WITHDRAWAL;
+                    return html`
+                      <li class="row question-row" data-q="${q.transaction_id}">
+                        ${tickable
+                          ? html`<input type="checkbox" class="question-tick" aria-label="Tick ${q.title}" ${ticked.has(q.transaction_id) ? "checked" : ""}>`
+                          : ""}
+                        <span class="row-main">
+                          <span class="row-title">${q.title}</span>
+                          <span class="row-meta">${formatDay(q.occurred_on)} · ${formatKES(q.amount_minor)}</span>
+                        </span>
+                        <button type="button" class="btn btn-soft btn-sm" data-answer="${keep}">${SHORT[keep]}</button>
+                        <button type="button" class="btn btn-primary btn-sm" data-answer="${other}">${SHORT[other]}</button>
+                      </li>
+                    `;
+                  })}
+                </ul>
+                ${w.length
+                  ? html`<div class="question-actions question-bulk">
+                      <button type="button" class="btn btn-soft" data-bulk="kept">${tickedNow.length ? `Kept (${n})` : `All kept (${n})`}</button>
+                      <button type="button" class="btn btn-primary" data-bulk="spent">${tickedNow.length ? `Spent (${n})` : `All spent (${n})`}</button>
+                    </div>`
+                  : ""}
+              `
+            : html`<p class="field-hint">All sorted. Nothing is waiting.</p>`}
         </div>
       `,
     );
   };
 
-  sheet.onclick = async (e) => {
+  sheet.onclick = (e) => {
     if (e.target.closest("[data-close]")) return sheet.close();
-    const all = e.target.closest("[data-accept-all]");
+    const row = e.target.closest("[data-q]");
     const btn = e.target.closest("[data-answer]");
-    if (!all && !btn) return;
-    sheet.querySelectorAll("button").forEach((b) => { b.disabled = true; });
-    try {
-      if (all) {
-        const { answered } = await api.post("/questions/accept-all", {});
-        showToast(answered === 1 ? "1 entry left as cash." : `${answered} entries left as cash.`);
-        open = [];
-      } else {
-        const id = btn.closest("[data-q]").dataset.q;
-        await api.post(`/transactions/${encodeURIComponent(id)}/answer`, { answer: btn.dataset.answer });
-        showToast(`${LABELS[btn.dataset.answer]}.`);
-        open = open.filter((q) => q.transaction_id !== id);
-      }
-      cached = { questions: open, count: Math.max(0, (data.count || 0) - ((data.questions || []).length - open.length)) };
-      onChanged?.();
-    } catch (err) {
-      showToast(err?.message || "Could not save. Check your connection.");
+    if (btn && row) return send(btn.dataset.answer, [row.dataset.q]);
+    if (e.target.closest(".question-tick") && row) {
+      if (ticked.has(row.dataset.q)) ticked.delete(row.dataset.q);
+      else ticked.add(row.dataset.q);
+      return draw();
     }
-    draw();
+    if (e.target.closest("[data-tick-all]")) {
+      const w = withdrawals().map((q) => q.transaction_id);
+      if (w.every((id) => ticked.has(id))) ticked.clear();
+      else w.forEach((id) => ticked.add(id));
+      return draw();
+    }
+    const bulk = e.target.closest("[data-bulk]");
+    if (bulk) {
+      const ids = [...ticked].filter((id) => withdrawals().some((q) => q.transaction_id === id));
+      return send(bulk.dataset.bulk, ids.length ? ids : null);
+    }
+    const apply = e.target.closest("[data-apply]");
+    if (apply) {
+      offer = null;
+      return send(apply.dataset.apply, null);
+    }
+    const def = e.target.closest("[data-default]");
+    if (def && def.dataset.default !== (current || "ask")) {
+      const previous = current;
+      current = def.dataset.default;
+      draw();
+      api
+        .put("/questions/settings", { withdrawals: current, apply_to_open: false })
+        .then(() => {
+          showToast(current === "ask" ? "SyncHela will ask about each withdrawal." : `New withdrawals will be marked ${current === "kept" ? "kept as cash" : "spent"}.`);
+          offer = current === "ask" ? null : current;
+          draw();
+        })
+        .catch((err) => {
+          current = previous;
+          showToast(err?.message || "Could not save. Check your connection.");
+          draw();
+        });
+    }
   };
-  sheet.addEventListener("close", () => { sheet.onclick = null; }, { once: true });
+  sheet.addEventListener(
+    "close",
+    () => {
+      sheet.onclick = null;
+      if (changed) onChanged?.();
+    },
+    { once: true },
+  );
   draw();
   sheet.showModal();
+  api
+    .get("/questions/settings")
+    .then((res) => {
+      current = res.withdrawals;
+      if (sheet.open) draw();
+    })
+    .catch(() => {});
 }
 
 /** The transaction page's section, for a transaction whose `question` is set. */

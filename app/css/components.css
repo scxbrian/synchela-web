@@ -2814,7 +2814,15 @@ body.hide-balances .wealth-chart { filter: blur(8px); }
 
 /* Cash questions (views/questions.js): Home's card, the sheet's rows and the transaction page. */
 button.questions-card { width: 100%; text-align: left; font: inherit; cursor: pointer; border: 0; }
-.question-row { flex-wrap: wrap; row-gap: var(--s-2); }
 .question-actions { display: flex; gap: var(--s-2); flex-basis: 100%; }
 .question-actions .btn { flex: 1; }
+.question-row { flex-wrap: nowrap; gap: var(--s-2); }
+.question-row .row-main { flex: 1; min-width: 0; }
+.question-row .row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.question-tick { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.question-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.question-tools .card-link { background: none; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+.question-default .view-switch-tab { border: 0; background: none; cursor: pointer; font-family: inherit; }
+.question-default .view-switch-tab[aria-checked="true"] { background: var(--ink); color: var(--on-ink); }
+.question-bulk { position: sticky; bottom: 0; padding-top: var(--s-2); background: var(--surface); }
 .question-card { display: grid; gap: var(--s-2); padding: var(--s-4); }
