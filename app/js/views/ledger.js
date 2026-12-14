@@ -1,4 +1,5 @@
 import { api, isAbort } from "../api/client.js";
+import { ledgerSwitch } from "../components/view-switch.js";
 import { getState, subscribe } from "../state.js";
 import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
@@ -124,6 +125,7 @@ function spotlightCard({ label, summary }) {
 }
 
 const shell = () => html`
+  ${ledgerSwitch("ledger")}
   <section class="card">
     <div class="card-head">
       <div>

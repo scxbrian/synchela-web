@@ -9,6 +9,7 @@ import { isPro } from "../lib/plan.js";
 import { showToast } from "../components/toast.js";
 import { categoryTile } from "../lib/category-badge.js";
 import { mountPeriodStepper } from "../components/month-nav.js";
+import { planSwitch } from "../components/view-switch.js";
 
 const PERIOD_META = {
   day: { title: "Daily budget", noun: "day", short: "/day", cad: "Daily" },
@@ -655,6 +656,8 @@ function alertsBanner(alerts) {
 }
 
 export async function render(outlet, { signal }) {
+  // #pay is this view with only Net Pay & Deductions (Plan's Pay chip).
+  const payOnly = location.hash.replace(/^#/, "").split("?")[0] === "pay";
   setHTML(
     outlet,
     html`
@@ -756,11 +759,13 @@ export async function render(outlet, { signal }) {
       outlet,
       html`
         <div class="stack">
+          ${planSwitch(payOnly ? "pay" : "budgets")}
           <div class="overview-period-row">
             <span class="eyebrow">${pMeta.cad} view (${periodLabel})</span>
             <div id="budgets-period-stepper"></div>
           </div>
 
+          ${payOnly ? payrollSection(data.payroll, totalBudgetMinor, activeGranularity, dateParam) : html`
           <section class="hero-card" aria-label="${pMeta.title} summary">
             <div class="hero-top">
               <div>
@@ -782,8 +787,6 @@ export async function render(outlet, { signal }) {
               </span>
             </div>
           </section>
-
-          ${payrollSection(data.payroll, totalBudgetMinor, activeGranularity, dateParam)}
 
           ${alertsBanner(computedAlerts)}
 
@@ -847,6 +850,7 @@ export async function render(outlet, { signal }) {
                   </div>
                 `}
           </section>
+          `}
         </div>
       `,
     );

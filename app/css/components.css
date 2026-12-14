@@ -1213,6 +1213,37 @@ textarea.input {
   border-top: 1px solid var(--line);
 }
 
+/* The view switches: Ledger's Transactions | Categories, Plan's four (components/view-switch.js). */
+.view-switch {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.view-switch::-webkit-scrollbar { display: none; }
+.view-switch-tab {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  height: 36px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.view-switch-tab[aria-current="page"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+/* Where the switch sits straight above a card (Ledger), give it the stack's gap. */
+.view-switch + .card { margin-top: var(--s-4); }
+
 .chip-btn[aria-pressed="true"] {
   background: var(--ink);
   color: var(--on-ink);
@@ -1599,9 +1630,6 @@ body[data-view="onboarding"] .workspace {
 }
 
 .profile-cluster {
-  grid-row: 1;
-  grid-column: 1;
-  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1611,7 +1639,7 @@ body[data-view="onboarding"] .workspace {
 .profile-pill {
   display: inline-flex;
   align-items: center;
-  padding: 4px 12px 4px 4px;
+  padding: 4px 4px 4px 12px;
   border-radius: var(--r-pill);
   background: var(--surface-2);
   color: var(--ink);
@@ -1689,17 +1717,18 @@ body[data-view="onboarding"] .workspace {
   display: flex;
   flex-direction: column;
   line-height: 1.15;
-  margin-left: var(--s-2);
+  margin-right: var(--s-2);
+  text-align: right;
   max-width: 130px;
   opacity: 1;
   overflow: hidden;
   white-space: nowrap;
-  transition: max-width 260ms ease, opacity 180ms ease, margin-left 260ms ease;
+  transition: max-width 260ms ease, opacity 180ms ease, margin-right 260ms ease;
 }
 
 .profile-pill.is-collapsed .profile-meta {
   max-width: 0;
-  margin-left: 0;
+  margin-right: 0;
   opacity: 0;
 }
 

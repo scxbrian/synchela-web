@@ -4,6 +4,7 @@ import { icon } from "../components/icon.js";
 import { notice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
 import { categoryTile } from "../lib/category-badge.js";
+import { ledgerSwitch } from "../components/view-switch.js";
 
 const MAX_VISIBLE_TILES = 6; // 2 columns x 3 rows max
 
@@ -178,6 +179,7 @@ export async function render(outlet, { signal }) {
       outlet,
       html`
         <div class="stack">
+          ${ledgerSwitch("categories")}
           <div class="card-head card-head--pad-x2">
             <span class="eyebrow">Tap a category to view entries</span>
             <button type="button" id="retro-cat-btn" class="chip-btn">Auto-categorize past</button>

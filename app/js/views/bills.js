@@ -11,6 +11,7 @@ import { categoryTile } from "../lib/category-badge.js";
 import { icon } from "../components/icon.js";
 import { notice, errorNotice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
+import { planSwitch } from "../components/view-switch.js";
 
 export const CADENCES = [
   ["weekly", "Weekly"],
@@ -336,6 +337,7 @@ export async function render(outlet, { signal }) {
     outlet,
     html`
       <div class="stack stack--gap4">
+        ${planSwitch("bills")}
         ${loansCard(loans)}
         ${bills.length
           ? html`

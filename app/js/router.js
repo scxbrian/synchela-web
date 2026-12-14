@@ -21,6 +21,7 @@ export const routes = {
   settings:   { title: "You",                        load: () => import("./views/account.js") },
   wallets:    { title: "Accounts",                   load: () => import("./views/wallets.js") },
   bills:      { title: "Bills & loans",              load: () => import("./views/bills.js") },
+  pay:        { title: "Pay",         months: true,  load: () => import("./views/budgets.js") },
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
   budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
 };
@@ -64,7 +65,12 @@ export function resolveRoute(hash, user, table = routes) {
 }
 
 function markActive(name) {
-  const navName = name === "tx" ? "ledger" : name === "category" ? "categories" : name;
+  // Categories is a view inside Ledger now, so it (and a category's page) lights Ledger.
+  const navName = ["tx", "categories", "category"].includes(name)
+    ? "ledger"
+    : ["budgets", "bills", "goals", "pay"].includes(name)
+      ? "plan" // Plan's four views
+      : name;
   document.querySelectorAll("[data-route]").forEach((link) => {
     if (link.dataset.route === navName) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");

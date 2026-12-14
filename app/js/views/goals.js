@@ -9,6 +9,7 @@ import { todayISO } from "../lib/dates.js";
 import { icon } from "../components/icon.js";
 import { notice, errorNotice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
+import { planSwitch } from "../components/view-switch.js";
 
 let cached = null; // the last GET /goals, so Home can draw its card at once
 
@@ -222,6 +223,7 @@ export async function render(outlet, { signal }) {
     outlet,
     html`
       <div class="stack stack--gap4">
+        ${planSwitch("goals")}
         ${goals.length
           ? html`
               <section class="card bills-summary" aria-label="Goals total">

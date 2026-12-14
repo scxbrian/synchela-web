@@ -183,7 +183,6 @@ export async function render(outlet, { signal }) {
         : st.anchorDate || todayISO();
 
     outlet.querySelector(".summary-grid")?.classList.add("is-loading");
-    outlet.querySelector(".payroll-pills-row")?.classList.add("is-loading");
 
     try {
       const nextData = await api.get("/overview", {
@@ -220,7 +219,6 @@ export async function render(outlet, { signal }) {
       signal.removeEventListener("abort", onOuterAbort);
       if (activeFetch === ctrl) activeFetch = null;
       outlet.querySelector(".summary-grid")?.classList.remove("is-loading");
-      outlet.querySelector(".payroll-pills-row")?.classList.remove("is-loading");
     }
   };
 
@@ -405,54 +403,6 @@ function skeleton() {
   `;
 }
 
-function payrollPillsRow(payroll) {
-  if (payroll?.locked) {
-    // Free plan: the salary calculator is Pro. Same pills, opening the plan sheet.
-    return html`
-      <section class="payroll-pills-row" aria-label="Salary and deductions">
-        <button type="button" class="payroll-pill" data-open-plan="See your net pay after PAYE, SHIF, NSSF and the Housing Levy.">
-          <span class="payroll-pill-icon tile" data-tone="pos">${icon("wallet")}</span>
-          <span class="payroll-pill-body">
-            <span class="payroll-pill-label">Net Pay <span class="pro-badge pro-badge--sm">PRO</span></span>
-            <strong class="payroll-pill-value">Unlock</strong>
-          </span>
-        </button>
-        <button type="button" class="payroll-pill" data-open-plan="See your net pay after PAYE, SHIF, NSSF and the Housing Levy.">
-          <span class="payroll-pill-icon tile" data-tone="neg">${icon("tag")}</span>
-          <span class="payroll-pill-body">
-            <span class="payroll-pill-label">Deductions <span class="pro-badge pro-badge--sm">PRO</span></span>
-            <strong class="payroll-pill-value">PAYE · SHIF · NSSF</strong>
-          </span>
-        </button>
-      </section>
-    `;
-  }
-  const hasPayroll = Boolean(payroll?.has_payroll && Number(payroll.gross_minor) > 0);
-  const netLabel = hasPayroll ? formatKES(payroll.net_pay_minor, { cents: false }) : "Set salary";
-  const dedLabel = hasPayroll
-    ? `-${formatKES(payroll.total_deductions_minor, { cents: false })}`
-    : `${payroll?.effective_tax_rate_pct ?? 0}% · Tap`;
-
-  return html`
-    <section class="payroll-pills-row" aria-label="Salary and deductions">
-      <a class="payroll-pill" href="#budgets" title="View net pay and budget allocation">
-        <span class="payroll-pill-icon tile" data-tone="pos">${icon("wallet")}</span>
-        <span class="payroll-pill-body">
-          <span class="payroll-pill-label">Net Pay</span>
-          <strong class="payroll-pill-value num">${netLabel}</strong>
-        </span>
-      </a>
-      <a class="payroll-pill" href="#budgets" title="View statutory and check-off deductions">
-        <span class="payroll-pill-icon tile" data-tone="neg">${icon("tag")}</span>
-        <span class="payroll-pill-body">
-          <span class="payroll-pill-label">Deductions</span>
-          <strong class="payroll-pill-value num">${dedLabel}</strong>
-        </span>
-      </a>
-    </section>
-  `;
-}
-
 function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccounts }) {
   const st = getState();
   const granularity = d.granularity || st.granularity || "month";
@@ -560,7 +510,6 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
         })}
       </section>
 
-      ${payrollPillsRow(d.payroll)}
 
       <div class="grid-cards">
         ${recentCard(d.recent_transactions)}
