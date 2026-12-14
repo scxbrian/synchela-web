@@ -49,9 +49,20 @@
           <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#gauge"></use></svg>
           <span>Plan</span>
         </a>
-        <a href="#insights" class="nav-link" data-route="insights">
+        <a href="#wealth" class="nav-link" data-route="wealth">
           <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#chart"></use></svg>
-          <span>Insights</span>
+          <span>Wealth</span>
+        </a>
+        <!-- You: the person's photo; when selected it opens to their first name, like the other tabs. -->
+        <a href="#account" class="nav-link nav-link--you" data-route="account" aria-label="You: account and settings">
+          <div id="profile-avatar" class="profile-avatar profile-avatar--nav" aria-hidden="true">S</div>
+          <div
+            id="reconcile-dot"
+            class="reconcile-dot reconcile-dot--nav"
+            title="Balance discrepancy detected — open You to view"
+            hidden
+          ></div>
+          <span id="profile-name">You</span>
         </a>
       </nav>
     </aside>
@@ -69,22 +80,15 @@
           <span id="conn-status" class="conn" data-state="unknown" title="Checking…">
             <span class="conn-label">Checking…</span>
           </span>
-          <div class="profile-cluster">
-            <span
-              id="reconcile-dot"
-              class="reconcile-dot"
-              title="Balance discrepancy detected — tap your photo to view"
-              aria-label="Balance discrepancy detected"
-              hidden
-            ></span>
-            <a href="#account" id="profile-pill" class="profile-pill" aria-label="You: account and settings">
-              <span class="profile-meta">
-                <span id="profile-greeting" class="profile-greeting">Welcome back</span>
-                <span id="profile-name" class="profile-name">Account</span>
-              </span>
-              <span id="profile-avatar" class="profile-avatar" aria-hidden="true">B</span>
-            </a>
-          </div>
+          <a
+            href="#settings"
+            id="topbar-settings-btn"
+            class="topbar-icon-btn"
+            aria-label="Settings"
+            title="Settings"
+          >
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg>
+          </a>
         </div>
       </header>
       <div id="plan-banner" class="plan-banner" role="status" hidden></div>

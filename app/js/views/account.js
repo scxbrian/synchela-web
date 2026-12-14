@@ -118,6 +118,7 @@ function setTheme(next) {
   document.documentElement.dataset.theme = next;
   try {
     localStorage.setItem("synchela_theme", next);
+    localStorage.setItem("ft-theme", next); // the key components/theme.js uses, so both agree
   } catch {
     /* ignore */
   }
@@ -578,7 +579,7 @@ export async function renderAccount(target) {
       </div>
 
       <div class="stack stack--gap2">
-        <span class="eyebrow eyebrow--pad-x4">Money Setup</span>
+        <span id="you-settings" class="eyebrow eyebrow--pad-x4">Money Setup</span>
         <section class="card hub-menu">
           <a href="#wallets" class="hub-row">
             <span class="tile">${icon("wallet")}</span>
@@ -768,6 +769,11 @@ export async function renderAccount(target) {
       </div>
     </div>
   `;
+
+  // The top bar's gear opens #settings: the same page, scrolled to Money Setup and App.
+  if (location.hash.replace(/^#/, "").split("?")[0] === "settings") {
+    requestAnimationFrame(() => root.querySelector("#you-settings")?.scrollIntoView({ block: "start" }));
+  }
 
   const avatarBox = root.querySelector("#hub-avatar");
   const removeBtn = root.querySelector("#remove-avatar-btn");

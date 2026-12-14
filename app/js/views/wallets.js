@@ -14,7 +14,16 @@ const TYPES = [
   ["bank", "Bank account", "asset", "bank"],
   ["cash", "Cash", "asset", "cash"],
   ["mmf", "Money market fund (MMF)", "asset", "piggy"],
-  ["savings", "Savings (M-Shwari, SACCO…)", "asset", "piggy"],
+  ["savings", "Savings (M-Shwari…)", "asset", "piggy"],
+  // Holdings: valued by hand on Wealth.
+  ["sacco", "SACCO deposits", "asset", "piggy"],
+  ["chama", "Chama", "asset", "piggy"],
+  ["shares", "Shares (NSE, Ziidi Trader…)", "asset", "chart"],
+  ["bond", "Treasury bill or bond", "asset", "bank"],
+  ["pension", "Pension", "asset", "piggy"],
+  ["policy", "Insurance policy with cash value", "asset", "health"],
+  ["property", "Land or property", "asset", "home"],
+  ["investment", "Other investment", "asset", "chart"],
   ["card", "Credit card", "liability", "card"],
   ["loan", "Loan (Fuliza, bank loan…)", "liability", "card"],
 ];

@@ -4,6 +4,8 @@
   var theme = "light";
   try {
     theme =
+      // The You page saves the choice as synchela_theme; ft-theme is the old name.
+      localStorage.getItem("synchela_theme") ||
       localStorage.getItem("ft-theme") ||
       (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   } catch (e) {

@@ -12,7 +12,8 @@ export const routes = {
   tx:         { title: "Transaction", bare: true,    load: () => import("./views/transaction-detail.js") },
   import:     { title: "Import",                     load: () => import("./views/import.js") },
   scan:       { title: "Import",                     load: () => import("./views/import.js") },
-  insights:   { title: "Insights",    months: true,  load: () => import("./views/insights.js") },
+  insights:   { title: "Spending breakdown", months: true, load: () => import("./views/insights.js") },
+  wealth:     { title: "Wealth",                     load: () => import("./views/wealth.js") },
   scores:     { title: "Insights",    months: true,  load: () => import("./views/insights.js") },
   categories: { title: "Categories",                 load: () => import("./views/categories.js") },
   category:   { title: "Category",    bare: true,    load: () => import("./views/category-detail.js") },
@@ -70,7 +71,11 @@ function markActive(name) {
     ? "ledger"
     : ["budgets", "bills", "goals", "pay"].includes(name)
       ? "plan" // Plan's four views
-      : name;
+      : name === "insights"
+        ? "wealth" // the old Insights is Wealth's spending breakdown now
+      : name === "settings"
+        ? "account" // the gear opens You at its settings
+        : name;
   document.querySelectorAll("[data-route]").forEach((link) => {
     if (link.dataset.route === navName) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
