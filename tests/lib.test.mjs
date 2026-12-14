@@ -71,3 +71,26 @@ test("a loan's real cost reads as per-1,000 and a yearly rate", async () => {
   assert.equal(loanCostText({ name: "Fuliza", cost: null }), ""); // Free: the Pro line says it instead
   assert.equal(loanCostText({ name: "Fuliza", cost: { ...cost, fees_minor: 0 } }), "");
 });
+
+// ---- Help add your bank: masking a pasted message ----------------------------------------
+test("a pasted message is masked exactly as the phone and the server mask it", async () => {
+  const { maskSms, smsTokens, likelyNames, joinTokens } = await import("../app/js/lib/formats.js");
+  const cases = [
+    ["Ksh1,234.50 sent to 0712345678. Ref SFK7L2M9QP", "Ksh#,###.## sent to ##########. Ref XXX#X#X#XX"],
+    ["Dear Customer, your A/C ****1234 was credited KES 5,000.00 on 12/12/26.",
+      "Dear Customer, your A/C ****#### was credited KES #,###.## on ##/##/##."],
+    ["Statement at https://bank.co.ke/s?id=9 or mail help@bank.co.ke", "Statement at [link] or mail [email]"],
+    ["Your balance is Ksh 3.5M", "Your balance is Ksh #.#M"],
+    ["KES150000 paid. Ksh500 fee", "KES###### paid. Ksh### fee"],
+    ["Already masked: Ksh#,###.## Ref XXX#X#X#XX [hidden]", "Already masked: Ksh#,###.## Ref XXX#X#X#XX [hidden]"],
+  ];
+  for (const [raw, masked] of cases) {
+    assert.equal(maskSms(raw), masked, raw);
+    assert.equal(maskSms(masked), masked);
+  }
+  const tokens = smsTokens(maskSms("Dear JOHN, Ksh500 received from Mary Wanjiru Kamau on 1/2/26. Bal KES 900"));
+  assert.equal(
+    joinTokens(tokens, likelyNames(tokens)),
+    "Dear [hidden] Ksh### received from [hidden] [hidden] [hidden] on #/#/##. Bal KES ###",
+  );
+});

@@ -99,7 +99,7 @@ const LEGAL_DOCS = {
   },
   privacy: {
     title: "Privacy Policy",
-    updated: "Effective December 7, 2026 · Last Updated December 7, 2026",
+    updated: "Effective December 7, 2026 · Last Updated December 14, 2026",
     body: html`
       <p>
         <strong>SCX Labs</strong> (“we,” “our,” or “us”) built <strong>SyncHela</strong> with privacy-by-design at its
@@ -121,6 +121,7 @@ const LEGAL_DOCS = {
         <li><strong>Account &amp; Authentication Data:</strong> Your email address, display name, hashed password (if using email login), or OAuth account identifier from Google Sign-In or Sign in with Apple.</li>
         <li><strong>Structured Ledger &amp; Financial Metadata:</strong> Transaction amounts, dates/times, merchant or counterparty names, transaction reference codes, account labels, custom categories, notes, and budget targets you create or import.</li>
         <li><strong>Uploaded Statements &amp; Receipts:</strong> When you upload a PDF bank or mobile-money statement or scan a receipt, our parser extracts line-item transaction data. Temporary upload files are deleted immediately after parsing is complete.</li>
+        <li><strong>Message formats you choose to share:</strong> In “Help add your bank” you can send us a message from a bank, SACCO, lender or MMF that SyncHela can’t read yet. It is masked on your device before it is sent: every digit, reference code, email address and link is removed, and any word you tap (such as a name) is hidden. Only what you see is sent. We keep it to add support for that sender, and delete it 30 days after support is added, or after one year at most.</li>
         <li><strong>Technical &amp; Security Logs:</strong> Basic request metadata (such as IP address, device type, browser/OS version, and error diagnostics) used strictly for authentication security, rate limiting, and debugging.</li>
       </ul>
 

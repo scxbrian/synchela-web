@@ -8,6 +8,7 @@ import { RESEND_SECONDS, cleanCode, startResendCountdown } from "../components/e
 import { icon } from "../components/icon.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
 import { exportLedger, openResetDataSheet, reconciliationCard, wireReconcile } from "./settings.js";
+import { joinTokens, likelyNames, maskSms, smsTokens } from "../lib/formats.js";
 
 const AVATAR_PREFIX = "synchela_avatar_";
 
@@ -347,6 +348,105 @@ function deviceSummary() {
   return `${browser} on ${os}, ${window.innerWidth}×${window.innerHeight}`;
 }
 
+// "Help add your bank": paste a message from a sender SyncHela can't read; it is masked here,
+// shown word by word (tap to hide), and only what is shown is sent (POST /formats).
+function openShareFormatSheet() {
+  const sheet = document.getElementById("sheet");
+  if (!sheet) return;
+  let tokens = [];
+  let hidden = new Set();
+
+  sheet.innerHTML = `
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 class="sheet-title">Help add your bank</h2>
+        <button type="button" class="sheet-close" data-close>Close</button>
+      </div>
+      <p class="field-hint">SyncHela reads M-PESA, Ziidi, Etica, Co-op Bank and Equity so far. Paste a message from
+        another bank, SACCO, lender or MMF and we'll add it. On Android, the app finds these for you
+        (You &rsaquo; Help add your bank).</p>
+      <form id="share-format-form" class="stack form-stack--mt4">
+        <div id="share-format-error" class="form-error" hidden></div>
+        <label class="field">
+          <span>Who sent it</span>
+          <input class="input" name="sender" maxlength="40" required placeholder="e.g. KCB, Stima Sacco, Sanlam">
+        </label>
+        <label class="field">
+          <span>The message</span>
+          <textarea class="input" name="body" rows="4" maxlength="1200" required
+            placeholder="Paste the whole message"></textarea>
+        </label>
+        <div class="field" id="share-format-preview-wrap" hidden>
+          <span>What we'll receive</span>
+          <p class="share-format-preview" id="share-format-preview"></p>
+          <span class="field-hint">Numbers are already hidden (#). Tap any word, like a name, to hide it too.</span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Send to SyncHela</button>
+      </form>
+    </div>
+  `;
+
+  const form = sheet.querySelector("#share-format-form");
+  const errEl = sheet.querySelector("#share-format-error");
+  const wrap = sheet.querySelector("#share-format-preview-wrap");
+  const preview = sheet.querySelector("#share-format-preview");
+  const paint = () => {
+    wrap.hidden = tokens.length === 0;
+    preview.innerHTML = tokens
+      .map((t, i) => `<button type="button" class="share-word${hidden.has(i) ? " is-hidden" : ""}" data-word="${i}"
+        aria-pressed="${hidden.has(i)}">${esc(hidden.has(i) ? "[hidden]" : t)}</button>`)
+      .join(" ");
+  };
+  sheet.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => sheet.close()));
+  form.body.addEventListener("input", () => {
+    errEl.hidden = true;
+    tokens = smsTokens(maskSms(form.body.value.trim()));
+    hidden = likelyNames(tokens);
+    paint();
+  });
+  preview.addEventListener("click", (e) => {
+    const word = e.target.closest("[data-word]");
+    if (!word) return;
+    const i = Number(word.dataset.word);
+    if (hidden.has(i)) hidden.delete(i); else hidden.add(i);
+    paint();
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const sender = form.sender.value.trim();
+    if (!sender || tokens.length === 0) {
+      errEl.textContent = "Add who sent it and paste the message.";
+      errEl.hidden = false;
+      return;
+    }
+    const btn = form.querySelector("button[type='submit']");
+    btn.disabled = true;
+    btn.textContent = "Sending…";
+    try {
+      await api.post("/formats", { samples: [{ sender, body: joinTokens(tokens, hidden) }] });
+      sheet.querySelector(".sheet-body").innerHTML = `
+        <div class="sheet-head">
+          <h2 class="sheet-title">Thank you</h2>
+          <button type="button" class="sheet-close" data-close>Close</button>
+        </div>
+        <p class="field-hint">We'll use it to add ${esc(sender)}. A few different messages from them
+          (money in, money out, a balance) help most.</p>
+        <button type="button" class="btn btn-primary btn-block" data-another>Share another</button>`;
+      sheet.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => sheet.close()));
+      sheet.querySelector("[data-another]")?.addEventListener("click", openShareFormatSheet);
+    } catch (err) {
+      errEl.textContent = err?.status === 429
+        ? "That's a lot for one hour. Try again a little later."
+        : err?.message || "It didn't send. Try again.";
+      errEl.hidden = false;
+      btn.disabled = false;
+      btn.textContent = "Send to SyncHela";
+    }
+  });
+
+  if (!sheet.open) sheet.showModal();
+}
+
 function openSupportSheet(user) {
   const sheet = document.getElementById("sheet");
   if (!sheet) return;
@@ -597,6 +697,14 @@ export async function renderAccount(target) {
             </span>
             <span class="row-action" aria-hidden="true">›</span>
           </a>
+          <button type="button" id="share-formats-btn" class="hub-row hub-row--btn">
+            <span class="tile">${icon("message")}</span>
+            <span class="row-main">
+              <span class="row-title">Help add your bank</span>
+              <span class="row-meta">Share a masked message from a bank, SACCO or MMF we can't read yet</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </button>
           <a href="#onboarding" class="hub-row">
             <span class="tile">${icon("settings")}</span>
             <span class="row-main">
@@ -804,6 +912,7 @@ export async function renderAccount(target) {
   });
 
   root.querySelector("#support-btn")?.addEventListener("click", () => openSupportSheet(getState().user));
+  root.querySelector("#share-formats-btn")?.addEventListener("click", openShareFormatSheet);
 
   root.querySelector("#verify-email-btn")?.addEventListener("click", () => {
     openVerifySheet(getState().user, () => renderAccount(root));

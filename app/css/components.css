@@ -2790,3 +2790,24 @@ body.hide-balances .wealth-chart { filter: blur(8px); }
   font-size: var(--fs-sm);
   line-height: 1.45;
 }
+
+/* Help add your bank: the masked message, word by word (tap to hide) */
+.share-format-preview {
+  margin: var(--s-1) 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-tile);
+  background: var(--surface-2);
+  line-height: 1.9;
+  word-break: break-word;
+}
+.share-word {
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.share-word.is-hidden { background: var(--neg-wash); color: var(--neg-ink); }
