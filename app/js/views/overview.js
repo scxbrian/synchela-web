@@ -14,6 +14,7 @@ import { mountMonthNav, mountPeriodStepper } from "../components/month-nav.js";
 import { providerSlug } from "../lib/animate-number.js";
 import { cachedBills, comingUpCard, loadBills } from "./bills.js";
 import { cachedGoals, goalCard, loadGoals } from "./goals.js";
+import { cachedQuestions, loadQuestions, openQuestionsSheet, questionsCard } from "./questions.js";
 
 const ACCOUNT_ICONS = { mpesa: "phone", bank: "bank", cash: "cash", savings: "wallet" };
 const ACCOUNT_TYPE_LABELS = {
@@ -206,6 +207,12 @@ export async function render(outlet, { signal }) {
           if (slot && !signal.aborted) setHTML(slot, comingUpCard(bills));
         })
         .catch(() => {});
+      loadQuestions({ signal: ctrl.signal })
+        .then((questions) => {
+          const slot = outlet.querySelector("#questions-slot");
+          if (slot && !signal.aborted) setHTML(slot, questionsCard(questions));
+        })
+        .catch(() => {});
       loadGoals({ signal: ctrl.signal })
         .then((goals) => {
           const slot = outlet.querySelector("#goals-slot");
@@ -265,6 +272,11 @@ export async function render(outlet, { signal }) {
 
     if (event.target.closest("[data-go-bills]") && !event.target.closest("a")) {
       location.hash = "#bills";
+      return;
+    }
+
+    if (event.target.closest("[data-open-questions]")) {
+      openQuestionsSheet(cachedQuestions(), reload);
       return;
     }
 
@@ -475,6 +487,8 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
       </section>
 
       ${accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts })}
+
+      <div id="questions-slot">${questionsCard(cachedQuestions())}</div>
 
       <div id="goals-slot">${goalCard(cachedGoals())}</div>
 

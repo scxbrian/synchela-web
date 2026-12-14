@@ -5,6 +5,7 @@ import { formatDayLong } from "../lib/dates.js";
 import { icon } from "../components/icon.js";
 import { errorNotice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
+import { bindQuestionSection, questionSection } from "./questions.js";
 
 const PHONE_RE = /^(?:\+?254|0)[17]\d{8}$/;
 
@@ -167,6 +168,8 @@ export async function render(outlet, { signal, params }) {
               ? html`<span class="tx-excluded-pill">Excluded from totals</span>`
               : ""}
           </section>
+
+          ${questionSection(tx)}
 
           <div class="tx-section">
             <h3 class="tx-section-label">Details</h3>
@@ -348,6 +351,11 @@ export async function render(outlet, { signal, params }) {
         </div>
       `,
     );
+
+    bindQuestionSection(outlet, tx, (question) => {
+      tx = { ...tx, question };
+      paint();
+    });
 
     outlet.querySelector("#tx-back-btn")?.addEventListener("click", () => {
       if (window.history.length > 1) window.history.back();
