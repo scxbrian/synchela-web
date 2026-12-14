@@ -82,6 +82,18 @@ function loanRow(l) {
   `;
 }
 
+// The real cost of borrowing, last 12 months (Pro): "KES 10 for every KES 1,000 borrowed,
+// like a loan at 365% a year", so Fuliza can be set beside a bank or SACCO loan.
+export function loanCostText(l) {
+  const c = l.cost;
+  if (!c || !c.fees_minor) return "";
+  const parts = [`${l.name} cost you ${formatKES(c.fees_minor)} in the last 12 months`];
+  if (c.per_1000_minor != null) parts.push(`${formatKES(c.per_1000_minor)} for every KES 1,000 borrowed`);
+  let text = parts.join(": ");
+  if (c.yearly_rate_pct != null) text += `. That's like a loan at ${c.yearly_rate_pct.toLocaleString("en-KE")}% a year`;
+  return `${text}.`;
+}
+
 function loansCard(loans) {
   if (!loans.length) return "";
   const year = loans.reduce((sum, l) => (l.fees_year_minor == null ? null : sum == null ? null : sum + l.fees_year_minor), 0);
@@ -89,6 +101,7 @@ function loansCard(loans) {
     <section class="card" aria-labelledby="loans-title">
       <div class="card-head"><h2 id="loans-title" class="card-title">Loans</h2></div>
       <ul class="rows">${loans.map(loanRow)}</ul>
+      ${loans.map(loanCostText).filter(Boolean).map((t) => html`<p class="loan-real-cost">${t}</p>`)}
       <p class="field-hint loans-cost">
         ${year == null
           ? "See what borrowing cost you this year with Pro."

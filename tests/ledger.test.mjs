@@ -5,28 +5,35 @@ import { installBrowser, fakeElement } from "./env.mjs";
 import { buildQuery, groupByDay, KINDS, PAGE_SIZE } from "../app/js/views/ledger.js";
 import { failureMessage } from "../app/js/views/login.js";
 import { transactionRow } from "../app/js/components/transaction-row.js";
-import { mountMonthNav } from "../app/js/components/month-nav.js";
+import { mountPeriodStepper, stepGranularity } from "../app/js/components/month-nav.js";
 import { currentMonth, shiftMonth } from "../app/js/lib/dates.js";
 import { getState, setState } from "../app/js/state.js";
 
 beforeEach(() => installBrowser());
 
 // ---- what is asked of the server ---------------------------------------------------------
-test("'All' and a blank search are left out of the request", () => {
+test("'All' and a blank search are left out, and the month is sent as a period", () => {
   assert.deepEqual(buildQuery({ month: "2026-11", kind: "all", q: "  ", offset: 0 }), {
-    month: "2026-11", limit: PAGE_SIZE, offset: 0,
+    limit: PAGE_SIZE, offset: 0, granularity: "month", date: "2026-11-01", month: "2026-11",
   });
 });
 
-test("filters, a trimmed search and the paging offset are all sent", () => {
+test("a search looks through all time, with the filter, trimmed text and paging offset", () => {
   assert.deepEqual(buildQuery({ month: "2026-11", kind: "expense", q: " naivas ", offset: 50 }), {
-    month: "2026-11", limit: PAGE_SIZE, offset: 50, kind: "expense", q: "naivas",
+    limit: PAGE_SIZE, offset: 50, all_time: true, granularity: "all", kind: "expense", q: "naivas",
   });
 });
 
-test("every filter chip is a kind the API accepts", () => {
+test("a day or week asks for that period around its date", () => {
+  assert.deepEqual(buildQuery({ granularity: "week", anchorDate: "2026-11-12", month: "2026-11", offset: 0 }), {
+    limit: PAGE_SIZE, offset: 0, granularity: "week", date: "2026-11-12", month: "2026-11",
+  });
+});
+
+test("every filter chip is a kind the API accepts, or Uncategorised, which is filtered here", () => {
   const accepted = new Set(["all", "income", "expense", "transfer", "opening", "adjustment"]);
-  assert.ok(KINDS.every(([value]) => accepted.has(value)));
+  assert.ok(KINDS.every(([value]) => accepted.has(value) || value === "uncategorised"));
+  assert.equal(buildQuery({ month: "2026-11", kind: "uncategorised", offset: 0 }).kind, undefined);
 });
 
 // ---- grouping under day headings ---------------------------------------------------------
@@ -84,15 +91,16 @@ test("sign-in failures read as plain advice", () => {
   assert.equal(failureMessage(null), "Something went wrong. Try again.");
 });
 
-// ---- the month picker --------------------------------------------------------------------
+// ---- the period stepper (‹ November ›) ---------------------------------------------------
 const buttonFor = (step) => ({ closest: () => ({ dataset: { step: String(step) }, disabled: false }) });
 
 test("stepping back and forward changes the shared month", () => {
   const el = fakeElement();
-  setState({ month: currentMonth() });
-  const unmount = mountMonthNav(el);
+  setState({ granularity: "month", month: currentMonth() });
+  const unmount = mountPeriodStepper(el);
   el.click(buttonFor(-1));
   assert.equal(getState().month, shiftMonth(currentMonth(), -1));
+  assert.equal(getState().anchorDate, `${shiftMonth(currentMonth(), -1)}-01`);
   el.click(buttonFor(1));
   assert.equal(getState().month, currentMonth());
   unmount();
@@ -100,18 +108,24 @@ test("stepping back and forward changes the shared month", () => {
 
 test("you cannot step past the current month", () => {
   const el = fakeElement();
-  setState({ month: currentMonth() });
-  const unmount = mountMonthNav(el);
-  assert.match(el.innerHTML, /aria-label="Next month"\s+disabled/);
+  setState({ granularity: "month", month: currentMonth() });
+  const unmount = mountPeriodStepper(el);
+  assert.match(el.innerHTML, /aria-label="Next"\s+disabled/);
   setState({ month: shiftMonth(currentMonth(), -1) });
-  assert.doesNotMatch(el.innerHTML, /aria-label="Next month"\s+disabled/); // past months can go forward
+  assert.doesNotMatch(el.innerHTML, /aria-label="Next"\s+disabled/); // past months can go forward
   unmount();
 });
 
-test("the picker repaints when the month changes and stops listening when removed", () => {
+test("a week steps by seven days", () => {
+  assert.deepEqual(stepGranularity({ granularity: "week", anchorDate: "2026-11-12" }, -1), {
+    anchorDate: "2026-11-05", month: "2026-11",
+  });
+});
+
+test("the stepper repaints when the month changes and stops listening when removed", () => {
   const el = fakeElement();
-  setState({ month: currentMonth() });
-  const unmount = mountMonthNav(el);
+  setState({ granularity: "month", month: currentMonth() });
+  const unmount = mountPeriodStepper(el);
   const before = el.innerHTML;
   setState({ month: shiftMonth(currentMonth(), -3) });
   assert.notEqual(el.innerHTML, before);

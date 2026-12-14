@@ -60,3 +60,14 @@ test("describeChange separates direction from whether it is good news", () => {
   assert.equal(describeChange(100, 0), null);
   assert.equal(describeChange(100, 100).tone, "flat");
 });
+// ---- Bills & loans: the real cost of borrowing ---------------------------------------------
+test("a loan's real cost reads as per-1,000 and a yearly rate", async () => {
+  const { loanCostText } = await import("../app/js/views/bills.js");
+  const cost = { fees_minor: 207, borrowed_minor: 20700, per_1000_minor: 1000, yearly_rate_pct: 1095 };
+  assert.equal(
+    loanCostText({ name: "Fuliza", cost }),
+    "Fuliza cost you KES 2.07 in the last 12 months: KES 10.00 for every KES 1,000 borrowed. That's like a loan at 1,095% a year.",
+  );
+  assert.equal(loanCostText({ name: "Fuliza", cost: null }), ""); // Free: the Pro line says it instead
+  assert.equal(loanCostText({ name: "Fuliza", cost: { ...cost, fees_minor: 0 } }), "");
+});

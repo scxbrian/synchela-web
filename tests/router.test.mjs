@@ -11,9 +11,9 @@ const USER = { id: "u1", email: "a@b.co", display_name: "A" };
 // ---- the guard, as a pure function -------------------------------------------------------
 test("signed out, every private address leads to the sign-in screen", () => {
   for (const hash of ["", "#overview", "#ledger", "#scan", "#nonsense"]) {
-    assert.deepEqual(resolveRoute(hash, null), { name: "login", redirected: true }, hash);
+    assert.deepEqual(resolveRoute(hash, null), { name: "login", params: {}, redirected: true }, hash);
   }
-  assert.deepEqual(resolveRoute("#login", null), { name: "login", redirected: false });
+  assert.deepEqual(resolveRoute("#login", null), { name: "login", params: {}, redirected: false });
 });
 
 test("parameters after ? (invite links, sign-in errors) keep the page and are not redirected away", () => {
@@ -26,10 +26,10 @@ test("parameters after ? (invite links, sign-in errors) keep the page and are no
 });
 
 test("signed in, the sign-in screen leads home and unknown addresses fall back", () => {
-  assert.deepEqual(resolveRoute("#login", USER), { name: "overview", redirected: true });
-  assert.deepEqual(resolveRoute("#ledger", USER), { name: "ledger", redirected: false });
-  assert.deepEqual(resolveRoute("#nonsense", USER), { name: "overview", redirected: true });
-  assert.deepEqual(resolveRoute("", USER), { name: "overview", redirected: true });
+  assert.deepEqual(resolveRoute("#login", USER), { name: "overview", params: {}, redirected: true });
+  assert.deepEqual(resolveRoute("#ledger", USER), { name: "ledger", params: {}, redirected: false });
+  assert.deepEqual(resolveRoute("#nonsense", USER), { name: "overview", params: {}, redirected: true });
+  assert.deepEqual(resolveRoute("", USER), { name: "overview", params: {}, redirected: true });
 });
 
 test("only the sign-in screen is public", () => {
@@ -181,7 +181,7 @@ test("the month picker is mounted only for screens that use it, and cleaned up a
     scan: view("scan"),
   });
   await navigate("#overview");
-  assert.match(controls.innerHTML, /Previous month/);
+  assert.match(controls.innerHTML, /Timeframe filter/); // the Day/Week/Month/Year picker
   await navigate("#scan");
   assert.equal(controls.innerHTML === "" || controls.textContent === "", true);
 });
