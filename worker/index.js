@@ -1,10 +1,14 @@
 // Cloudflare Worker for synchela.scxlabs.co.ke.
-// Static files (landing at /, web app at /app/, the APK in /downloads/) are served straight from
-// the assets in this repo, with _headers and _redirects applied. Only /api/* reaches this code
-// (see run_worker_first in wrangler.jsonc): it forwards to the API server, so the browser only
-// ever talks to this one origin.
+// Static files (landing at /, web app at /app/) are served straight from the assets in this repo,
+// with _headers and _redirects applied. Only /api/* and /download/android reach this code (see
+// run_worker_first in wrangler.jsonc): /api/* is forwarded to the API server, so the browser only
+// ever talks to this one origin, and /download/android goes to the newest Android release.
 
 const API_ORIGIN = "https://server.tail24046f.ts.net:8443";
+
+// Every tagged release attaches the APK under this fixed name too (synchela-mobile's
+// android-apk.yml), and "latest" skips test builds, so this is always the newest version.
+const ANDROID_APK = "https://github.com/scxbrian/synchela-mobile/releases/latest/download/SyncHela.apk";
 
 async function proxyApi(request, env) {
   const url = new URL(request.url);
@@ -42,6 +46,9 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api" || pathname.startsWith("/api/")) return proxyApi(request, env);
+    if (pathname === "/download/android") {
+      return new Response(null, { status: 302, headers: { Location: ANDROID_APK, "Cache-Control": "no-store" } });
+    }
     return env.ASSETS.fetch(request);
   },
 };

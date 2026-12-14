@@ -1,167 +1,142 @@
 # synchela-web
 
-The frontend of **SyncHela**, a personal finance ledger and cashflow tracker for Kenyan shillings: a double-entry record of income, spending, and transfers across M-Pesa, bank accounts, mobile money funds, and cash—complete with automated SMS ingestion, PDF statement imports, receipt scanning, budgets, and monthly analysis. It is written in plain HTML, CSS, and JavaScript with no framework and no build step, talking to a separate backend API.
+Everything at **synchela.scxlabs.co.ke**: the landing page, the SyncHela web app, the help and
+unsubscribe pages, the Android download link, and the Cloudflare Worker that forwards `/api` to
+`synchela-api`. Plain HTML, CSS and JavaScript: no framework and no build step.
 
-The backend lives in its own repository: `synchela-api`.
+The backend is `synchela-api`; the Android app is `synchela-mobile`.
 
-**Status:** live on Cloudflare (`synchela.scxlabs.co.ke`, landing at `/`, app at `/app/`) and connected to `synchela-api`. The responsive PWA shell, light/dark theme boot, cookie/bearer session auth (including Google sign-in), strict `style-src 'self'` CSP compliance, and all core screens (`Overview`, `Ledger`, `Scan`, `Insights`, `Budgets`, `Categories`, `Account`, `Settings`) are deployed in production.
+**Status:** live on Cloudflare. The app has the same five tabs as the Android app (Home,
+Ledger, Plan, Wealth, You), in light and dark themes.
 
 ## Contents
 
-1. How it works
-2. Repository layout
+1. What's where
+2. How the app works
 3. Running it locally
 4. Configuration
-5. The API contract
+5. Tests
 6. Design decisions
-7. Trade-offs and known limitations
-8. Deploying to Cloudflare Pages
-9. Testing checklist
-10. Roadmap
+7. Deploying
+8. Known limitations
 
-## How it works
-
-The app is a single HTML shell, `index.html`, containing the navigation rail/bottom bar, top bar, dialog sheet host, and an empty content outlet. A hash router watches the address bar (`#overview`, `#ledger`, `#insights`, `#budgets`, `#categories`, `#scan`, `#account`, `#settings`) and renders each view module into the outlet. Each view fetches data via the shared API client, builds markup through CSP-safe DOM helpers, and cleans up listeners via `AbortController`.
-
-    browser
-      |
-      |-- static files (Cloudflare Pages): index.html, css/, js/, assets/
-      |
-      `-- fetch /api/... --> synchela-api (FastAPI + PostgreSQL 18, behind HTTPS)
-
-Every request goes through one module, `js/api/client.js`. Views never call `fetch` directly, keeping base URL resolution, credentials, timeouts, and error normalization in one place.
-
-## Repository layout
+## What's where
 
     synchela-web/
-    ├── index.html           # app shell and CSP headers
-    ├── manifest.webmanifest # PWA manifest
-    ├── sw.js                # service worker for offline shell caching
-    ├── css/
-    │   ├── tokens.css       # colours, type scale, spacing, light & dark themes
-    │   ├── base.css         # reset, typography, form controls
-    │   ├── layout.css       # shell, sidebar, mobile bottom bar, topbar
-    │   ├── components.css   # buttons, cards, sheets, toasts, rows
-    │   ├── polish.css       # motion, provider tints, 2x3 grids, SVG graph & CSP helpers
-    │   └── views/           # screen-specific stylesheets
-    ├── js/
-    │   ├── theme-boot.js    # sets data-theme before first paint
-    │   ├── config.js        # backend address and runtime flags
-    │   ├── main.js          # app boot, auth guard, shell wiring
-    │   ├── router.js        # hash routing and view lifecycle
-    │   ├── state.js         # lightweight reactive store (period, user, filters)
-    │   ├── api/             # client.js plus endpoint wrappers
-    │   ├── lib/             # money, dates, DOM helpers, category badges, import job polling
-    │   ├── components/      # entry sheet, tx detail sheet, period nav, toasts, skeletons
-    │   └── views/           # overview, ledger, insights, budgets, categories, scan, account, settings
-    ├── mocks/               # development fixtures, never loaded in production
-    ├── assets/
-    │   ├── fonts/           # self-hosted Manrope font
-    │   └── icons.svg        # inline SVG symbol sprite
-    ├── docs/
-    │   └── api-contract.md  # endpoint and payload contract with synchela-api
-    └── README.md
+    ├── index.html, landing/     # the landing page at /
+    ├── app/                     # the web app at /app/
+    │   ├── index.html           # the shell: bottom bar / side rail, top bar, sheet host, outlet
+    │   ├── manifest.webmanifest # installable on a phone's home screen
+    │   ├── css/                 # tokens (both themes), base, layout, components, views/
+    │   ├── js/
+    │   │   ├── config.js        # app name and where the API is
+    │   │   ├── theme-boot.js    # applies the saved theme before first paint
+    │   │   ├── main.js, router.js, state.js
+    │   │   ├── api/             # client.js: the only place that calls fetch
+    │   │   ├── lib/             # money, dates, DOM helpers, plans, SMS masking (formats.js)
+    │   │   ├── components/      # entry sheet, transaction sheet, period picker, view switches
+    │   │   ├── views/           # one module per screen
+    │   │   └── vendor/jsQR.js   # reads receipt QR codes
+    │   ├── assets/              # Manrope font, icons.svg
+    │   └── mocks/dev-data.json  # local development only
+    ├── help/                    # /help/
+    ├── unsubscribe/             # one-click email unsubscribe
+    ├── worker/index.js          # the Cloudflare Worker: /api/* to the API, /download/android to
+    │                            # the newest APK on GitHub, the rest static
+    ├── wrangler.jsonc, _headers, _redirects, .assetsignore
+    ├── docs/api-contract.md     # the endpoints the clients call
+    └── tests/                   # node:test unit tests
+
+## How the app works
+
+`app/index.html` is one shell. A hash router (`app/js/router.js`) renders a view module into
+the outlet for each address:
+
+| Tab | Screens |
+| --- | --- |
+| Home | `#overview` |
+| Ledger | `#ledger` (Transactions), `#categories`, `#tx/<id>`, `#category/<id>` |
+| Plan | `#budgets`, `#bills` (Bills & loans), `#goals`, `#pay` |
+| Wealth | `#wealth`, `#insights` (Spending breakdown) |
+| You | `#account`; `#settings` (the gear) opens it at Money setup; `#wallets`, `#import` |
+
+Plus `#login` and `#onboarding`. Each view fetches through `api/client.js`, builds markup with
+the CSP-safe helpers in `lib/dom.js`, and cleans up with an `AbortController` when you leave.
+
+    browser --> synchela.scxlabs.co.ke (Cloudflare Worker)
+                  |-- static files: landing, /app/, /help/, /unsubscribe/
+                  |-- /download/android --> the newest APK on the synchela-mobile GitHub releases
+                  `-- /api/* --> synchela-api (with the shared PROXY_SECRET)
 
 ## Running it locally
 
-There is nothing to install. Browsers block ES module imports over `file://`, so run any static server from the repository root:
+Browsers won't load ES modules from `file://`, so serve the folder:
 
-    python -m http.server 5500
+    npx wrangler dev                 # the whole site with the API proxy, http://localhost:8787
+    python -m http.server 5500       # or just static files; open http://localhost:5500/app/
 
-Then open `http://localhost:5500`.
+With a plain static server, set `apiBase` in `app/js/config.js` to a running API, or use mocks.
 
 ## Configuration
 
-One file, `js/config.js`:
+`app/js/config.js`:
 
-| Setting     | Meaning                                                                 |
-| ----------- | ----------------------------------------------------------------------- |
-| `apiBase`   | Public HTTPS address of `synchela-api`, with no trailing slash.         |
-| `useMocks`  | `true` reads `mocks/dev-data.json` instead of calling the live backend. |
+| Setting | Meaning |
+| --- | --- |
+| `apiBase` | `"same-origin"` (the deployed setup: the Worker forwards `/api`), or a full address such as `http://127.0.0.1:8001` for local work |
+| `useMocks` | reads `mocks/dev-data.json` instead of the API; honoured only on localhost |
 
-With `apiBase` empty and `useMocks` false, the app reports that no backend is configured and never substitutes fake financial figures on its own.
+Nothing here is secret: a static site is public. Keys live in the API's `.env` and in the
+Worker's secrets.
 
-Nothing in this repository is secret. Everything in a static site is public, so API keys, OAuth secrets, and SMS ingest tokens belong on the server.
+## Tests
 
-## The API contract
+    node --test tests/router.test.mjs tests/lib.test.mjs tests/ledger.test.mjs tests/clients.test.mjs
 
-`docs/api-contract.md` documents every endpoint the frontend calls along with exact request and response shapes. Because frontend and backend live in separate repositories, updates to response schemas are coordinated against this contract.
+They cover the router's sign-in guard, money and date helpers, the Ledger's requests, the
+period picker, and the SMS masking shared with the app and the API.
 
 ## Design decisions
 
-### Plain HTML, CSS and JavaScript
+**Plain HTML, CSS and JavaScript.** No bundler and no `node_modules`: files deploy as they are.
 
-No framework, bundler, or `node_modules` tree. Zero-build ES modules keep cold starts instant, eliminate dependency churn, and deploy directly as static assets.
+**Strict CSP (`style-src 'self'`).** No inline `style="..."`; bars, tints and charts use classes
+and `data-*` attributes.
 
-### Strict Content Security Policy (`style-src 'self'`)
+**Hash routing.** Refreshing or deep-linking never hits a server-side 404.
 
-All layout, progress indicators, provider badge tints, and inline `<svg>` charts use CSS classes and `data-*` attributes rather than inline `style="..."` attributes so templates pass strict CSP enforcement without `unsafe-inline`.
+**No silent demo mode.** If the API can't be reached, the app says so instead of showing old or
+made-up figures. Mocks work only on localhost.
 
-### Hash routing
+**Money is never a float.** Amounts travel as integer cents; display is in `lib/money.js`.
 
-Routes use fragments (`#ledger`, `#insights`, `#budgets`). Refreshing or deep-linking never triggers server-side 404s on static hosting.
+**Outside text is untrusted.** Merchant names, SMS text and statement rows are inserted as text.
 
-### No silent demo mode
-
-If `synchela-api` is unreachable or returns an error, the UI surfaces an explicit notice rather than rendering stale or synthetic balances.
-
-### Money is never a float
-
-All amounts travel between frontend and API as integer minor units (cents) and are parsed from strings rather than floating-point math. Display formatting is centralized in `js/lib/money.js`.
-
-### Outside data is untrusted
-
-Merchant names, M-Pesa SMS text, and parsed statement rows are escaped/inserted as text rather than raw HTML.
-
-### Theme before paint
-
-`js/theme-boot.js` runs synchronously in `<head>` to apply the saved light or dark theme before first paint, preventing white flashes on dark-mode devices.
-
-## Trade-offs and known limitations
-
-- Templates are written as tagged template literals in JavaScript rather than compiled components.
-- Without a build-time type checker, contract mismatches surface at runtime, making the testing checklist and `docs/api-contract.md` essential.
-- Write actions currently require connectivity to `synchela-api` (offline write queueing is planned).
+**Theme before paint.** `theme-boot.js` runs in `<head>`, so dark mode never flashes white.
 
 ## Deploying (Cloudflare Worker)
 
-One Worker serves `synchela.scxlabs.co.ke`: the landing page at `/`, the web app at `/app/`, the
-Android APK under `/downloads/`, and `/api/*` forwarded to `synchela-api` (`worker/index.js`).
-`wrangler.jsonc` holds the config; `.assetsignore` keeps tests, docs and the Worker's own code off
-the site; `_headers` and `_redirects` apply as usual.
-
-1. Cloudflare → Workers & Pages → Create → Import a repository → `synchela-web`.
-   Leave the build command empty; the deploy command is `npx wrangler deploy`.
+1. Cloudflare → Workers & Pages → Create → Import a repository → `synchela-web`. Leave the build
+   command empty; the deploy command is `npx wrangler deploy`.
 2. Add the custom domain under the Worker's Settings → Domains & Routes.
-3. Add the secret `PROXY_SECRET` under Settings → Variables and Secrets (type Secret), with the
-   same value as `PROXY_SECRET` in the API's `.env`. With it the API rate-limits each visitor by
-   their own IP; without it every web visitor shares a few Cloudflare addresses' allowance.
+3. Add the secret `PROXY_SECRET` (Settings → Variables and Secrets, type Secret) with the same
+   value as `PROXY_SECRET` in the API's `.env`. The API uses it to rate-limit each visitor by
+   their own IP, and, once `REQUIRE_PROXY=on`, to refuse anything that didn't come through here.
 4. Push to `main` to publish.
 
-Locally: `npx wrangler dev` serves the whole site, API proxy included, on http://localhost:8787.
+**New APK:** nothing to do here. Tagging a release in `synchela-mobile` attaches the APK as
+`SyncHela.apk` too, and the Worker sends `/download/android` to
+`github.com/scxbrian/synchela-mobile/releases/latest/download/SyncHela.apk`. "Latest" skips test
+builds, so the site always hands out the newest tagged version.
 
-**New APK:** put it in `downloads/`, change line 1 of `_redirects` to its file name, push.
-The public link `/download/android` never changes. Files must stay under 25 MiB.
+`synchela-api` must list the site's origin in `APP_ORIGINS`.
 
-`synchela-api` must list the site's origin in `APP_ORIGINS` and `CORS_ORIGINS`. (The old
-`synchela.pages.dev` site and its `functions/` API proxy were retired on 13 Dec 2026.)
+`vercel.json` is left over from before the move to Cloudflare and is not used.
 
-## Testing checklist
+## Known limitations
 
-- [x] Renders cleanly on mobile (`375px`) and desktop viewports with bottom tab bar and desktop rail.
-- [x] Light and dark themes boot with zero flash and persist across reloads.
-- [x] Every navigation route opens its view cleanly and aborts in-flight requests on route changes.
-- [x] Sign-in (email/password and Google) works cross-origin against `synchela-api`.
-- [x] Zero `style-src 'self'` CSP violations across views, sheets, and SVG charts.
-- [x] Balance discrepancy detection and reconciliation sync work against reported M-Pesa/bank balances.
-- [ ] With the API unreachable, an honest error is shown everywhere without stale or fake data.
-- [ ] Full keyboard navigation and labeled form controls across all dialogs and filters.
-
-## Roadmap
-
-- [x] Core views (`Overview`, `Ledger`, `Insights`, `Budgets`, `Categories`, `Scan`, `Account`, `Settings`) connected to `synchela-api`.
-- [x] Automated M-Pesa/bank SMS forwarder setup and background PDF statement import jobs.
-- [x] Interactive manual entry, transfer, anchor-balance, and transaction categorization rule sheets.
-- [x] Balance mismatch detection and one-tap balance reconciliation.
-- [x] Installable PWA manifest and service worker shell caching.
-- [ ] Offline write queue with background sync when connectivity returns.
+- No type checker: a mismatch with the API shows up at runtime, so `docs/api-contract.md` and the
+  tests matter. The contract lags behind the newest endpoints (bills, goals, wealth, formats).
+- Writes need a connection; there is no offline queue on the web (the Android app has one).
+- The web can't read SMS. It takes statements, receipts and manual entries, and "Help add your
+  bank" takes a pasted message.

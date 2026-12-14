@@ -200,6 +200,32 @@ Issues and revokes named Bearer tokens for `synchela-mobile` and SMS forwarders.
 Sets and verifies the 4-digit quick-unlock PIN used after the 15-minute idle
 auto-lock.
 
+#### `POST /api/auth/email/send-code` · `POST /api/auth/email/verify`
+
+Signed in. `send-code` emails a 6-digit code to the person's own address and returns
+`{"ok": true, "already_verified": false, "expires_in_minutes": 15}` (or
+`"already_verified": true` and no email). `verify` takes `{"code": "123456"}` and returns the
+same body as `GET /api/auth/me`. Wrong guesses are counted; too many end the code.
+
+#### `POST /api/auth/password/forgot` · `POST /api/auth/password/reset`
+
+Not signed in; allowed from the app (no Origin) as well as the site. `forgot` takes
+`{"email"}` and always answers `{"ok": true, "expires_in_minutes": 15}`, whether or not the
+address has an account. `reset` takes `{"email", "code", "new_password"}`, sets the password,
+signs the account out everywhere and returns `{"ok": true}`; the caller then logs in.
+
+#### `POST /api/auth/oauth/{provider}/native`
+
+The app's own Google (or Apple) sign-in. Body: `{"id_token", "device_name", "display_name"?}`
+(Apple sends the name only once, to the app). Returns `{"user", "token"}` like
+`POST /api/auth/login` with a `device_name`: a `mobile` device token, not a cookie. A Google
+account whose email isn't verified is refused.
+
+#### `GET /api/auth/oauth/{provider}/callback` · `POST /api/auth/oauth/{provider}/callback`
+
+Where Google (GET) and Apple (POST, form) send the browser back after `.../start`. Sets the
+session cookie and redirects into the web app; not called by the clients directly.
+
 #### `GET /api/auth/oauth/{provider}/start`
 
 Starts the OAuth login flow (e.g. Google).
@@ -404,6 +430,15 @@ recategorised.
 Manages wallets (`mpesa`, `bank`, `cash`, `savings`) as well as expense and
 income categories (distinguished by `kind`).
 
+#### `POST /api/accounts/{account_id}/restore`
+
+Undoes `DELETE /api/accounts/{account_id}`: the wallet shows again and its money counts again.
+Returns the account.
+
+Account `subtype` (on create and in every account) is one of `mpesa`, `bank`, `cash`, `card`,
+`savings`, `mmf`, `loan`, and for Wealth's holdings `sacco`, `chama`, `shares`, `bond`,
+`investment`, `pension`, `policy`, `property`.
+
 #### `POST /api/accounts/{account_id}/balance`
 
 Anchors the real-world account balance with `{ "balance_minor": 125000 }`,
@@ -411,8 +446,8 @@ creating a balanced `adjustment` entry for any discrepancy.
 
 #### `GET /api/categories/{category_id}` · `POST /api/categories/{category_id}/entries` · `POST /api/categories/recategorize`
 
-- `GET /api/categories/{id}` returns category totals and entries.
-- `POST /api/categories/{id}/entries` bulk-assigns transaction ids to a category.
+- `GET /api/categories/{category_id}` returns category totals and entries.
+- `POST /api/categories/{category_id}/entries` bulk-assigns transaction ids to a category.
 - `POST /api/categories/recategorize` applies saved rules across past
   uncategorised transactions.
 
@@ -468,6 +503,24 @@ python -m app.cli lifetime-offer start --label "Founding member" --spots 500 [--
 python -m app.cli lifetime-offer update --spots 300 [--label ...] [--price ...] [--until ... | --days ... | --no-end]
 python -m app.cli lifetime-offer stop
 ```
+
+#### `GET /api/billing/prices`
+
+Public, no sign-in: what the landing page's pricing shows.
+
+```json
+{
+  "prices": [
+    {"plan": "weekly", "amount_minor": 5000, "days": 7},
+    {"plan": "yearly", "amount_minor": 150000, "days": 365},
+    {"plan": "lifetime", "amount_minor": 1500000, "days": null}
+  ],
+  "offer": {"label": "Founding member", "price_minor": 1500000, "spots_total": 500, "spots_left": 412, "sold_out": false, "ends_at": "2027-03-31T23:59:59+03:00"}
+}
+```
+
+`lifetime` appears only while an offer runs and isn't sold out; `offer` is `null` otherwise.
+Amounts above are examples; the server's figures are the truth.
 
 #### `GET /api/billing/plan`
 
@@ -554,6 +607,163 @@ computes Kenyan statutory deductions for the active tax year:
 
 ---
 
+### Bills and loans
+
+#### `GET /api/bills`
+
+```json
+{
+  "bills": [
+    {
+      "id": "…", "match_key": "kplc prepaid", "name": "KPLC", "cadence": "monthly",
+      "amount_minor": 250000, "next_due": "2026-12-20", "days_until": 6,
+      "status": "due_soon", "paid_this_cycle": false, "coming_up": true,
+      "last_paid_on": "2026-11-19", "last_amount_minor": 250000, "remind": true
+    }
+  ],
+  "suggestions": [
+    {"match_key": "netflix", "name": "Netflix", "cadence": "monthly", "amount_minor": 110000,
+     "next_due": "2026-12-28", "last_paid_on": "2026-11-28", "payments": 4}
+  ],
+  "monthly_total_minor": 360000,
+  "next_30_days_minor": 360000,
+  "usage": {"used": 1, "limit": 3, "unlimited": false, "near_limit": false, "at_limit": false},
+  "loans": [
+    {
+      "id": "…", "name": "Fuliza", "owed_minor": 20700,
+      "borrowed_month_minor": 20700, "repaid_month_minor": 0, "fees_month_minor": 207,
+      "fees_year_minor": 1240, "last_borrowed_on": "2026-12-10", "due_on": "2027-01-09",
+      "cost": {"fees_minor": 1240, "borrowed_minor": 120000, "per_1000_minor": 1033, "yearly_rate_pct": 365}
+    }
+  ]
+}
+```
+
+- `cadence`: `weekly` | `monthly` | `quarterly` | `yearly`. `status`: `paid` | `upcoming` |
+  `due_soon` | `overdue`.
+- `suggestions` are payees paid on a regular rhythm, not yet tracked or dismissed.
+- Free tracks 3 bills (`usage`); Pro, any number.
+- `loans` are liability wallets of subtype `loan` (Fuliza is posted to one). `due_on` comes from
+  the latest Fuliza SMS. `fees_year_minor` and `cost` are Pro and `null` on Free. `cost` covers the
+  last 12 months: `per_1000_minor` is the fees for every KES 1,000 borrowed, and
+  `yearly_rate_pct` the fees as a yearly rate on the average owed (each day counts its highest
+  debt, so a same-day loan is one day).
+
+#### `GET /api/bills/{bill_id}` · `POST /api/bills` · `PATCH /api/bills/{bill_id}` · `DELETE /api/bills/{bill_id}`
+
+`POST` body: `{"name", "cadence", "amount_minor", "next_due", "match_key"?}` (from a suggestion,
+pass its `match_key`). `PATCH` takes any of `name`, `cadence`, `amount_minor`, `next_due`,
+`remind`. Each returns `{"bill": {…}}`, the bill as above plus `payments`:
+`[{"on", "amount_minor", "transaction_id"}]`. `DELETE` stops tracking (`{"ok": true}`) and the
+payee is not suggested again.
+
+#### `POST /api/bills/dismiss` · `POST /api/bills/undismiss`
+
+`{"match_key", "name"}`: "Not a bill" for a suggestion, and its undo.
+
+### Savings goals
+
+#### `GET /api/goals`
+
+```json
+{
+  "goals": [
+    {
+      "id": "…", "name": "Emergency fund", "target_minor": 10000000, "target_date": "2027-06-30",
+      "saved_minor": 2500000, "remaining_minor": 7500000, "pct": 25,
+      "monthly_needed_minor": 1250000, "months_left": 6, "status": "on_track",
+      "account": {"id": "…", "name": "Ziidi", "hidden": false},
+      "created_on": "2026-12-14"
+    }
+  ],
+  "total_target_minor": 10000000,
+  "total_saved_minor": 2500000,
+  "wallets": [{"id": "…", "name": "Ziidi", "subtype": "mmf", "balance_minor": 2500000}],
+  "usage": {"used": 1, "limit": 2, "unlimited": false, "near_limit": true, "at_limit": false}
+}
+```
+
+Progress is read from the linked wallet's balance; nothing about it is stored. When goals share a
+wallet, the oldest fills first. `status`: `reached` | `on_track` | `behind` | `overdue`. Free keeps
+2 goals; Pro, any number.
+
+#### `GET /api/goals/{goal_id}` · `POST /api/goals` · `PATCH /api/goals/{goal_id}` · `DELETE /api/goals/{goal_id}`
+
+`POST` body: `{"name", "target_minor", "target_date"?, "account_id"}`. `PATCH` takes any of
+those (`"target_date": null` clears the date). Each returns `{"goal": {…}}`; `DELETE` returns
+`{"ok": true}`.
+
+### Wealth
+
+#### `GET /api/wealth`
+
+```json
+{
+  "as_of": "2026-12-14",
+  "net_worth_minor": 41250000, "owned_minor": 43320000, "owed_minor": 2070000,
+  "change_minor": 820000, "change_pct": 2.0, "added_minor": 0,
+  "history": [{"month": "2026-12", "on": "2026-12-14", "net_worth_minor": 41250000}],
+  "history_limited": false,
+  "groups": [
+    {
+      "key": "savings", "label": "Savings", "total_minor": 2500000, "share_pct": 6,
+      "items": [
+        {"id": "…", "name": "Ziidi", "subtype": "mmf", "value_minor": 2500000,
+         "put_in_minor": 2480000, "growth_minor": 20000, "growth_pct": 0.8, "rate_pct": 9.6,
+         "valued_on": "2026-12-14", "stale": false, "can_value": true}
+      ]
+    }
+  ],
+  "owe": [{"id": "…", "name": "Fuliza", "owed_minor": 20700}],
+  "locked": false,
+  "moved": {"income_minor": 0, "spent_minor": 0, "fees_minor": 0, "growth_minor": 0, "other_minor": 0, "change_minor": 0},
+  "health": {"savings_rate_pct": 18, "runway_months": 3.4, "debt_ratio_pct": 5, "fees_year_minor": 412000}
+}
+```
+
+- Net worth is assets plus liabilities (liabilities are negative). `change_minor` is this month's
+  change, leaving out money newly added to SyncHela this month (`added_minor`), so adding an
+  old plot doesn't look like growth.
+- `groups` keys: `cash`, `savings` (savings, MMFs), `investments` (SACCO, chama, shares, bonds,
+  investments), `long_term` (pensions, policies; not liquid), `property`.
+- `rate_pct` (savings only) is the yearly rate the balance actually earned. `stale` means the value
+  is over 30 days old; `can_value` means it can be set by hand.
+- Free sees 3 months of `history` (`history_limited`) and `locked: true` with `moved` and
+  `health` as `null`; they are Pro.
+
+#### `POST /api/wealth/holdings/{account_id}/value`
+
+`{"value_minor", "on"?}` (`on` defaults to today; a future date is refused). The difference from
+the ledger is posted as growth, kept out of income and spending totals. Returns
+`{"account_id", "value_minor", "change_minor"}`.
+
+### Help add your bank (shared message formats)
+
+#### `POST /api/formats`
+
+Masked messages from a sender SyncHela can't read yet, which the person chose to share.
+
+```json
+{"samples": [{"sender": "KCB", "body": "Ksh#,###.## withdrawn from A/C ****####. Ref XXX#X#X#XX"}]}
+```
+
+1 to 10 samples, 20 requests an hour. Clients mask before sending (every digit to `#`, letter and
+digit codes of 8 or more characters to `X`/`#`, emails to `[email]`, links to `[link]`, and any
+word the person tapped to `[hidden]`), and the server masks the digits again. Returns `201`
+`{"saved": 1, "already_shared": 0}`; one sample is kept per person per shape (the same format
+with other numbers).
+
+### Support, waitlist and email
+
+- `POST /api/support` (signed in): `{"topic", "message", "client"?, "device"?, "reply_email"?}`,
+  `topic` one of `question`, `bug`, `sms`, `billing`, `account`, `idea`. Emails the team; returns
+  `{"ok": true, "reply_to"}`.
+- `GET /api/waitlist/info` (public): `{"signup": "open" | "invite"}`.
+- `POST /api/waitlist` (public): `{"email", "first_name"?, "platform"?, "heard_from"?,
+  "heard_from_detail"?}` returns `{"ok": true}`.
+- `POST /api/email/unsubscribe?e=…&t=…` (public, the signed link in every email): returns
+  `{"ok": true}`.
+
 ### Ingestion (SMS, statements, and receipts)
 
 #### `POST /api/ingest/sms`
@@ -561,6 +771,24 @@ computes Kenyan statutory deductions for the active tax year:
 Rate-limited to 60 requests per minute. Parses M-Pesa, Co-op, Equity, Etica,
 and Ziidi SMS messages idempotently, keyed on the provider's receipt reference
 code.
+
+#### `POST /api/ingest/sms/batch`
+
+`{"messages": [SmsIn, …]}`, 1 to 100 at a time: how the app sends the messages already on the
+phone. Returns `{"results": [{"status", "transaction_id", "reason"}, …]}` in the same order; one
+message failing doesn't fail the rest.
+
+#### `POST /api/import/statement`
+
+Multipart form: `file` (PDF), `provider_key` (default `auto`), `password`?, `account_id`?.
+Returns `{"job_id", "status": "processing", "stage", "progress"}` at once; poll
+`GET /api/import/jobs/{job_id}`.
+
+#### `POST /api/import/provider-requests`
+
+Multipart form: `category` (`mobile_money` | `mmf` | `bank`), `institution_name`, `notes`?,
+`file`? (a sample PDF, kept out of reach and deleted within 30 days). Returns
+`{"id", "status": "queued"}`.
 
 #### `GET /api/import/providers`
 
@@ -597,8 +825,8 @@ again from the default categories. Returns `{ "ok": true, "keep_structure": ... 
   defined above.
 - **Database compatibility.** Before pointing `synchela-mobile` at a server,
   confirm the `synchela-api` PostgreSQL schema is at
-  `migrations/versions/0013_heard_from.py` (`alembic current`
-  reports `0013`).
+  `migrations/versions/0026_sms_format_samples.py` (`alembic current`
+  reports `0026`).
 
 ---
 
@@ -606,8 +834,6 @@ again from the default categories. Returns `{ "ok": true, "keep_structure": ... 
 
 - **Daily safe-to-spend and fee-leak alerts:** `GET /api/budgets/safe-to-spend`
   for a daily allowance, plus 30- and 90-day M-Pesa/Fuliza fee-leak summaries.
-- **MMF daily yield and 15% WHT accrual:** `annual_yield_bps` and
-  `last_accrued_on` tracking on savings accounts (Ziidi, Cytonn MMF, Etica).
 - **Bill and chama splits:** `POST /api/splits` and
   `GET /api/splits/{share_token}` with automatic M-Pesa repayment matching.
 - **CSV/PDF statement export and privacy audit log:** `GET /api/export` and

@@ -5,7 +5,7 @@ window.FINANCE_CONFIG = {
   appName: "SyncHela",
   appTagline: "Personal finance built for Kenya.",
 
-  // "same-origin": the page's own host forwards /api to the server (see vercel.json). This is
+  // "same-origin": the page's own host forwards /api to the server (worker/index.js). This is
   // the normal, deployed setup. Or a full address such as "http://127.0.0.1:8001" for
   // local development against a tunnelled backend.
   apiBase: "same-origin",
