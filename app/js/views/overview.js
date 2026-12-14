@@ -524,18 +524,16 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
         </div>
       </section>
 
+      ${accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts })}
+
       <div id="goals-slot">${goalCard(cachedGoals())}</div>
 
-      ${accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts })}
+      <div id="bills-slot">${comingUpCard(cachedBills())}</div>
 
       <div class="overview-period-row">
         <div id="overview-period-granularity"></div>
         <div id="overview-period-stepper"></div>
       </div>
-
-      ${payrollPillsRow(d.payroll)}
-
-      <div id="bills-slot">${comingUpCard(cachedBills())}</div>
 
       <section class="summary-grid" aria-label="This period">
         ${statCard({
@@ -561,6 +559,8 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
           goodWhen: "down",
         })}
       </section>
+
+      ${payrollPillsRow(d.payroll)}
 
       <div class="grid-cards">
         ${recentCard(d.recent_transactions)}

@@ -16,8 +16,9 @@ export const routes = {
   scores:     { title: "Insights",    months: true,  load: () => import("./views/insights.js") },
   categories: { title: "Categories",                 load: () => import("./views/categories.js") },
   category:   { title: "Category",    bare: true,    load: () => import("./views/category-detail.js") },
-  account:    { title: "Account",                    load: () => import("./views/account.js") },
-  settings:   { title: "Settings",                   load: () => import("./views/settings.js") },
+  account:    { title: "You",                        load: () => import("./views/account.js") },
+  // Settings now lives in You; old links and bookmarks land there.
+  settings:   { title: "You",                        load: () => import("./views/account.js") },
   wallets:    { title: "Accounts",                   load: () => import("./views/wallets.js") },
   bills:      { title: "Bills & loans",              load: () => import("./views/bills.js") },
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },

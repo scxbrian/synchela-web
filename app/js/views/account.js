@@ -5,6 +5,9 @@ import { showToast } from "../components/toast.js";
 import { planState, planSummaryLine, pricesLine } from "../lib/plan.js";
 import { sendEmailCode, verifyEmail } from "../api/auth.js";
 import { RESEND_SECONDS, cleanCode, startResendCountdown } from "../components/email-code.js";
+import { icon } from "../components/icon.js";
+import { openLegalSheet } from "../components/legal-sheet.js";
+import { exportLedger, openResetDataSheet, reconciliationCard, wireReconcile } from "./settings.js";
 
 const AVATAR_PREFIX = "synchela_avatar_";
 
@@ -16,6 +19,7 @@ function usageRows(plan) {
     ["Auto-categorisation rules", plan.limits?.rules],
     ["Budgeted categories", plan.limits?.budgets],
     ["Tracked bills", plan.limits?.bills],
+    ["Savings goals", plan.limits?.goals],
   ];
   return rows
     .filter(([, u]) => u)
@@ -518,6 +522,7 @@ export async function renderAccount(target) {
 
   root.innerHTML = `
     <div class="stack">
+      <div id="reconcile-slot"></div>
       <section class="card hub-profile">
         <div class="hub-profile-head">
           <div class="hub-avatar-wrap">
@@ -569,6 +574,44 @@ export async function renderAccount(target) {
             <span class="row-action" aria-hidden="true">›</span>
           </button>
           ${usageRows(planState())}
+        </section>
+      </div>
+
+      <div class="stack stack--gap2">
+        <span class="eyebrow eyebrow--pad-x4">Money Setup</span>
+        <section class="card hub-menu">
+          <a href="#wallets" class="hub-row">
+            <span class="tile">${icon("wallet")}</span>
+            <span class="row-main">
+              <span class="row-title">Accounts</span>
+              <span class="row-meta">Choose which wallets are tracked, or add one</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
+          <a href="#import" class="hub-row">
+            <span class="tile">${icon("plus")}</span>
+            <span class="row-main">
+              <span class="row-title">Import Data</span>
+              <span class="row-meta">M-Pesa or bank PDF statements, and receipts</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
+          <a href="#onboarding" class="hub-row">
+            <span class="tile">${icon("settings")}</span>
+            <span class="row-main">
+              <span class="row-title">SMS Token &amp; Forwarder</span>
+              <span class="row-meta">Set up automatic M-Pesa and bank SMS capture</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
+          <button type="button" id="export-ledger-btn" class="hub-row hub-row--btn">
+            <span class="tile">${icon("list")}</span>
+            <span class="row-main">
+              <span class="row-title" id="export-ledger-title">Export ledger backup</span>
+              <span class="row-meta">Download your accounts and transactions (JSON)</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </button>
         </section>
       </div>
 
@@ -639,6 +682,22 @@ export async function renderAccount(target) {
             </span>
             <span class="row-action" aria-hidden="true">›</span>
           </button>
+          <button type="button" id="privacy-btn" class="hub-row hub-row--btn">
+            <span class="tile">${icon("user")}</span>
+            <span class="row-main">
+              <span class="row-title">Privacy Policy</span>
+              <span class="row-meta">Zero-retention SMS guarantee &amp; Kenya DPA rights</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </button>
+          <button type="button" id="terms-btn" class="hub-row hub-row--btn">
+            <span class="tile">${icon("list")}</span>
+            <span class="row-main">
+              <span class="row-title">Terms of Service</span>
+              <span class="row-meta">Usage terms, disclaimers, and governing law</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </button>
         </section>
       </div>
 
@@ -679,6 +738,14 @@ export async function renderAccount(target) {
             <span class="row-main">
               <span class="row-title">Sign Out</span>
               <span class="row-meta">End your current session on this device</span>
+            </span>
+          </button>
+
+          <button type="button" id="ledger-reset-btn" class="hub-row hub-row--btn">
+            <span class="tile">${icon("settings")}</span>
+            <span class="row-main">
+              <span class="row-title row-title--danger">Reset Financial Data</span>
+              <span class="row-meta">Delete all transactions &amp; uploads without deleting your account</span>
             </span>
           </button>
 
@@ -771,6 +838,29 @@ export async function renderAccount(target) {
   });
 
   root.querySelector("#change-password-btn")?.addEventListener("click", openPasswordSheet);
+  root.querySelector("#privacy-btn")?.addEventListener("click", () => openLegalSheet("privacy"));
+  root.querySelector("#terms-btn")?.addEventListener("click", () => openLegalSheet("terms"));
+  const exportBtn = root.querySelector("#export-ledger-btn");
+  exportBtn?.addEventListener("click", () => exportLedger(exportBtn, root.querySelector("#export-ledger-title")));
+  root.querySelector("#ledger-reset-btn")?.addEventListener("click", () => {
+    openResetDataSheet({
+      onConfirm: async ({ keepStructure }) => {
+        await api.post("/ledger/reset", { keep_structure: keepStructure });
+        window.dispatchEvent(new Event("reconcile:updated"));
+        showToast("Financial data cleared. Ready for fresh uploads.");
+        location.hash = "#import";
+      },
+    });
+  });
+  // Balance mismatches (what Settings used to show first): after the screen draws, so a slow
+  // read never holds it up.
+  api.get("/reconcile").then((data) => {
+    const slot = root.querySelector("#reconcile-slot");
+    if (!slot || !root.isConnected) return;
+    slot.innerHTML = String(reconciliationCard(data));
+    wireReconcile(slot, () => renderAccount(root));
+    window.dispatchEvent(new Event("reconcile:updated"));
+  }).catch(() => {});
   root.querySelector("#hub-signout-btn")?.addEventListener("click", handleSignOut);
   root.querySelector("#delete-account-btn")?.addEventListener("click", () => {
     openDeleteAccountSheet(getState().user);

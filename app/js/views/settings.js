@@ -1,32 +1,12 @@
+// What Settings used to hold, now shown inside You (views/account.js): the balance-mismatch
+// card and its sync buttons, the ledger export, and the reset sheet.
 import { $, html, setHTML } from "../lib/dom.js";
-import { api, isAbort } from "../api/client.js";
+import { api } from "../api/client.js";
 import { getState } from "../state.js";
 import { showToast } from "../components/toast.js";
 import { icon } from "../components/icon.js";
 import { formatKES } from "../lib/money.js";
 import { formatDayLong } from "../lib/dates.js";
-import { openLegalSheet } from "../components/legal-sheet.js";
-
-const THEME_KEY = "ft-theme";
-
-function syncThemeColor() {
-  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
-  if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
-}
-
-function currentTheme() {
-  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-}
-
-function applyTheme(next) {
-  document.documentElement.setAttribute("data-theme", next);
-  try {
-    localStorage.setItem(THEME_KEY, next);
-  } catch {
-    /* private browsing */
-  }
-  syncThemeColor();
-}
 
 function formatMismatchDate(iso) {
   if (!iso) return "";
@@ -65,7 +45,7 @@ function renderMismatchItem(m) {
   return html`<li class="row">${body}</li>`;
 }
 
-function reconciliationCard(reconcileData) {
+export function reconciliationCard(reconcileData) {
   const flagged = (reconcileData?.providers || []).filter(
     (p) => Array.isArray(p.mismatches) && p.mismatches.length > 0,
   );
@@ -133,7 +113,7 @@ function reconciliationCard(reconcileData) {
   `;
 }
 
-function openResetDataSheet({ onConfirm }) {
+export function openResetDataSheet({ onConfirm }) {
   const sheet = $("#sheet");
   if (!sheet) return;
 
@@ -214,145 +194,8 @@ function openResetDataSheet({ onConfirm }) {
   input?.focus();
 }
 
-export async function render(outlet, { signal } = {}) {
-  const isDark = currentTheme() === "dark";
-
-  let reconcileData = null;
-  try {
-    reconcileData = await api.get("/reconcile", { signal });
-  } catch (err) {
-    if (isAbort(err)) return;
-    reconcileData = null;
-  }
-  if (signal?.aborted) return;
-
-  window.dispatchEvent(new Event("reconcile:updated"));
-
-  setHTML(
-    outlet,
-    html`
-      <div class="stack">
-        <header class="tx-topbar">
-          <div class="tx-topbar-left">
-            <button type="button" id="settings-back-btn" class="tx-ghost-btn" aria-label="Back to account">←</button>
-            <div>
-              <h1 class="tx-topbar-title">Settings</h1>
-              <p class="eyebrow">Appearance, data import, policies, and ledger reset</p>
-            </div>
-          </div>
-        </header>
-
-        ${reconciliationCard(reconcileData)}
-
-        <section class="card hub-menu" aria-label="Appearance and ingestion">
-          <div class="hub-row">
-            <span class="tile tile--circle" data-cat-tone="purple">${icon("contrast")}</span>
-            <span class="row-main">
-              <span class="row-title">Theme</span>
-              <span class="row-meta" id="theme-state-label">
-                ${isDark ? "Dark mode active" : "Light mode active"}
-              </span>
-            </span>
-            <button
-              type="button"
-              id="account-theme-btn"
-              class="theme-circle-btn"
-              aria-label="${isDark ? "Switch to light mode" : "Switch to dark mode"}"
-              aria-pressed="${isDark ? "true" : "false"}"
-              title="${isDark ? "Switch to Light" : "Switch to Dark"}"
-            >
-              ${icon("contrast")}
-            </button>
-          </div>
-
-          <a href="#wallets" class="hub-row">
-            <span class="tile tile--circle" data-cat-tone="green">${icon("wallet")}</span>
-            <span class="row-main">
-              <span class="row-title">Accounts</span>
-              <span class="row-meta">Choose which accounts are tracked, or add one</span>
-            </span>
-            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
-          </a>
-
-          <a href="#import" class="hub-row">
-            <span class="tile tile--circle" data-cat-tone="amber">${icon("plus")}</span>
-            <span class="row-main">
-              <span class="row-title">Import data</span>
-              <span class="row-meta">Upload M-Pesa/bank PDF statements or scan receipts</span>
-            </span>
-            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
-          </a>
-
-          <a href="#onboarding" class="hub-row">
-            <span class="tile tile--circle" data-cat-tone="teal">${icon("settings")}</span>
-            <span class="row-main">
-              <span class="row-title">SMS token &amp; forwarder</span>
-              <span class="row-meta">Configure automated SMS alert ingestion</span>
-            </span>
-            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
-          </a>
-        </section>
-
-        <section class="card hub-menu" aria-label="Data and legal">
-          <button type="button" id="export-ledger-btn" class="hub-row hub-row--btn">
-            <span class="tile tile--circle" data-cat-tone="cyan">${icon("list")}</span>
-            <span class="row-main">
-              <span class="row-title" id="export-ledger-title">Export ledger backup</span>
-              <span class="row-meta">Download your accounts and transactions (JSON)</span>
-            </span>
-            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
-          </button>
-
-          <button type="button" id="settings-privacy-btn" class="hub-row hub-row--btn">
-            <span class="tile tile--circle" data-cat-tone="green">${icon("user")}</span>
-            <span class="row-main">
-              <span class="row-title">Privacy Policy</span>
-              <span class="row-meta">Zero-retention SMS guarantee &amp; Kenya DPA rights</span>
-            </span>
-            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
-          </button>
-
-          <button type="button" id="settings-terms-btn" class="hub-row hub-row--btn">
-            <span class="tile tile--circle" data-cat-tone="olive">${icon("list")}</span>
-            <span class="row-main">
-              <span class="row-title">Terms of Service</span>
-              <span class="row-meta">Usage terms, disclaimers, and governing law</span>
-            </span>
-            <span class="row-action" aria-hidden="true">${icon("chevron-right")}</span>
-          </button>
-        </section>
-
-        <section class="card hub-menu" aria-label="Data reset">
-          <button type="button" id="ledger-reset-btn" class="hub-row hub-row--btn">
-            <span class="tile tile--circle" data-cat-tone="coral">${icon("settings")}</span>
-            <span class="row-main">
-              <span class="row-title row-title--danger">Reset financial data</span>
-              <span class="row-meta">Delete all transactions &amp; uploads without deleting your account</span>
-            </span>
-          </button>
-        </section>
-      </div>
-    `,
-  );
-
-  const themeBtn = outlet.querySelector("#account-theme-btn");
-  const themeLabel = outlet.querySelector("#theme-state-label");
-  const exportBtn = outlet.querySelector("#export-ledger-btn");
-  const exportTitle = outlet.querySelector("#export-ledger-title");
-  const resetBtn = outlet.querySelector("#ledger-reset-btn");
-
-  outlet.querySelector("#settings-back-btn")?.addEventListener("click", () => {
-    if (window.history.length > 1) window.history.back();
-    else location.hash = "#account";
-  });
-
-  outlet.addEventListener("click", (event) => {
-    if (event.target.closest("button, a")) return;
-    const row = event.target.closest("[data-tx-id]");
-    if (!row) return;
-    location.hash = `#tx/${encodeURIComponent(row.dataset.txId)}`;
-  });
-
+/** The "Sync balance" buttons on the mismatch card. [rerender] redraws the screen after. */
+export function wireReconcile(outlet, rerender) {
   outlet.querySelectorAll("[data-sync-account-id]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const { syncAccountId, syncProvider, syncBalanceMinor } = btn.dataset;
@@ -363,7 +206,7 @@ export async function render(outlet, { signal } = {}) {
           balance_minor: Number(syncBalanceMinor),
         });
         showToast(`${syncProvider} synced to ${formatKES(Number(syncBalanceMinor))}.`);
-        await render(outlet, { signal });
+        await rerender();
       } catch (err) {
         showToast(err?.message || `Could not sync ${syncProvider}.`);
         btn.disabled = false;
@@ -384,7 +227,7 @@ export async function render(outlet, { signal } = {}) {
         });
       }
       showToast("All account balances synced.");
-      await render(outlet, { signal });
+      await rerender();
     } catch (err) {
       showToast(err?.message || "Could not sync all balances.");
       syncAllBtn.disabled = false;
@@ -392,74 +235,46 @@ export async function render(outlet, { signal } = {}) {
     }
   });
 
-  themeBtn?.addEventListener("click", () => {
-    const next = currentTheme() === "dark" ? "light" : "dark";
-    applyTheme(next);
-    const nowDark = next === "dark";
-    themeBtn.setAttribute("aria-pressed", nowDark ? "true" : "false");
-    themeBtn.setAttribute("aria-label", nowDark ? "Switch to light mode" : "Switch to dark mode");
-    themeBtn.title = nowDark ? "Switch to Light" : "Switch to Dark";
-    if (themeLabel) themeLabel.textContent = nowDark ? "Dark mode active" : "Light mode active";
-    showToast(nowDark ? "Dark mode enabled." : "Light mode enabled.");
-  });
+}
 
-  exportBtn?.addEventListener("click", async () => {
-    exportBtn.disabled = true;
-    if (exportTitle) exportTitle.textContent = "Preparing backup…";
-    try {
-      // The server serves at most 200 a page. Asking for 5,000 at once was refused, and the
-      // .catch(() => []) then saved backups with no transactions in them. Walk the pages.
-      const accounts = (await api.get("/accounts"))?.accounts || [];
-      const transactions = [];
-      for (let offset = 0; offset <= 200000; offset += 200) {
-        const page = await api.get("/transactions", {
-          query: { granularity: "all", all_time: "true", limit: 200, offset },
-          timeoutMs: 30000,
-        });
-        const rows = page?.transactions || [];
-        transactions.push(...rows);
-        if (exportTitle) exportTitle.textContent = `Preparing backup… ${transactions.length} entries`;
-        if (rows.length < 200) break;
-      }
-      const payload = {
-        exported_at: new Date().toISOString(),
-        app: "SyncHela",
-        user: getState().user?.email || null,
-        accounts,
-        transactions,
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `synchela-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast("Ledger backup downloaded.");
-    } catch (err) {
-      showToast(err?.message || "Could not export ledger.");
-    } finally {
-      exportBtn.disabled = false;
-      if (exportTitle) exportTitle.textContent = "Export ledger backup";
+/** Downloads every account and transaction as JSON. */
+export async function exportLedger(exportBtn, exportTitle) {
+  exportBtn.disabled = true;
+  if (exportTitle) exportTitle.textContent = "Preparing backup…";
+  try {
+    // The server serves at most 200 a page. Asking for 5,000 at once was refused, and the
+    // .catch(() => []) then saved backups with no transactions in them. Walk the pages.
+    const accounts = (await api.get("/accounts"))?.accounts || [];
+    const transactions = [];
+    for (let offset = 0; offset <= 200000; offset += 200) {
+      const page = await api.get("/transactions", {
+        query: { granularity: "all", all_time: "true", limit: 200, offset },
+        timeoutMs: 30000,
+      });
+      const rows = page?.transactions || [];
+      transactions.push(...rows);
+      if (exportTitle) exportTitle.textContent = `Preparing backup… ${transactions.length} entries`;
+      if (rows.length < 200) break;
     }
-  });
-
-  outlet.querySelector("#settings-privacy-btn")?.addEventListener("click", () => {
-    openLegalSheet("privacy");
-  });
-
-  outlet.querySelector("#settings-terms-btn")?.addEventListener("click", () => {
-    openLegalSheet("terms");
-  });
-
-  resetBtn?.addEventListener("click", () => {
-    openResetDataSheet({
-      onConfirm: async ({ keepStructure }) => {
-        await api.post("/ledger/reset", { keep_structure: keepStructure });
-        window.dispatchEvent(new Event("reconcile:updated"));
-        showToast("Financial data cleared. Ready for fresh uploads.");
-        location.hash = "#import";
-      },
-    });
-  });
+    const payload = {
+      exported_at: new Date().toISOString(),
+      app: "SyncHela",
+      user: getState().user?.email || null,
+      accounts,
+      transactions,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `synchela-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Ledger backup downloaded.");
+  } catch (err) {
+    showToast(err?.message || "Could not export ledger.");
+  } finally {
+    exportBtn.disabled = false;
+    if (exportTitle) exportTitle.textContent = "Export ledger backup";
+  }
 }
