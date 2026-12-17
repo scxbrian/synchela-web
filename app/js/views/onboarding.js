@@ -630,7 +630,7 @@ function flow(outlet, { mode, signal, onFinish, onExit }) {
             <h1 class="welcome-title tour-title onboard-title">Everything unlocked for 30 days.</h1>
             <p class="welcome-subtitle">
               No card, nothing to cancel. When the trial ends you move to Free and keep all your data.
-              Pro after that is KES 75 a week or KES 3,000 a year.
+              Pro after that is KES 80 a week, KES 340 a month or KES 3,800 a year.
             </p>
           </header>
           <details class="plan-compare" open>

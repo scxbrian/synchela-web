@@ -10,8 +10,9 @@ import { FEATURE_TABLE, PLAN_LABELS, offerNote, planState, planSummaryLine, pric
 import { showToast } from "./toast.js";
 
 const FALLBACK_PRICES = [
-  { plan: "weekly", amount_minor: 7500 },
-  { plan: "yearly", amount_minor: 300000 },
+  { plan: "weekly", amount_minor: 8000 },
+  { plan: "monthly", amount_minor: 34000 },
+  { plan: "yearly", amount_minor: 380000 },
 ];
 
 export function featureTable() {

@@ -6,7 +6,8 @@ import { formatKES } from "./money.js";
 
 export const PLAN_LABELS = {
   weekly: { name: "Weekly", per: "/ week", note: "Pay as you go" },
-  yearly: { name: "Yearly", per: "/ year", note: "Save 23% · KES 250/mo" },
+  monthly: { name: "Monthly", per: "/ month", note: "A little less than weekly" },
+  yearly: { name: "Yearly", per: "/ year", note: "Best deal · about KES 317/mo" },
   lifetime: { name: "Forever", per: "once", note: "Pay once, Pro for life" },
 };
 
@@ -37,13 +38,15 @@ export const FEATURE_TABLE = [
   { label: "Statement imports", free: "3 / month", pro: "Unlimited" },
   { label: "Auto-categorisation rules", free: "10", pro: "Unlimited" },
   { label: "Budgets", free: "3 categories", pro: "Unlimited + alerts" },
+  { label: "Budget builder", free: "Sees all, sets 3", pro: "Sets all" },
   { label: "Bills & reminders", free: "3 bills", pro: "Unlimited" },
   { label: "Fuliza & loan fees", free: "This month", pro: "Whole year" },
   { label: "Savings goals", free: "2 goals", pro: "Unlimited" },
   { label: "Insights & health scores", free: "This month", pro: "Any period" },
   { label: "Salary & PAYE calculator", free: "—", pro: "✓" },
   { label: "Balance reconciliation", free: "—", pro: "✓" },
-  { label: "Receipt scanning", free: "—", pro: "✓" },
+  { label: "Receipt scanning, items and shops", free: "✓", pro: "✓" },
+  { label: "Item price history, per kg, cheapest shop", free: "Last price", pro: "✓" },
   { label: "Export & backup (your data)", free: "✓", pro: "✓" },
   { label: "Coming: safe-to-spend, fee-leak alerts, MMF yield, chama splits", free: "—", pro: "✓" },
 ];
