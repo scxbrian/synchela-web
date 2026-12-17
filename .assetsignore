@@ -7,7 +7,6 @@ worker
 tests
 docs
 README.md
-vercel.json
 wrangler.jsonc
 package.json
 package-lock.json

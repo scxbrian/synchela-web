@@ -4,15 +4,21 @@
 // run_worker_first in wrangler.jsonc): /api/* is forwarded to the API server, so the browser only
 // ever talks to this one origin, and /download/android goes to the newest Android release.
 
-const API_ORIGIN = "https://server.tail24046f.ts.net:8443";
+// The API server's address is a Worker secret (`npx wrangler secret put API_ORIGIN`), not in this
+// public repo. The API refuses any call without PROXY_SECRET anyway (REQUIRE_PROXY=on).
 
 // Every tagged release attaches the APK under this fixed name too (synchela-mobile's
 // android-apk.yml), and "latest" skips test builds, so this is always the newest version.
 const ANDROID_APK = "https://github.com/scxbrian/synchela-mobile/releases/latest/download/SyncHela.apk";
 
 async function proxyApi(request, env) {
+  if (!env.API_ORIGIN) {
+    return new Response('{"detail":"The server is not configured."}', {
+      status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+  }
   const url = new URL(request.url);
-  const target = new URL(url.pathname + url.search, API_ORIGIN);
+  const target = new URL(url.pathname + url.search, env.API_ORIGIN);
 
   const headers = new Headers(request.headers);
   headers.set("X-Forwarded-Host", url.host);

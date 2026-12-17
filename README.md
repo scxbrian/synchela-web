@@ -122,7 +122,9 @@ made-up figures. Mocks work only on localhost.
 3. Add the secret `PROXY_SECRET` (Settings → Variables and Secrets, type Secret) with the same
    value as `PROXY_SECRET` in the API's `.env`. The API uses it to rate-limit each visitor by
    their own IP, and, once `REQUIRE_PROXY=on`, to refuse anything that didn't come through here.
-4. Push to `main` to publish.
+4. Add the secret `API_ORIGIN`: the API server's address (scheme, host and port, no path). It is
+   kept out of this repo; without it every `/api/*` call answers 503.
+5. Push to `main` to publish.
 
 **New APK:** nothing to do here. Tagging a release in `synchela-mobile` attaches the APK as
 `SyncHela.apk` too, and the Worker sends `/download/android` to
@@ -131,7 +133,6 @@ builds, so the site always hands out the newest tagged version.
 
 `synchela-api` must list the site's origin in `APP_ORIGINS`.
 
-`vercel.json` is left over from before the move to Cloudflare and is not used.
 
 ## Known limitations
 
