@@ -99,7 +99,7 @@ const LEGAL_DOCS = {
   },
   privacy: {
     title: "Privacy Policy",
-    updated: "Effective December 7, 2026 · Last Updated December 14, 2026",
+    updated: "Effective December 7, 2026 · Last Updated December 17, 2026",
     body: html`
       <p>
         <strong>SCX Labs</strong> (“we,” “our,” or “us”) built <strong>SyncHela</strong> with privacy-by-design at its
@@ -120,7 +120,8 @@ const LEGAL_DOCS = {
       <ul>
         <li><strong>Account &amp; Authentication Data:</strong> Your email address, display name, hashed password (if using email login), or OAuth account identifier from Google Sign-In or Sign in with Apple.</li>
         <li><strong>Structured Ledger &amp; Financial Metadata:</strong> Transaction amounts, dates/times, merchant or counterparty names, transaction reference codes, account labels, custom categories, notes, and budget targets you create or import.</li>
-        <li><strong>Uploaded Statements &amp; Receipts:</strong> When you upload a PDF bank or mobile-money statement or scan a receipt, our parser extracts line-item transaction data. Temporary upload files are deleted immediately after parsing is complete.</li>
+        <li><strong>Uploaded Statements:</strong> When you upload a PDF bank or mobile-money statement, our parser extracts line-item transaction data. Temporary upload files are deleted immediately after parsing is complete.</li>
+        <li><strong>Scanned Receipts:</strong> When you scan a receipt, your phone reads its text and sends that text to SyncHela; the photo stays on your phone and is not uploaded. We keep the shop’s name and KRA PIN, the date, the items with their quantities and prices, the total and VAT, and the KRA control unit (CU) invoice number. A receipt is kept as its own record: it never adds to your spending, and it is linked to a payment only if you choose to link it. Your receipts and the prices on them are private to you and are not shared with other users. You can delete any receipt at any time.</li>
         <li><strong>Message formats you choose to share:</strong> In “Help add your bank” you can send us a message from a bank, SACCO, lender or MMF that SyncHela can’t read yet. It is masked on your device before it is sent: every digit, reference code, email address and link is removed, and any word you tap (such as a name) is hidden. Only what you see is sent. We keep it to add support for that sender, and delete it 30 days after support is added, or after one year at most.</li>
         <li><strong>Technical &amp; Security Logs:</strong> Basic request metadata (such as IP address, device type, browser/OS version, and error diagnostics) used strictly for authentication security, rate limiting, and debugging.</li>
       </ul>
@@ -129,7 +130,8 @@ const LEGAL_DOCS = {
       <p>We process your data solely to:</p>
       <ul>
         <li>Authenticate your account and sync your financial ledger across web and mobile devices.</li>
-        <li>Parse transaction alerts, PDFs, and receipts into categorized ledger entries.</li>
+        <li>Parse transaction alerts and statements into categorized ledger entries, and read scanned receipts into receipt records (shop, items and prices).</li>
+        <li>Show you what you paid for items over time and suggest budgets from your own spending, bills and receipts, for your private viewing.</li>
         <li>Generate personal spending insights, cash-flow summaries, and financial health scores for your private viewing.</li>
         <li>Maintain system security, prevent abuse, and respond to your support requests.</li>
       </ul>
@@ -141,7 +143,7 @@ const LEGAL_DOCS = {
       <p>Under Section 30 of the Kenya Data Protection Act, 2019, we process your personal data based on:</p>
       <ul>
         <li><strong>Contractual Necessity:</strong> To provide the ledger and syncing features you requested when creating an account.</li>
-        <li><strong>Explicit Consent:</strong> When you voluntarily enable SMS parsing, grant notification/shortcut permissions, or upload statements/receipts. You may revoke this consent at any time.</li>
+        <li><strong>Explicit Consent:</strong> When you voluntarily enable SMS parsing, grant notification/shortcut permissions, upload statements, or scan receipts. You may revoke this consent at any time.</li>
         <li><strong>Legitimate Interests:</strong> To secure our infrastructure against unauthorized access and fraud.</li>
       </ul>
 
