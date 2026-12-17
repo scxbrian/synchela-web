@@ -47,7 +47,15 @@ function chart(history) {
   const y = (v) => H - P - ((v - lo) * (H - 2 * P)) / span;
   const line = history.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(h.net_worth_minor).toFixed(1)}`).join(" ");
   const area = `${line} L${x(history.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`;
-  const step = Math.ceil(history.length / 6);
+  // Over a year: one label a year (or every few years), with the year on it, so the labels
+  // don't step back a month each time and read as reversed.
+  const years = history.length > 13;
+  const step = years ? 12 * Math.ceil(history.length / 72) : Math.ceil(history.length / 6);
+  const last = history.length - 1;
+  const label = (h, i) =>
+    (i % step === 0 && (!years || last - i >= step / 2)) || i === last
+      ? monthLabel(h.month) + (years ? ` '${h.month.slice(2, 4)}` : "")
+      : "";
   return html`
     <figure class="wealth-chart" aria-label="Net worth by month">
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
@@ -55,7 +63,7 @@ function chart(history) {
         <path class="wealth-chart-line" d="${line}"></path>
       </svg>
       <figcaption class="wealth-chart-months">
-        ${history.map((h, i) => html`<span>${i % step === 0 || i === history.length - 1 ? monthLabel(h.month) : ""}</span>`)}
+        ${history.map((h, i) => html`<span>${label(h, i)}</span>`)}
       </figcaption>
     </figure>
   `;

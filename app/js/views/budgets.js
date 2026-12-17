@@ -353,7 +353,7 @@ function payrollSection(rawPayroll, totalBudgetMinor, granularity, anchorDate) {
 
       <div class="payslip-breakdown">
         <div class="payslip-item">
-          <span>PAYE (Net of KES 2,400/mo + SHIF relief)</span>
+          <span>PAYE (after KES 2,400 personal relief)</span>
           <strong class="num">${formatKES(payroll.paye_minor)}</strong>
         </div>
         <div class="payslip-item">
