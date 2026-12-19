@@ -16,7 +16,6 @@ export const KINDS = [
   ["expense", "Spending"],
   ["income", "Income"],
   ["transfer", "Transfers"],
-  ["uncategorised", "Uncategorised"],
 ];
 
 export function buildQuery({ granularity, anchorDate, month, kind, q, category, offset }) {
