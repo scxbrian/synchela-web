@@ -70,7 +70,7 @@ export async function mountSmartSort(el, { kind = "expense", onFiled = () => {},
   };
 
   const draw = () => {
-    if (!data || (!data.suggestions?.length && !data.older_count && !older)) { setHTML(el, ""); return; }
+    if (!data || (!data.suggestions?.length && !data.older_count && !older)) { el.replaceChildren(); return; }
     setHTML(el, html`
       <div class="stack smart-sort">
         <h3 class="card-title">${older ? "Sort older payments" : "Sort these in one tap"}</h3>

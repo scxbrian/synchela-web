@@ -26,6 +26,7 @@ export const routes = {
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
   budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
   tax:        { title: "Tax",                        load: () => import("./views/tax.js") },
+  sources:    { title: "Account records",            load: () => import("./views/sources.js") },
   receipts:   { title: "Receipts",                   load: () => import("./views/receipts.js") },
   receipt:    { title: "Receipt",     bare: true,    load: () => import("./views/receipt-detail.js") },
   "receipt-item": { title: "Item",    bare: true,    load: () => import("./views/receipt-item.js") },
@@ -79,7 +80,7 @@ function markActive(name) {
       ? "plan" // Plan's views
       : name === "insights"
         ? "wealth" // the old Insights is Wealth's spending breakdown now
-      : name === "settings"
+      : name === "settings" || name === "sources"
         ? "account" // the gear opens You at its settings
         : name;
   document.querySelectorAll("[data-route]").forEach((link) => {

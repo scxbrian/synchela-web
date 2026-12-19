@@ -689,6 +689,14 @@ export async function renderAccount(target) {
             </span>
             <span class="row-action" aria-hidden="true">›</span>
           </a>
+          <a href="#sources" class="hub-row">
+            <span class="tile">${icon("receipt")}</span>
+            <span class="row-main">
+              <span class="row-title">Account records</span>
+              <span class="row-meta">Statements and messages behind each account, and balance checks</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
           <a href="#import" class="hub-row">
             <span class="tile">${icon("plus")}</span>
             <span class="row-main">

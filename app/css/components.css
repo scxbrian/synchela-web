@@ -2997,3 +2997,7 @@ ul.rows > li { list-style: none; }
 .smart-form [hidden] { display: none; }
 .recap-card { display: flex; flex-direction: column; gap: 4px; width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .join-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; margin-top: var(--s-2); }
+button.via-pick { width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+[data-source] .row-meta[data-tone="neg"] { color: var(--neg-ink); font-weight: 600; }
+[data-source] .row-meta[data-tone="pos"] { color: var(--pos-ink, var(--pos)); font-weight: 600; }
+[data-source] p.row-meta, [data-source] p.row-title { white-space: normal; margin: 0; }

@@ -51,7 +51,7 @@ function billRow(b, { interactive = true } = {}) {
       ${categoryTile(b.name, "expense")}
       <div class="row-main">
         <span class="row-title">${b.name}</span>
-        <span class="row-meta bill-due" data-tone="${tone}">${when} · ${cadenceLabel(b.cadence)}</span>
+        <span class="row-meta bill-due" data-tone="${tone}">${when} · ${cadenceLabel(b.cadence)}${b.via_label && b.paid_via !== "payee" ? ` · via ${b.via_label}` : ""}</span>
       </div>
       <span class="amount num">${formatKES(b.amount_minor, { cents: false })}</span>
     </li>
@@ -185,6 +185,15 @@ function billForm(b = {}) {
       <span>Next due</span>
       <input class="input" name="next_due" type="date" value="${b.next_due || todayISO()}" required>
     </label>
+    <label class="field">
+      <span>Paid to</span>
+      <select class="input" name="paid_via">
+        ${PAID_VIA.map(([v, label]) => html`<option value="${v}" ${v === (b.paid_via || "payee") ? "selected" : ""}>${label}</option>`)}
+      </select>
+    </label>
+    <input type="hidden" name="via_ref" value="${b.paid_via && b.paid_via !== "payee" ? b.via_ref || "" : ""}">
+    <input type="hidden" name="via_label" value="${b.paid_via && b.paid_via !== "payee" ? b.via_label || "" : ""}">
+    <div id="via-slot" class="stack"></div>
   `;
 }
 
@@ -199,7 +208,64 @@ function readForm(form, err) {
   if (!name) return fail("Give the bill a name.");
   if (amount == null || amount < 0) return fail("Enter the usual amount in KES.");
   if (!form.next_due.value) return fail("Pick the next due date.");
-  return { name, amount_minor: amount, cadence: form.cadence.value, next_due: form.next_due.value };
+  const via = form.paid_via.value;
+  const ref = form.via_ref.value || null;
+  if (via === "person" && !ref) return fail("Choose the person you pay.");
+  if (via === "category" && !ref) return fail("Choose the category.");
+  return {
+    name, amount_minor: amount, cadence: form.cadence.value, next_due: form.next_due.value,
+    paid_via: via,
+    via_ref: via === "payee" ? null : ref,
+    via_label: via === "payee" ? null : form.via_label.value || null,
+  };
+}
+
+// "Paid to": a bill cleared by a person (rent to a landlord's number) or by anything filed in a
+// category, as on the phone. Payments to that person close to the amount count, even split.
+const PAID_VIA = [["payee", "Its own name"], ["person", "A person"], ["category", "A category"]];
+
+function wireVia(form) {
+  const slot = form.querySelector("#via-slot");
+  const pick = (ref, label) => { form.via_ref.value = ref || ""; form.via_label.value = label || ""; };
+  const draw = async () => {
+    const via = form.paid_via.value;
+    if (via === "payee") { slot.replaceChildren(); return; }
+    if (via === "person" && form.via_ref.value) {
+      setHTML(slot, html`<div class="row"><div class="row-main"><span class="row-title">${form.via_label.value || form.via_ref.value}</span>
+        <span class="row-meta">${form.via_ref.value}</span></div><button type="button" class="btn btn-soft btn-sm" data-via-change>Change</button></div>
+        <p class="field-hint">Payments to them close to the amount count, even split over a few days (KES 100 + KES 17).</p>`);
+      return;
+    }
+    setHTML(slot, html`<p class="row-meta">${via === "person" ? "Loading people you've paid…" : "Loading your categories…"}</p>`);
+    try {
+      if (via === "person") {
+        const people = (await api.get("/bills/recipients")).people || [];
+        setHTML(slot, people.length
+          ? html`<ul class="rows">${people.map((p) => html`<li><button type="button" class="row row--interactive via-pick" data-ref="${p.ref}" data-label="${p.name}">
+              <span class="row-main"><span class="row-title">${p.name}</span><span class="row-meta">${p.times} payments · last ${formatDay(p.last_on)}</span></span></button></li>`)}</ul>`
+          : html`<p class="row-meta">No one paid by M-Pesa in the last 6 months.</p>`);
+      } else {
+        const cats = ((await api.get("/accounts")).accounts || []).filter((a) => a.kind === "expense" && !a.archived);
+        setHTML(slot, html`<select class="input" data-via-cat aria-label="Category">
+            <option value="">Choose a category</option>
+            ${cats.map((c) => html`<option value="${c.id}" ${c.id === form.via_ref.value ? "selected" : ""}>${c.name}</option>`)}</select>
+          <p class="field-hint">Everything you file in this category counts as paying the bill.</p>`);
+      }
+    } catch (e) {
+      setHTML(slot, html`<p class="row-meta">${e?.message || "Couldn't load that. Check your connection."}</p>`);
+    }
+  };
+  form.paid_via.addEventListener("change", () => { pick(null, null); draw(); });
+  slot.addEventListener("click", (e) => {
+    if (e.target.closest("[data-via-change]")) { pick(null, null); draw(); return; }
+    const b = e.target.closest(".via-pick");
+    if (b) { pick(b.dataset.ref, b.dataset.label); draw(); }
+  });
+  slot.addEventListener("change", (e) => {
+    const sel = e.target.closest("[data-via-cat]");
+    if (sel) pick(sel.value, sel.selectedOptions[0]?.textContent || "");
+  });
+  draw();
 }
 
 function openAddSheet(onDone) {
@@ -222,6 +288,7 @@ function openAddSheet(onDone) {
     `,
   );
   const form = sheet.querySelector("#bill-add-form");
+  wireVia(form);
   const err = sheet.querySelector("#bill-err");
   sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
   form.addEventListener("input", () => { err.hidden = true; });
@@ -297,6 +364,7 @@ async function openBillSheet(id, onDone) {
     `,
   );
   const form = sheet.querySelector("#bill-edit-form");
+  wireVia(form);
   const err = sheet.querySelector("#bill-err");
   sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
   form.addEventListener("input", () => { err.hidden = true; });
