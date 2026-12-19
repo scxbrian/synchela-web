@@ -99,7 +99,7 @@ export async function openEntrySheet(prefill = {}) {
     accounts = [];
   }
 
-  const wallets = accounts.filter((a) => a.kind === "asset" || a.kind === "liability");
+  const wallets = accounts.filter((a) => (a.kind === "asset" || a.kind === "liability") && !a.debt);
   const expenseCats = accounts.filter((a) => a.kind === "expense");
   const incomeCats = accounts.filter((a) => a.kind === "income");
 

@@ -7,6 +7,7 @@ import { sendEmailCode, verifyEmail } from "../api/auth.js";
 import { RESEND_SECONDS, cleanCode, startResendCountdown } from "../components/email-code.js";
 import { icon } from "../components/icon.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
+import { openWhatsNew } from "../components/whats-new.js";
 import { exportLedger, openResetDataSheet, reconciliationCard, wireReconcile } from "./settings.js";
 import { joinTokens, likelyNames, maskSms, smsTokens } from "../lib/formats.js";
 
@@ -799,6 +800,14 @@ export async function renderAccount(target) {
             </span>
             <span class="row-action" aria-hidden="true">›</span>
           </button>
+          <button type="button" id="whats-new-btn" class="hub-row hub-row--btn">
+            <span class="tile">${icon("gift")}</span>
+            <span class="row-main">
+              <span class="row-title">What's new</span>
+              <span class="row-meta">Every update: new things, improvements and fixes</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </button>
           <button type="button" id="privacy-btn" class="hub-row hub-row--btn">
             <span class="tile">${icon("user")}</span>
             <span class="row-main">
@@ -961,6 +970,7 @@ export async function renderAccount(target) {
   });
 
   root.querySelector("#change-password-btn")?.addEventListener("click", openPasswordSheet);
+  root.querySelector("#whats-new-btn")?.addEventListener("click", () => openWhatsNew());
   root.querySelector("#privacy-btn")?.addEventListener("click", () => openLegalSheet("privacy"));
   root.querySelector("#terms-btn")?.addEventListener("click", () => openLegalSheet("terms"));
   const exportBtn = root.querySelector("#export-ledger-btn");

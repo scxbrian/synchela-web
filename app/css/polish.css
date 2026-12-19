@@ -611,3 +611,11 @@ a.hub-row:active,
     transition: none !important;
   }
 }
+/* Settings → What's new */
+.whats-new-release { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.whats-new-release:last-child { border-bottom: 0; }
+.whats-new-release .row-between { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.whats-new-version { margin: 0; font-size: 1rem; }
+.whats-new-list { margin: 0 0 4px; padding-left: 18px; color: var(--ink-2); font-size: 0.9rem; line-height: 1.45; }
+.wealth-meter { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.wealth-meter .row-between, .card .row-between.wealth-wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

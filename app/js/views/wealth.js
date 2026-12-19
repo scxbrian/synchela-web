@@ -215,6 +215,77 @@ function healthCard(d) {
   `;
 }
 
+const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthYear = (iso) => `${FULL_MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+// How quickly you can reach what you own, and the emergency fund against six months of spending.
+function reachCard(d) {
+  const r = d.reach;
+  if (!r || !(d.owned_minor > 0)) return "";
+  const pct = r.months_covered != null ? Math.min(100, Math.round((r.months_covered / r.target_months) * 100)) : null;
+  return html`
+    <section class="card" aria-labelledby="reach-title">
+      <div class="card-head"><h2 id="reach-title" class="card-title">How quickly you can reach it</h2></div>
+      <ul class="rows">
+        <li class="row"><span class="row-main"><span class="row-title">Now</span><span class="row-meta">M-Pesa, bank, cash</span></span><strong class="num">${kes(r.now_minor)}</strong></li>
+        <li class="row"><span class="row-main"><span class="row-title">Within days</span><span class="row-meta">Savings, money market funds</span></span><strong class="num">${kes(r.days_minor)}</strong></li>
+        <li class="row"><span class="row-main"><span class="row-title">Locked</span><span class="row-meta">SACCO, pension, land</span></span><strong class="num">${kes(r.locked_minor)}</strong></li>
+      </ul>
+      ${pct != null ? html`
+        <div class="wealth-meter">
+          <div class="row-between"><strong>Emergency fund</strong><span class="row-meta">${r.months_covered} of ${r.target_months} months</span></div>
+          <div class="track"><div class="track-fill" data-tone="${pct >= 100 ? "pos" : ""}" style="width:${pct}%"></div></div>
+          <p class="row-meta wealth-wrap">${r.to_target_minor > 0
+            ? `${kes(r.to_target_minor)} more would cover six months of your usual spending (${kes(r.avg_spend_minor)} a month).`
+            : "You could live six months on money you can reach within days."}</p>
+        </div>` : ""}
+    </section>
+  `;
+}
+
+// Which loan to pay first and why; on Pro, the repayment pace and the debt-free date.
+function debtPlanCard(d) {
+  const plan = d.debts;
+  if (!plan) return "";
+  const foot = plan.locked
+    ? html`<div class="row-between wealth-wrap"><span class="row-meta">Your repayment pace and the date you'd be debt-free</span><button type="button" class="chip-btn" data-open-plan="debt plan">See Pro</button></div>`
+    : plan.debt_free_on
+      ? html`<p class="row-meta wealth-wrap">You've paid about ${kes(plan.pace_minor || 0)} a month into loans lately. At that pace you'd be debt-free by ${monthYear(plan.debt_free_on)}.</p>`
+      : html`<p class="row-meta wealth-wrap">No repayments in the last three months, so there's no date yet. Paying the first one above saves the most.</p>`;
+  return html`
+    <section class="card" aria-labelledby="debt-title">
+      <div class="card-head"><h2 id="debt-title" class="card-title">Your debt-free plan</h2><a class="chip-btn" href="#bills">Bills & loans</a></div>
+      <ol class="rows">
+        ${plan.order.map((s, i) => html`
+          <li class="row"><span class="row-main"><span class="row-title">${i + 1}. ${s.name}</span><span class="row-meta">${s.why}</span></span>
+            <strong class="num" data-tone="neg">${kes(s.owed_minor)}</strong></li>`)}
+        <li class="row wealth-total"><span class="row-main"><span class="row-title">Total owed</span></span><strong class="num" data-tone="neg">${kes(plan.total_minor)}</strong></li>
+      </ol>
+      ${foot}
+    </section>
+  `;
+}
+
+// What savings earn and where the current pace leads (Pro).
+function headingCard(d) {
+  if (d.locked) return lockedCard("Where you're heading", "What your savings earn and the rate you really get, and when you'd reach your next net worth milestone at your pace.");
+  const e = d.earnings, p = d.projection;
+  if (!e && !p) return "";
+  return html`
+    <section class="card" aria-labelledby="heading-title">
+      <div class="card-head"><h2 id="heading-title" class="card-title">Where you're heading</h2></div>
+      ${e ? html`<ul class="rows">
+        <li class="row"><span class="row-main"><span class="row-title">Savings earned this month</span></span><strong class="num" data-tone="pos">${signed(e.month_minor)}</strong></li>
+        ${e.year_minor > 0 ? html`<li class="row"><span class="row-main"><span class="row-title">Over the last year</span></span><strong class="num" data-tone="pos">${signed(e.year_minor)}</strong></li>` : ""}
+        ${e.accounts.filter((a) => a.rate_pct != null).map((a) => html`<li class="row"><span class="row-main"><span class="row-title">${a.name}</span></span><span class="num">${a.rate_pct}% a year</span></li>`)}
+      </ul>` : ""}
+      ${p ? html`<p class="row-meta wealth-wrap">${p.on
+        ? `At ${signed(p.pace_minor)} a month, you'd reach ${kes(p.goal_minor)} by ${monthYear(p.on)}.`
+        : `Your net worth went down ${kes(-p.pace_minor)} a month lately. Next milestone: ${kes(p.goal_minor)}.`}</p>` : ""}
+    </section>
+  `;
+}
+
 // ---------------------------------------------------------------- sheets
 function sheetEl() {
   return document.getElementById("sheet");
@@ -336,8 +407,12 @@ export async function render(outlet, { signal }) {
   setHTML(outlet, html`
     <div class="stack stack--gap4">
       ${hero(d)}
+      ${d.milestone ? notice({ title: d.milestone }) : ""}
+      ${reachCard(d)}
+      ${debtPlanCard(d)}
       ${movedCard(d)}
       ${ownCard(d.groups || [])}
+      ${headingCard(d)}
       ${oweCard(d.owe || [])}
       ${healthCard(d)}
       <button type="button" id="holding-add-btn" class="btn btn-soft btn-block">${icon("plus")} Add an investment</button>

@@ -836,5 +836,220 @@
         "at_limit": false
       }
     }
+  },
+  "GET /changelog": {
+    "releases": [
+      {
+        "version": "1.0.35",
+        "date": "2026-12-19",
+        "new": [
+          "Settings → What's new.",
+          "Wealth: a debt-free plan."
+        ],
+        "improved": [
+          "Loans show in Owed only."
+        ],
+        "fixed": [
+          "A budget named after its one category no longer shows the name twice."
+        ]
+      },
+      {
+        "version": "1.0.34",
+        "date": "2026-12-19",
+        "new": [
+          "One main budget, and budgets of your own under it."
+        ],
+        "improved": [],
+        "fixed": []
+      }
+    ]
+  },
+  "GET /wealth": {
+    "as_of": "2026-12-19",
+    "net_worth_minor": 4210000,
+    "owned_minor": 6400000,
+    "owed_minor": 2190000,
+    "change_minor": 350000,
+    "change_pct": 9.1,
+    "added_minor": 0,
+    "history": [
+      {
+        "month": "2026-07",
+        "on": "2026-07-28",
+        "net_worth_minor": 2600000
+      },
+      {
+        "month": "2026-08",
+        "on": "2026-08-28",
+        "net_worth_minor": 2900000
+      },
+      {
+        "month": "2026-09",
+        "on": "2026-09-28",
+        "net_worth_minor": 3100000
+      },
+      {
+        "month": "2026-10",
+        "on": "2026-10-28",
+        "net_worth_minor": 3500000
+      },
+      {
+        "month": "2026-11",
+        "on": "2026-11-28",
+        "net_worth_minor": 3860000
+      },
+      {
+        "month": "2026-12",
+        "on": "2026-12-28",
+        "net_worth_minor": 4210000
+      }
+    ],
+    "history_limited": false,
+    "groups": [
+      {
+        "key": "cash",
+        "label": "Cash",
+        "total_minor": 1400000,
+        "share_pct": 22,
+        "items": [
+          {
+            "id": "a1",
+            "name": "M-Pesa",
+            "subtype": "mpesa",
+            "value_minor": 1400000,
+            "put_in_minor": 1400000,
+            "growth_minor": 0,
+            "growth_pct": null,
+            "rate_pct": null,
+            "valued_on": "2026-12-19",
+            "stale": false,
+            "can_value": false
+          }
+        ]
+      },
+      {
+        "key": "savings",
+        "label": "Savings",
+        "total_minor": 3000000,
+        "share_pct": 47,
+        "items": [
+          {
+            "id": "a2",
+            "name": "Ziidi MMF",
+            "subtype": "mmf",
+            "value_minor": 3000000,
+            "put_in_minor": 2900000,
+            "growth_minor": 100000,
+            "growth_year_minor": 100000,
+            "growth_pct": 3.4,
+            "rate_pct": 9.8,
+            "valued_on": "2026-12-18",
+            "stale": false,
+            "can_value": false
+          }
+        ]
+      },
+      {
+        "key": "long_term",
+        "label": "Policies & pensions",
+        "total_minor": 2000000,
+        "share_pct": 31,
+        "items": [
+          {
+            "id": "a3",
+            "name": "SACCO",
+            "subtype": "sacco",
+            "value_minor": 2000000,
+            "put_in_minor": 2000000,
+            "growth_minor": 0,
+            "growth_pct": null,
+            "rate_pct": null,
+            "valued_on": "2026-10-01",
+            "stale": true,
+            "can_value": true
+          }
+        ]
+      }
+    ],
+    "owe": [
+      {
+        "id": "l1",
+        "name": "M-KOPA",
+        "owed_minor": 2060000
+      },
+      {
+        "id": "l2",
+        "name": "Zenka loan",
+        "owed_minor": 100000
+      },
+      {
+        "id": "l3",
+        "name": "Fuliza",
+        "owed_minor": 30000
+      }
+    ],
+    "locked": false,
+    "moved": {
+      "income_minor": 5200000,
+      "spent_minor": 4600000,
+      "fees_minor": 40000,
+      "growth_minor": 25000,
+      "other_minor": -235000,
+      "change_minor": 350000
+    },
+    "health": {
+      "savings_rate_pct": 11,
+      "runway_months": 0.5,
+      "debt_ratio_pct": 34,
+      "fees_year_minor": 410000
+    },
+    "reach": {
+      "now_minor": 1400000,
+      "days_minor": 3000000,
+      "locked_minor": 2000000,
+      "avg_spend_minor": 4500000,
+      "months_covered": 1.0,
+      "target_months": 6,
+      "to_target_minor": 22600000
+    },
+    "debts": {
+      "total_minor": 2160000,
+      "order": [
+        {
+          "id": "l2",
+          "name": "Zenka loan",
+          "owed_minor": 100000,
+          "due_on": "2026-12-10",
+          "why": "Overdue: late fees and calls start here"
+        },
+        {
+          "id": "l1",
+          "name": "M-KOPA",
+          "owed_minor": 2060000,
+          "due_on": null,
+          "why": "Smallest balance: clears quickest"
+        }
+      ],
+      "pace_minor": 300000,
+      "debt_free_on": "2027-08-19",
+      "locked": false
+    },
+    "earnings": {
+      "month_minor": 25000,
+      "year_minor": 100000,
+      "accounts": [
+        {
+          "name": "Ziidi MMF",
+          "rate_pct": 9.8,
+          "year_minor": 100000
+        }
+      ]
+    },
+    "projection": {
+      "pace_minor": 322000,
+      "goal_minor": 5000000,
+      "on": "2027-03-19"
+    },
+    "milestone": "Your net worth has grown 5 months in a row."
   }
 }

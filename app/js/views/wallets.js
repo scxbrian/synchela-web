@@ -30,7 +30,8 @@ const TYPES = [
 const typeOf = (subtype) => TYPES.find(([s]) => s === (subtype || "").toLowerCase());
 
 export function isWallet(acct) {
-  return acct.kind === "asset" || acct.kind === "liability";
+  // A loan from messages lives in Owed, not here (the server marks it debt).
+  return (acct.kind === "asset" || acct.kind === "liability") && !acct.debt;
 }
 
 /** Hides or shows one wallet; resolves to the new state. Shared with the Home wallet sheet. */
