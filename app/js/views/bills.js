@@ -61,7 +61,21 @@ function billRow(b, { interactive = true } = {}) {
 // ---------------------------------------------------------------- loans
 // Fuliza (from statements) and any loan wallet: what is owed, and what borrowing cost.
 function loanOwedText(l) {
+  if (l.due_on && l.due_on < todayISO()) return `Overdue since ${formatDay(l.due_on)}`;
   return l.due_on ? `You owe this · due ${formatDay(l.due_on)}` : "You owe this";
+}
+
+// What the lender's messages add: a stated yearly rate (and what another month costs at it),
+// a payment plan or waiver offer, and Okoa's warning about airtime and Bonga Points.
+function loanFacts(l) {
+  if (!(l.owed_minor > 0)) return [];
+  const out = [];
+  if (l.rate_pct != null) {
+    out.push(`${l.rate_pct}% a year${l.month_cost_minor ? ` · another month costs ${formatKES(l.month_cost_minor)}` : ""}`);
+  }
+  if (l.note) out.push(l.note);
+  if (l.warning) out.push(l.warning);
+  return out;
 }
 
 function loanRow(l) {
@@ -76,6 +90,7 @@ function loanRow(l) {
         <span class="row-title">${l.name}</span>
         <span class="row-meta bill-due" data-tone="${owed ? "neg" : "pos"}">${owed ? loanOwedText(l) : "Paid off"}</span>
         ${month.length ? html`<span class="row-meta">${month.join(" · ")} this month</span>` : ""}
+        ${loanFacts(l).map((t) => html`<span class="row-meta loan-fact">${t}</span>`)}
       </div>
       <span class="amount num">${formatKES(l.owed_minor, { cents: false })}</span>
     </li>

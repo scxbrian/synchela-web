@@ -3001,3 +3001,4 @@ button.via-pick { width: 100%; border: 0; background: none; text-align: left; fo
 [data-source] .row-meta[data-tone="neg"] { color: var(--neg-ink); font-weight: 600; }
 [data-source] .row-meta[data-tone="pos"] { color: var(--pos-ink, var(--pos)); font-weight: 600; }
 [data-source] p.row-meta, [data-source] p.row-title { white-space: normal; margin: 0; }
+.row-meta.loan-fact { white-space: normal; font-size: var(--fs-xs); color: var(--ink-3); }
