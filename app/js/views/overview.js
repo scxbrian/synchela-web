@@ -4,6 +4,7 @@ import { $, html, setHTML } from "../lib/dom.js";
 import { formatKES, parseKES } from "../lib/money.js";
 import { formatDay, formatRange, todayISO } from "../lib/dates.js";
 import { rollTo } from "../lib/odometer.js";
+import { openRecap, recapCard } from "../components/month-recap.js";
 import { icon } from "../components/icon.js";
 import { statCard } from "../components/stat-card.js";
 import { transactionRow } from "../components/transaction-row.js";
@@ -219,6 +220,12 @@ export async function render(outlet, { signal }) {
       event.stopPropagation();
       const acct = acctMap.get(editBtn.dataset.editAccountId);
       if (acct) openAnchorSheet(acct, { onSaved: reload });
+      return;
+    }
+
+    const recap = event.target.closest("[data-recap]");
+    if (recap) {
+      openRecap(recap.dataset.recap);
       return;
     }
 
@@ -459,6 +466,8 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
       </section>
 
       ${accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts })}
+
+      ${recapCard()}
 
       <div id="questions-slot">${questionsCard(cachedQuestions())}</div>
 

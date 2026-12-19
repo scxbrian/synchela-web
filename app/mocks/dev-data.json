@@ -530,5 +530,103 @@
         "amount_minor": 104100
       }
     }
+  },
+  "GET /categories/c_unc": {
+    "category": {
+      "id": "c_unc",
+      "name": "Uncategorised",
+      "kind": "expense"
+    },
+    "summary": {
+      "total_in_minor": 0,
+      "total_out_minor": 380000,
+      "account_count": 1,
+      "entry_count": 6,
+      "accounts": [
+        "M-Pesa"
+      ],
+      "first_seen": "2026-11-01",
+      "last_seen": "2026-11-14"
+    },
+    "transactions": []
+  },
+  "GET /categories/suggestions": {
+    "suggestions": [
+      {
+        "key": "payee:0712",
+        "kind": "payee",
+        "tx_kind": "expense",
+        "suggested_type": "expense",
+        "label": "Mama Mboga",
+        "detail": "4 payments · usually KES 150",
+        "count": 4,
+        "total_minor": 60000,
+        "remembered": true,
+        "category_id": "c1",
+        "category_name": "Groceries",
+        "transaction_ids": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "examples": [],
+        "items": [
+          {
+            "id": "a",
+            "on": "2026-11-14",
+            "time": "18:02",
+            "amount_minor": 15000,
+            "name": "MAMA MBOGA"
+          },
+          {
+            "id": "b",
+            "on": "2026-11-10",
+            "time": "17:40",
+            "amount_minor": 15000,
+            "name": "MAMA MBOGA"
+          },
+          {
+            "id": "c",
+            "on": "2026-11-06",
+            "time": "18:11",
+            "amount_minor": 15000,
+            "name": "MAMA MBOGA"
+          },
+          {
+            "id": "d",
+            "on": "2026-11-02",
+            "time": "19:00",
+            "amount_minor": 15000,
+            "name": "MAMA MBOGA"
+          }
+        ]
+      }
+    ],
+    "uncategorised": 6,
+    "older_count": 12,
+    "older_total_minor": 540000
+  },
+  "GET /accounts": {
+    "accounts": [
+      {
+        "id": "c1",
+        "name": "Groceries",
+        "kind": "expense",
+        "archived": false
+      },
+      {
+        "id": "c2",
+        "name": "Transport",
+        "kind": "expense",
+        "archived": false
+      },
+      {
+        "id": "c_unc",
+        "name": "Uncategorised",
+        "kind": "expense",
+        "archived": false
+      }
+    ]
   }
 }

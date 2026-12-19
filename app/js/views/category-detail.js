@@ -251,6 +251,7 @@ export async function render(outlet, { signal, params }) {
                   >
                     ${icon("edit")}
                   </button>
+                  <button type="button" id="cat-merge-btn" class="btn btn-soft btn-sm" title="Move every entry into another category">Merge into…</button>
                   <button
                     type="button"
                     id="cat-delete-btn"
@@ -293,6 +294,8 @@ export async function render(outlet, { signal, params }) {
             </div>
           </div>
         </section>
+
+        ${cat.name.startsWith("Uncategorised") ? html`<div id="smart-sort-slot"></div>` : ""}
 
         <section class="card stack" aria-label="Category transactions">
           <div class="card-head">
@@ -388,6 +391,16 @@ export async function render(outlet, { signal, params }) {
     }
   });
 
+  // Smart Uncategorised: grouped suggestions above the list, as on the phone.
+  const smartSlot = outlet.querySelector("#smart-sort-slot");
+  if (smartSlot) {
+    import("../components/smart-sort.js").then(({ mountSmartSort }) =>
+      mountSmartSort(smartSlot, { kind: cat.kind, signal, onFiled: () => render(outlet, { signal, params }) }));
+  }
+
+  // Merge: every entry moves into another category of the same kind, then this one goes.
+  outlet.querySelector("#cat-merge-btn")?.addEventListener("click", () => openMergeSheet(cat, outlet, { signal, params }));
+
   outlet.querySelector("#cat-delete-btn")?.addEventListener("click", async () => {
     if (!window.confirm(`Delete "${cat.name}"?`)) return;
     try {
@@ -410,4 +423,46 @@ export async function render(outlet, { signal, params }) {
     clearTimeout(searchTimer);
     activeSearchCtrl?.abort();
   };
+}
+
+async function openMergeSheet(cat, outlet, ctx) {
+  const sheet = document.getElementById("sheet");
+  if (!sheet) return;
+  let others = [];
+  try {
+    const res = await api.get("/accounts");
+    others = (res.accounts || []).filter((a) => a.kind === cat.kind && a.id !== cat.id && !a.archived);
+  } catch (err) {
+    showToast(err?.message || "Couldn't load your categories.");
+    return;
+  }
+  setHTML(sheet, html`
+    <div class="sheet-body stack">
+      <div class="sheet-head">
+        <h2 class="sheet-title">Merge ${cat.name} into…</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <p class="eyebrow">Every entry in ${cat.name} moves to the category you pick, and ${cat.name} is removed. Its budget doesn't carry over.</p>
+      ${others.length
+        ? html`<select class="input" id="merge-into" aria-label="Merge into">${others.map((o) => html`<option value="${o.id}">${o.name}</option>`)}</select>
+            <button type="button" class="btn btn-primary btn-block" id="merge-go">Merge</button>`
+        : html`<p class="row-meta">No other ${cat.kind} category to merge into.</p>`}
+    </div>`);
+  const close = () => (sheet.open ? sheet.close() : sheet.removeAttribute("open"));
+  if (typeof sheet.showModal === "function" && !sheet.open) sheet.showModal(); else sheet.setAttribute("open", "");
+  sheet.querySelector("[data-close]")?.addEventListener("click", close);
+  sheet.querySelector("#merge-go")?.addEventListener("click", async (e) => {
+    const into = sheet.querySelector("#merge-into").value;
+    const name = others.find((o) => o.id === into)?.name || "it";
+    e.currentTarget.disabled = true;
+    try {
+      const res = await api.post(`/accounts/${cat.id}/merge`, { into });
+      close();
+      showToast(`${res.moved ?? 0} entries moved into ${name}.`);
+      location.hash = `#category/${encodeURIComponent(into)}`;
+    } catch (err) {
+      e.currentTarget.disabled = false;
+      showToast(err?.message || "Couldn't merge them.");
+    }
+  });
 }

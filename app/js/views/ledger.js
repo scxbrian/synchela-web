@@ -197,6 +197,11 @@ export function render(outlet, { signal }) {
     if (isAllTime && activeLabel && summary && summary.tx_count > 0) {
       spotlightEl.hidden = false;
       setHTML(spotlightEl, spotlightCard({ label: activeLabel, summary }));
+      // Same person under two names (a till and a phone number): join them, as on the phone.
+      if (filters.q && filters.q.trim()) {
+        spotlightEl.querySelector(".card")?.insertAdjacentHTML("beforeend",
+          `<button type="button" class="join-link" data-join>Same person under another name? Join them</button>`);
+      }
     } else {
       spotlightEl.hidden = true;
       spotlightEl.replaceChildren();
@@ -297,6 +302,16 @@ export function render(outlet, { signal }) {
     const row = event.target.closest("[data-tx-id]");
     if (!row) return;
     location.hash = `#tx/${encodeURIComponent(row.dataset.txId)}`;
+  });
+
+  spotlightEl.addEventListener("click", async (e) => {
+    if (!e.target.closest("[data-join]")) return;
+    const { openJoinPayees } = await import("../components/join-payees.js");
+    openJoinPayees(filters.q.trim(), (into) => {
+      searchEl.value = into;
+      filters.q = into;
+      load(true);
+    });
   });
 
   // Filters live behind the button inside the search bar, as on the phone; a dot shows one is on.
