@@ -221,7 +221,7 @@ const monthYear = (iso) => `${FULL_MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.sl
 // How quickly you can reach what you own, and the emergency fund against six months of spending.
 function reachCard(d) {
   const r = d.reach;
-  if (!r || !(d.owned_minor > 0)) return "";
+  if (!r || !(r.avg_spend_minor > 0 || d.owned_minor > 0)) return "";
   const pct = r.months_covered != null ? Math.min(100, Math.round((r.months_covered / r.target_months) * 100)) : null;
   return html`
     <section class="card" aria-labelledby="reach-title">
@@ -251,7 +251,9 @@ function debtPlanCard(d) {
     ? html`<div class="row-between wealth-wrap"><span class="row-meta">Your repayment pace and the date you'd be debt-free</span><button type="button" class="chip-btn" data-open-plan="debt plan">See Pro</button></div>`
     : plan.debt_free_on
       ? html`<p class="row-meta wealth-wrap">You've paid about ${kes(plan.pace_minor || 0)} a month into loans lately. At that pace you'd be debt-free by ${monthYear(plan.debt_free_on)}.</p>`
-      : html`<p class="row-meta wealth-wrap">No repayments in the last three months, so there's no date yet. Paying the first one above saves the most.</p>`;
+      : plan.pace_minor > 0
+        ? html`<p class="row-meta wealth-wrap">You've paid about ${kes(plan.pace_minor)} a month into loans lately, too slow to clear them soon. ${kes(plan.year_plan_minor || 0)} a month would clear everything in a year.</p>`
+        : html`<p class="row-meta wealth-wrap">No repayments in the last three months. ${kes(plan.year_plan_minor || 0)} a month, starting with the first one above, would clear everything in a year.</p>`;
   return html`
     <section class="card" aria-labelledby="debt-title">
       <div class="card-head"><h2 id="debt-title" class="card-title">Your debt-free plan</h2><a class="chip-btn" href="#bills">Bills & loans</a></div>
