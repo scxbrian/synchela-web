@@ -3002,3 +3002,39 @@ button.via-pick { width: 100%; border: 0; background: none; text-align: left; fo
 [data-source] .row-meta[data-tone="pos"] { color: var(--pos-ink, var(--pos)); font-weight: 600; }
 [data-source] p.row-meta, [data-source] p.row-title { white-space: normal; margin: 0; }
 .row-meta.loan-fact { white-space: normal; font-size: var(--fs-xs); color: var(--ink-3); }
+
+/* Several budgets: cards two to a row under the hero (views/budget-groups.js). */
+.budget-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.budget-card {
+  display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; color: var(--ink);
+  padding: var(--s-4); border-radius: var(--r-card); cursor: pointer; min-width: 0; border: 1px solid var(--line);
+}
+.budget-card[data-frozen="1"] { opacity: 0.6; }
+.budget-card-head { display: flex; align-items: center; gap: var(--s-2); }
+.budget-card-head .icon { width: 14px; height: 14px; color: var(--ink-3); }
+.budget-card-name { flex: 1; font-weight: 700; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-card-cats { font-size: var(--fs-xs); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-card-meter { display: block; height: 6px; border-radius: 3px; background: var(--track); margin: var(--s-2) 0; overflow: hidden; margin-top: auto; }
+.budget-card-bar { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.budget-card-bar[data-tone="warn"] { background: var(--warn); }
+.budget-card-bar[data-tone="neg"] { background: var(--neg); }
+.budget-card strong { font-size: var(--fs-sm); }
+.budget-card-foot { font-size: var(--fs-xs); color: var(--ink-3); font-weight: 600; }
+.budget-card-foot[data-tone="neg"] { color: var(--neg-ink); }
+.budget-card--new {
+  align-items: center; justify-content: center; text-align: center; gap: 6px;
+  background: transparent; border: 1px dashed var(--line); color: var(--accent);
+}
+.budget-card--new .icon { width: 20px; height: 20px; }
+.budget-card--new span { color: var(--ink-3); font-size: var(--fs-xs); }
+.hero-main { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.hero-main:focus-visible { outline: 2px solid var(--hero-ink); outline-offset: 4px; border-radius: 8px; }
+.row--tap { cursor: pointer; }
+.row-meta[data-tone="accent"] { color: var(--accent); }
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-chip {
+  font: inherit; font-size: var(--fs-sm); padding: 7px 12px; border-radius: var(--r-pill);
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer;
+}
+.pick-chip[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--pos-ink); font-weight: 700; }
+.pick-chip:disabled { color: var(--ink-3); cursor: not-allowed; }

@@ -5,11 +5,11 @@ import { formatKES, toMinor } from "../lib/money.js";
 import { todayISO } from "../lib/dates.js";
 import { icon } from "../components/icon.js";
 import { notice, proLock } from "../components/notice.js";
-import { isPro } from "../lib/plan.js";
 import { showToast } from "../components/toast.js";
 import { categoryTile } from "../lib/category-badge.js";
 import { mountPeriodStepper } from "../components/month-nav.js";
 import { planSwitch } from "../components/view-switch.js";
+import { categoryList, groupCards, openGroupSheet, openMainSheet } from "./budget-groups.js";
 
 const PERIOD_META = {
   day: { title: "Daily budget", noun: "day", short: "/day", cad: "Daily" },
@@ -68,35 +68,6 @@ function scalePayroll(payroll, granularity, anchorDate) {
     voluntary_deductions_minor: s(payroll.voluntary_deductions_minor),
     total_deductions_minor: s(payroll.total_deductions_minor),
     net_pay_minor: netScaled,
-  };
-}
-
-function statusMeta(item) {
-  if (item.status === "exceeded") {
-    return {
-      badge: "100%+ Exceeded",
-      barColor: "var(--neg, #dc2626)",
-      widthPct: 100,
-    };
-  }
-  if (item.status === "warning") {
-    return {
-      badge: `${item.pct_used}% · 80% Alert`,
-      barColor: "var(--warn, #d97706)",
-      widthPct: Math.min(100, Math.max(0, Number(item.pct_used || 0))),
-    };
-  }
-  if (item.status === "ok") {
-    return {
-      badge: `${item.pct_used}% used`,
-      barColor: "var(--accent, #16a34a)",
-      widthPct: Math.min(100, Math.max(0, Number(item.pct_used || 0))),
-    };
-  }
-  return {
-    badge: "No limit",
-    barColor: "var(--accent, #16a34a)",
-    widthPct: 0,
   };
 }
 
@@ -378,6 +349,10 @@ function payrollSection(rawPayroll, totalBudgetMinor, granularity, anchorDate) {
           : ""}
       </div>
 
+      ${rawPayroll?.coverage_locked ? html`
+      <button type="button" class="pro-inline" data-open-plan="See how much of your pay your budgets cover.">
+        <span class="pro-badge pro-badge--sm">PRO</span> See how much of your pay your budgets cover
+      </button>` : html`
       <div class="payslip-coverage">
         <div class="insight-bar-top">
           <span class="eyebrow">
@@ -390,7 +365,7 @@ function payrollSection(rawPayroll, totalBudgetMinor, granularity, anchorDate) {
           </span>
         </div>
         <progress class="insight-progress" max="100" value="${allocPct}"></progress>
-      </div>
+      </div>`}
     </section>
   `;
 }
@@ -613,17 +588,9 @@ function openBudgetSheet(item, periodLabel, granularity, { onSaved } = {}) {
   });
 }
 
+// From the server: over budget for everyone, the 80% early warning on Pro.
 function alertsBanner(alerts) {
   if (!alerts || alerts.length === 0) return "";
-  if (!isPro()) {
-    // Threshold alerts are Pro. A Free account still sees each bar fill up below.
-    return html`
-      <button type="button" class="pro-inline" data-open-plan="Get warned at 80% and 100% of every budget.">
-        <span class="pro-badge pro-badge--sm">PRO</span>
-        ${alerts.length} budget${alerts.length === 1 ? "" : "s"} near or over the limit. Turn on alerts.
-      </button>
-    `;
-  }
   const exceeded = alerts.filter((a) => a.status === "exceeded");
   const warning = alerts.filter((a) => a.status === "warning");
 
@@ -632,8 +599,8 @@ function alertsBanner(alerts) {
       <div class="stack">
         <p class="notice-title">
           ${exceeded.length > 0
-            ? `${exceeded.length} ${exceeded.length === 1 ? "category at 100%+" : "categories at 100%+"}`
-            : `${warning.length} ${warning.length === 1 ? "category crossed 80%" : "categories crossed 80%"}`}
+            ? `${exceeded.length} ${exceeded.length === 1 ? "budget is over" : "budgets are over"}`
+            : `${warning.length} ${warning.length === 1 ? "budget crossed 80%" : "budgets crossed 80%"}`}
         </p>
         <ul class="rows">
           ${alerts.map(
@@ -738,22 +705,13 @@ export async function render(outlet, { signal }) {
       };
     });
 
-    const totalBudgetMinor = items.reduce((sum, b) => sum + (b.limit_minor != null ? b.limit_minor : 0), 0);
-    const totalSpentMinor = items.reduce((sum, b) => sum + (b.limit_minor != null ? Number(b.spent_minor || 0) : 0), 0);
+    // Totals come from the server: the main budget when set, else the budgets added up.
+    const totalBudgetMinor = Number(data.total_budget_minor || 0);
+    const totalSpentMinor = Number(data.total_spent_minor || 0);
     const totalRemainingMinor = totalBudgetMinor - totalSpentMinor;
-    const computedAlerts = items
-      .filter((b) => b.limit_minor != null && (b.status === "warning" || b.status === "exceeded"))
-      .map((b) => ({
-        category_id: b.category_id,
-        category_name: b.category_name,
-        status: b.status,
-        pct_used: b.pct_used,
-        spent_minor: b.spent_minor,
-        limit_minor: b.limit_minor,
-      }));
+    const groups = data.groups || [];
 
     const byId = new Map(items.map((b) => [String(b.category_id), b]));
-    const budgetedCount = items.filter((b) => b.limit_minor != null).length;
 
     setHTML(
       outlet,
@@ -768,12 +726,13 @@ export async function render(outlet, { signal }) {
           ${payOnly ? payrollSection(data.payroll, totalBudgetMinor, activeGranularity, dateParam) : html`
           <section class="hero-card" aria-label="${pMeta.title} summary">
             <div class="hero-top">
-              <div>
+              <button type="button" class="hero-main" id="budget-main-edit">
                 <span class="hero-label">${pMeta.title} (${periodLabel})</span>
                 <div class="hero-value num">${formatKES(totalBudgetMinor, { cents: false })}</div>
-              </div>
+                <span class="hero-label">${data.main ? "Edit ›" : "Set your budget ›"}</span>
+              </button>
               <div class="hero-side">
-                <span class="hero-label">${budgetedCount} budgeted ${budgetedCount === 1 ? "category" : "categories"}</span>
+                <span class="hero-label">${groups.length} ${groups.length === 1 ? "budget" : "budgets"}</span>
                 <a class="hero-build" href="#budget-builder">Build my budget ›</a>
               </div>
             </div>
@@ -789,68 +748,9 @@ export async function render(outlet, { signal }) {
             </div>
           </section>
 
-          ${alertsBanner(computedAlerts)}
-
-          <section class="card stack" aria-label="Category limits">
-            <div class="cat-section-head">
-              <div class="cat-section-title-wrap">
-                <h2 class="card-title">Expense categories</h2>
-                <span class="eyebrow">${pMeta.cad} caps · 80% &amp; 100% alerts</span>
-              </div>
-              <button
-                type="button"
-                id="budget-add-cat-btn"
-                class="chip-btn cat-add-btn"
-                aria-label="Add expense category"
-              >
-                + Add
-              </button>
-            </div>
-
-            ${items.length === 0
-              ? notice({
-                  title: "No expense categories yet",
-                  body: "Tap + Add to create an expense category and set its monthly limit.",
-                })
-              : html`
-                  <div class="cat-grid-2x3">
-                    ${items.map((item) => {
-                      const meta = statusMeta(item);
-                      return html`
-                        <button
-                          type="button"
-                          class="cat-tile cat-tile--budget"
-                          data-budget-cat-id="${item.category_id}"
-                          title="${item.category_name}"
-                        >
-                          <div class="cat-tile-top">
-                            ${categoryTile(item.category_name, "expense")}
-                            <span class="cat-tile-body">
-                              <span class="cat-tile-name">${item.category_name}</span>
-                              <span class="cat-tile-meta num">
-                                ${formatKES(item.spent_minor, { cents: false })}${item.limit_minor != null ? ` / ${formatKES(item.limit_minor, { cents: false })}` : ""}
-                              </span>
-                            </span>
-                            <span class="cat-tile-chevron" aria-hidden="true">${icon("chevron-right")}</span>
-                          </div>
-                          ${item.limit_minor != null
-                            ? html`
-                                <div class="budget-tile-meter">
-                                  <div
-                                    class="budget-tile-bar"
-                                    data-width-pct="${meta.widthPct}"
-                                    data-bar-color="${meta.barColor}"
-                                  ></div>
-                                </div>
-                                <span class="budget-tile-status">${meta.badge}</span>
-                              `
-                            : html`<span class="budget-tile-status">No limit</span>`}
-                        </button>
-                      `;
-                    })}
-                  </div>
-                `}
-          </section>
+          ${alertsBanner(data.alerts || [])}
+          ${groupCards(data)}
+          ${categoryList(data)}
           `}
         </div>
       `,
@@ -858,9 +758,14 @@ export async function render(outlet, { signal }) {
 
     unmountStepper = mountPeriodStepper(outlet.querySelector("#budgets-period-stepper"));
 
-    outlet.querySelectorAll(".budget-tile-bar[data-width-pct]").forEach((bar) => {
+    outlet.querySelectorAll(".budget-card-bar[data-width-pct]").forEach((bar) => {
       bar.style.width = `${bar.dataset.widthPct}%`;
-      if (bar.dataset.barColor) bar.style.background = bar.dataset.barColor;
+    });
+    const groupById = new Map(groups.map((g) => [String(g.id), g]));
+    outlet.querySelector("#budget-main-edit")?.addEventListener("click", () => openMainSheet(data.main, { onSaved: load }));
+    outlet.querySelector("#budget-new-group")?.addEventListener("click", () => openGroupSheet(null, data, { onSaved: load }));
+    outlet.querySelectorAll(".budget-card[data-group-id]").forEach((card) => {
+      card.addEventListener("click", () => openGroupSheet(groupById.get(card.dataset.groupId), data, { onSaved: load }));
     });
 
     outlet.querySelector("#edit-payroll-btn")?.addEventListener("click", () => {
@@ -871,11 +776,13 @@ export async function render(outlet, { signal }) {
       openCreateExpenseCategorySheet({ onCreated: load });
     });
 
-    outlet.querySelectorAll("[data-budget-cat-id]").forEach((tile) => {
-      tile.addEventListener("click", () => {
-        const item = byId.get(String(tile.dataset.budgetCatId));
-        if (!item) return;
-        openBudgetSheet(item, periodLabel, activeGranularity, { onSaved: load });
+    // A category in a budget opens that budget; one in none gets a budget of its own.
+    outlet.querySelectorAll("[data-budget-cat-id]").forEach((row) => {
+      row.addEventListener("click", () => {
+        const g = row.dataset.groupId && groupById.get(row.dataset.groupId);
+        if (g) return openGroupSheet(g, data, { onSaved: load });
+        const item = byId.get(String(row.dataset.budgetCatId));
+        if (item) openBudgetSheet(item, periodLabel, activeGranularity, { onSaved: load });
       });
     });
   };

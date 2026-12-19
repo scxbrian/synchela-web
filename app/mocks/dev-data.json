@@ -677,5 +677,164 @@
         }
       }
     ]
+  },
+  "GET /budgets": {
+    "granularity": "month",
+    "period_label": "2026-12",
+    "month": "2026-12",
+    "period_start": "2026-12-01",
+    "period_end": "2026-12-31",
+    "total_budget_minor": 6000000,
+    "total_spent_minor": 5470000,
+    "total_remaining_minor": 530000,
+    "main": {
+      "monthly_limit_minor": 6000000,
+      "limit_minor": 6000000,
+      "spent_minor": 5470000,
+      "remaining_minor": 530000,
+      "pct_used": 91.2,
+      "status": "warning",
+      "allocated_minor": 5300000,
+      "flexible_minor": 700000,
+      "flexible_spent_minor": 500000,
+      "over_allocated": false
+    },
+    "groups": [
+      {
+        "id": "g1",
+        "name": "Household",
+        "monthly_limit_minor": 4500000,
+        "limit_minor": 4500000,
+        "spent_minor": 4350000,
+        "remaining_minor": 150000,
+        "pct_used": 96.7,
+        "status": "warning",
+        "frozen": false,
+        "categories": [
+          {
+            "id": "c1",
+            "name": "Food & groceries",
+            "spent_minor": 1850000
+          },
+          {
+            "id": "c3",
+            "name": "Rent & bills",
+            "spent_minor": 2500000
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "name": "Getting around",
+        "monthly_limit_minor": 800000,
+        "limit_minor": 800000,
+        "spent_minor": 620000,
+        "remaining_minor": 180000,
+        "pct_used": 77.5,
+        "status": "ok",
+        "frozen": false,
+        "categories": [
+          {
+            "id": "c2",
+            "name": "Transport",
+            "spent_minor": 620000
+          }
+        ]
+      }
+    ],
+    "alerts": [
+      {
+        "category_id": "c1",
+        "category_name": "Household",
+        "group_id": "g1",
+        "status": "warning",
+        "pct_used": 97,
+        "spent_minor": 4350000,
+        "limit_minor": 4500000
+      }
+    ],
+    "budgets": [
+      {
+        "category_id": "c1",
+        "category_name": "Food & groceries",
+        "budget_id": null,
+        "monthly_limit_minor": null,
+        "limit_minor": null,
+        "spent_minor": 1850000,
+        "remaining_minor": null,
+        "pct_used": null,
+        "status": "unbudgeted"
+      },
+      {
+        "category_id": "c2",
+        "category_name": "Transport",
+        "budget_id": null,
+        "monthly_limit_minor": 800000,
+        "limit_minor": 800000,
+        "spent_minor": 620000,
+        "remaining_minor": null,
+        "pct_used": null,
+        "status": "unbudgeted"
+      },
+      {
+        "category_id": "c3",
+        "category_name": "Rent & bills",
+        "budget_id": null,
+        "monthly_limit_minor": null,
+        "limit_minor": null,
+        "spent_minor": 2500000,
+        "remaining_minor": null,
+        "pct_used": null,
+        "status": "unbudgeted"
+      },
+      {
+        "category_id": "c4",
+        "category_name": "Airtime & data",
+        "budget_id": null,
+        "monthly_limit_minor": null,
+        "limit_minor": null,
+        "spent_minor": 90000,
+        "remaining_minor": null,
+        "pct_used": null,
+        "status": "unbudgeted"
+      },
+      {
+        "category_id": "c5",
+        "category_name": "Going out",
+        "budget_id": null,
+        "monthly_limit_minor": null,
+        "limit_minor": null,
+        "spent_minor": 410000,
+        "remaining_minor": null,
+        "pct_used": null,
+        "status": "unbudgeted"
+      },
+      {
+        "category_id": "c6",
+        "category_name": "Health",
+        "budget_id": null,
+        "monthly_limit_minor": null,
+        "limit_minor": null,
+        "spent_minor": 0,
+        "remaining_minor": null,
+        "pct_used": null,
+        "status": "unbudgeted"
+      }
+    ],
+    "payroll": {
+      "has_payroll": false,
+      "gross_minor": 0,
+      "locked": false,
+      "coverage_locked": true
+    },
+    "limits": {
+      "budgets": {
+        "used": 2,
+        "limit": 3,
+        "unlimited": false,
+        "near_limit": true,
+        "at_limit": false
+      }
+    }
   }
 }

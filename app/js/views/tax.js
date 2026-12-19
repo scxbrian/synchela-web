@@ -5,7 +5,7 @@ import { api, isAbort } from "../api/client.js";
 import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
 import { formatDay } from "../lib/dates.js";
-import { errorNotice } from "../components/notice.js";
+import { errorNotice, proLock } from "../components/notice.js";
 import { planSwitch } from "../components/view-switch.js";
 import { openPlanSheet } from "../components/plan-sheet.js";
 
@@ -46,6 +46,11 @@ function page(d, year) {
         <p class="field-hint">${d.note}</p>
       </section>
 
+      ${d.locked ? proLock({
+        title: "Where it went",
+        body: "See PAYE, SHIF, the Housing Levy, NSSF and the VAT on your receipts line by line, earlier years, and an export for filing.",
+        cta: "What's in Pro",
+      }) : html`
       <section class="card">
         <div class="card-head"><h2 class="card-title">From your pay</h2></div>
         ${d.pay_locked
@@ -76,7 +81,7 @@ function page(d, year) {
         <ul class="rows">${(d.rates || []).map((r) => html`<li class="row"><div class="row-main">
           <span class="row-title">${r.label} · since ${formatDay(r.effective_from)}</span>
           ${r.source ? html`<span class="row-meta">${r.source}</span>` : ""}</div></li>`)}</ul>
-      </section>
+      </section>`}
     </div>
   `;
 }

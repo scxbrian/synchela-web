@@ -93,6 +93,9 @@ export async function render(outlet, { signal }) {
             ${d.budget_limit != null ? html`<section class="notice" data-tone="info"><p class="notice-body">Free sets ${d.budget_limit} budgets (${d.budgets_used} used). The biggest ones you keep are set first. Pro sets them all.</p>
               <button type="button" class="btn btn-soft" data-see-plans>What's in Pro</button></section>` : ""}
             ${d.categories.map(row)}
+            <label class="row"><input type="checkbox" id="bb-main">
+              <span class="row-main"><span class="row-title">Make this my main budget</span>
+              <span class="row-meta">Off: your main budget stays as it is.</span></span></label>
             <button type="button" id="bb-set" class="btn btn-primary btn-block"></button>
             <p class="field-hint">Nothing changes until you tap Set. You can change any budget later in Budgets.</p>
           `}
@@ -123,7 +126,12 @@ export async function render(outlet, { signal }) {
     if (set) {
       set.disabled = true; set.textContent = "Setting…";
       try {
-        const res = await api.post("/budgets/apply", { budgets: chosen().map(([category_id, limit_minor]) => ({ category_id, limit_minor })) });
+        const total = chosen().reduce((a, [, v]) => a + v, 0);
+        const setMain = outlet.querySelector("#bb-main")?.checked && total > 0;
+        const res = await api.post("/budgets/apply", {
+          budgets: chosen().map(([category_id, limit_minor]) => ({ category_id, limit_minor })),
+          ...(setMain ? { set_main_minor: total } : {}),
+        });
         const a = res.applied?.length || 0, p = res.needs_pro?.length || 0;
         showToast(`${a} budget${a === 1 ? "" : "s"} set.${p ? ` ${p} more need Pro.` : ""}`);
         location.hash = "#budgets";
