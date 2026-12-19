@@ -1,7 +1,7 @@
 # Cloudflare Pages redirects. First match wins.
 
 # The Android download: /download/android is answered by the Worker (worker/index.js), which
-# sends it to the newest release on GitHub. Every "Download for Android" button points there.
+# sends the newest APK itself as a download. Every "Download for Android" button points there.
 /download          /download/android               302
 
 # The web app lives under /app/.

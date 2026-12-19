@@ -2,7 +2,7 @@
 // Static files (landing at /, web app at /app/) are served straight from the assets in this repo,
 // with _headers and _redirects applied. Only /api/* and /download/android reach this code (see
 // run_worker_first in wrangler.jsonc): /api/* is forwarded to the API server, so the browser only
-// ever talks to this one origin, and /download/android goes to the newest Android release.
+// ever talks to this one origin, and /download/android sends the newest Android APK itself.
 
 // The API server's address is a Worker secret (`npx wrangler secret put API_ORIGIN`), not in this
 // public repo. The API refuses any call without PROXY_SECRET anyway (REQUIRE_PROXY=on).
@@ -48,13 +48,36 @@ async function proxyApi(request, env) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers: out });
 }
 
+// The APK comes from this site, not GitHub: people tap Update and the file downloads straight
+// away as SyncHela-1.0.36.apk, with no GitHub page in between. The Worker asks GitHub which
+// release is newest (its redirect names the tag), then streams the file through.
+async function downloadApk(request) {
+  try {
+    const first = await fetch(ANDROID_APK, { redirect: "manual" });
+    const tagged = first.headers.get("Location") || ANDROID_APK;
+    const version = (tagged.match(/\/download\/v(\d+\.\d+\.\d+)\//) || [])[1];
+    const file = await fetch(tagged, { redirect: "follow" });
+    if (!file.ok || !file.body) throw new Error(`GitHub answered ${file.status}`);
+    const headers = new Headers({
+      "Content-Type": "application/vnd.android.package-archive",
+      "Content-Disposition": `attachment; filename="SyncHela${version ? `-${version}` : ""}.apk"`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    const size = file.headers.get("Content-Length");
+    if (size) headers.set("Content-Length", size);
+    return new Response(request.method === "HEAD" ? null : file.body, { status: 200, headers });
+  } catch {
+    // If GitHub can't be reached, the old way still gets them the file.
+    return new Response(null, { status: 302, headers: { Location: ANDROID_APK, "Cache-Control": "no-store" } });
+  }
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api" || pathname.startsWith("/api/")) return proxyApi(request, env);
-    if (pathname === "/download/android") {
-      return new Response(null, { status: 302, headers: { Location: ANDROID_APK, "Cache-Control": "no-store" } });
-    }
+    if (pathname === "/download/android") return downloadApk(request);
     return env.ASSETS.fetch(request);
   },
 };
