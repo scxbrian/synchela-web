@@ -2,7 +2,8 @@ import { api, isAbort } from "../api/client.js";
 import { getState, subscribe } from "../state.js";
 import { $, html, setHTML } from "../lib/dom.js";
 import { formatKES, parseKES } from "../lib/money.js";
-import { formatRange, todayISO } from "../lib/dates.js";
+import { formatDay, formatRange, todayISO } from "../lib/dates.js";
+import { rollTo } from "../lib/odometer.js";
 import { icon } from "../components/icon.js";
 import { statCard } from "../components/stat-card.js";
 import { transactionRow } from "../components/transaction-row.js";
@@ -12,8 +13,8 @@ import { openTxDetailSheet } from "../components/tx-detail-sheet.js";
 import { showToast } from "../components/toast.js";
 import { mountMonthNav, mountPeriodStepper } from "../components/month-nav.js";
 import { providerSlug } from "../lib/animate-number.js";
-import { cachedBills, comingUpCard, loadBills } from "./bills.js";
-import { cachedGoals, goalCard, loadGoals } from "./goals.js";
+import { cachedBills, comingUpCard, dueText, loadBills } from "./bills.js";
+import { cachedGoals, goalCard, loadGoals, topGoal } from "./goals.js";
 import { cachedQuestions, loadQuestions, openQuestionsSheet, questionsCard } from "./questions.js";
 
 const ACCOUNT_ICONS = { mpesa: "phone", bank: "bank", cash: "cash", savings: "wallet" };
@@ -24,7 +25,6 @@ const ACCOUNT_TYPE_LABELS = {
   savings: "Savings account",
 };
 let lastHeroMinor = null;
-let activeHeroTween = null;
 
 function savedCardLabel(granularity, anchorDate) {
   if (granularity === "day") {
@@ -34,45 +34,6 @@ function savedCardLabel(granularity, anchorDate) {
   if (granularity === "year") return "Saved this year";
   if (granularity === "all") return "Saved all time";
   return "Saved this month";
-}
-
-function animateHeroMinor(outlet, fromMinor, toMinor, { includeFoot = false, duration = 420 } = {}) {
-  if (activeHeroTween) {
-    cancelAnimationFrame(activeHeroTween);
-    activeHeroTween = null;
-  }
-
-  const valueEl = outlet.querySelector(".hero-value");
-  const footEl = includeFoot ? outlet.querySelector(".hero-foot strong") : null;
-  if (!valueEl || fromMinor == null || fromMinor === toMinor) return;
-
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-    valueEl.textContent = formatKES(toMinor, { cents: false });
-    if (footEl) footEl.textContent = formatKES(toMinor);
-    return;
-  }
-
-  const start = performance.now();
-  const delta = toMinor - fromMinor;
-
-  const step = (now) => {
-    const t = Math.min(1, (now - start) / duration);
-    const eased = 1 - Math.pow(1 - t, 3);
-    const current = Math.round(fromMinor + delta * eased);
-
-    valueEl.textContent = formatKES(current, { cents: false });
-    if (footEl) footEl.textContent = formatKES(current);
-
-    if (t < 1) {
-      activeHeroTween = requestAnimationFrame(step);
-    } else {
-      valueEl.textContent = formatKES(toMinor, { cents: false });
-      if (footEl) footEl.textContent = formatKES(toMinor);
-      activeHeroTween = null;
-    }
-  };
-
-  activeHeroTween = requestAnimationFrame(step);
 }
 
 function sortAccountsByRecent(accounts, transactions) {
@@ -159,9 +120,12 @@ export async function render(outlet, { signal }) {
     );
 
     if (animate && prevHeroMinor != null && prevHeroMinor !== nextHeroMinor) {
-      animateHeroMinor(outlet, prevHeroMinor, nextHeroMinor, {
-        includeFoot: Boolean(selectedAccount),
-      });
+      // Rolls like an odometer, as on the phone.
+      rollTo(
+        outlet.querySelector(".hero-value"),
+        formatKES(prevHeroMinor, { cents: false }),
+        formatKES(nextHeroMinor, { cents: false }),
+      );
     }
     lastHeroMinor = nextHeroMinor;
 
@@ -202,9 +166,9 @@ export async function render(outlet, { signal }) {
       window.dispatchEvent(new Event("reconcile:updated"));
       // Bills load after Home has drawn, so a slow bills read never holds Home up.
       loadBills({ signal: ctrl.signal })
-        .then((bills) => {
-          const slot = outlet.querySelector("#bills-slot");
-          if (slot && !signal.aborted) setHTML(slot, comingUpCard(bills));
+        .then(() => {
+          const slot = outlet.querySelector("#duo-slot");
+          if (slot && !signal.aborted) setHTML(slot, homeDuo(cachedGoals(), cachedBills()));
         })
         .catch(() => {});
       loadQuestions({ signal: ctrl.signal })
@@ -214,9 +178,9 @@ export async function render(outlet, { signal }) {
         })
         .catch(() => {});
       loadGoals({ signal: ctrl.signal })
-        .then((goals) => {
-          const slot = outlet.querySelector("#goals-slot");
-          if (slot && !signal.aborted) setHTML(slot, goalCard(goals));
+        .then(() => {
+          const slot = outlet.querySelector("#duo-slot");
+          if (slot && !signal.aborted) setHTML(slot, homeDuo(cachedGoals(), cachedBills()));
         })
         .catch(() => {});
     } catch (err) {
@@ -255,6 +219,12 @@ export async function render(outlet, { signal }) {
       event.stopPropagation();
       const acct = acctMap.get(editBtn.dataset.editAccountId);
       if (acct) openAnchorSheet(acct, { onSaved: reload });
+      return;
+    }
+
+    if (event.target.closest("[data-safe-why]")) {
+      const why = safeToSpendWhy(data?.safe_to_spend);
+      if (why) showToast(why);
       return;
     }
 
@@ -305,10 +275,6 @@ export async function render(outlet, { signal }) {
     "abort",
     () => {
       if (activeFetch) activeFetch.abort();
-      if (activeHeroTween) {
-        cancelAnimationFrame(activeHeroTween);
-        activeHeroTween = null;
-      }
       unsubscribe();
       outlet.removeEventListener("click", onClick);
       unmountGranularity();
@@ -438,6 +404,12 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
           <div>
             <span class="hero-label">${heroTitle}</span>
             <div class="hero-value num">${formatKES(heroMinor, { cents: false })}</div>
+            ${!selectedAccount && d.safe_to_spend
+              ? html`<button type="button" class="hero-safe" data-safe-why>
+                  Safe to spend <span class="num">${formatKES(Math.max(0, d.safe_to_spend.amount_minor), { cents: false })}</span>
+                  until ${formatDay(d.safe_to_spend.until)}
+                </button>`
+              : ""}
           </div>
           ${selectedAccount
             ? html`
@@ -490,9 +462,7 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
 
       <div id="questions-slot">${questionsCard(cachedQuestions())}</div>
 
-      <div id="goals-slot">${goalCard(cachedGoals())}</div>
-
-      <div id="bills-slot">${comingUpCard(cachedBills())}</div>
+      <div id="duo-slot">${homeDuo(cachedGoals(), cachedBills())}</div>
 
       <div class="overview-period-row">
         <div id="overview-period-granularity"></div>
@@ -532,6 +502,57 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
   `;
 }
 
+// Savings goal and Coming up side by side as two small cards, as on the phone. When only one
+// has something to show (or one is a nudge), the full-width card is used instead.
+function homeDuo(goalsData, billsData) {
+  const goal = topGoal(goalsData?.goals || []);
+  const bills = (billsData?.bills || []).filter((b) => b.coming_up ?? true);
+  const owing = (billsData?.loans || []).filter((l) => l.owed_minor > 0);
+  if (!goal || (!bills.length && !owing.length)) {
+    return html`${goalCard(goalsData)}${comingUpCard(billsData)}`;
+  }
+  const goals = goalsData.goals.length;
+  const pct = Math.max(0, Math.min(100, Math.round(Number(goal.pct ?? (goal.saved_minor / Math.max(1, goal.target_minor)) * 100))));
+  const first = owing[0] ? null : bills[0];
+  const more = owing.length + bills.length - 1;
+  return html`
+    <div class="home-duo">
+      <a class="card mini-card" href="#goals">
+        <span class="mini-head"><span>Savings goal</span><span class="mini-more">${goals > 1 ? `${goals} ` : ""}›</span></span>
+        <span class="mini-title">${goal.name}</span>
+        <span class="mini-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></span>
+        <span class="mini-amount num">${formatKES(goal.saved_minor, { cents: false })}</span>
+        <span class="mini-meta">of ${formatKES(goal.target_minor, { cents: false })}</span>
+      </a>
+      <a class="card mini-card" href="#bills">
+        <span class="mini-head"><span>Coming up</span><span class="mini-more">›</span></span>
+        ${first
+          ? html`<span class="mini-title">${first.name}</span>
+              <span class="mini-meta">${dueText(first)}</span>
+              <span class="mini-amount num">${formatKES(first.amount_minor, { cents: false })}</span>`
+          : html`<span class="mini-title">${owing[0].name}</span>
+              <span class="mini-meta" data-tone="neg">You owe this</span>
+              <span class="mini-amount num">${formatKES(owing[0].owed_minor, { cents: false })}</span>`}
+        ${more > 0 ? html`<span class="mini-meta mini-accent">+${more} more</span>` : ""}
+      </a>
+    </div>
+  `;
+}
+
+// What the safe-to-spend figure is made of, in a sentence (tapping it on the phone says the same).
+function safeToSpendWhy(safe) {
+  if (!safe) return "";
+  const until = formatDay(safe.until);
+  let why = safe.income_name
+    ? `Your next pay from ${safe.income_name} should come about ${until}. `
+    : "No regular pay found, so this runs to the end of the month. ";
+  why += safe.bills_count > 0
+    ? `${safe.bills_count} ${safe.bills_count === 1 ? "bill" : "bills"} due before then (${formatKES(safe.bills_minor, { cents: false })}) are set aside.`
+    : "No tracked bills are due before then.";
+  if (safe.amount_minor < 0) why += ` Bills are more than you have by ${formatKES(-safe.amount_minor, { cents: false })}.`;
+  return why;
+}
+
 function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAccounts }) {
   if (!accounts || accounts.length === 0) {
     return notice({ title: "No accounts yet", body: "Accounts appear here as your transactions come in." });
@@ -549,7 +570,7 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
         ${hasMore
           ? html`
               <button type="button" class="accounts-see-all" data-toggle-accounts aria-expanded="${showAllAccounts}">
-                ${showAllAccounts ? "Show less" : "See all"}
+                ${showAllAccounts ? "Show less" : `See all ${accounts.length}`}
               </button>
             `
           : ""}

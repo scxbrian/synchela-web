@@ -25,6 +25,7 @@ export const routes = {
   pay:        { title: "Pay",         months: true,  load: () => import("./views/budgets.js") },
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
   budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
+  tax:        { title: "Tax",                        load: () => import("./views/tax.js") },
 };
 const DEFAULT_ROUTE = "overview";
 
@@ -67,10 +68,10 @@ export function resolveRoute(hash, user, table = routes) {
 
 function markActive(name) {
   // Categories is a view inside Ledger now, so it (and a category's page) lights Ledger.
-  const navName = ["tx", "categories", "category"].includes(name)
+  const navName = ["tx", "categories", "category", "receipts", "receipt", "receipt-item"].includes(name)
     ? "ledger"
-    : ["budgets", "bills", "goals", "pay"].includes(name)
-      ? "plan" // Plan's four views
+    : ["budgets", "bills", "goals", "pay", "tax", "budget-builder"].includes(name)
+      ? "plan" // Plan's views
       : name === "insights"
         ? "wealth" // the old Insights is Wealth's spending breakdown now
       : name === "settings"

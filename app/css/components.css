@@ -1216,6 +1216,9 @@ textarea.input {
 /* The view switches: Ledger's Transactions | Categories, Plan's four (components/view-switch.js). */
 .view-switch {
   display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto; /* centred, hugging its labels, as on the phone */
   gap: 4px;
   padding: 4px;
   border-radius: var(--r-pill);
@@ -2826,3 +2829,120 @@ button.questions-card { width: 100%; text-align: left; font: inherit; cursor: po
 .question-default .view-switch-tab[aria-checked="true"] { background: var(--ink); color: var(--on-ink); }
 .question-bulk { position: sticky; bottom: 0; padding-top: var(--s-2); background: var(--surface); }
 .question-card { display: grid; gap: var(--s-2); padding: var(--s-4); }
+
+/* ---------- Home: safe to spend, odometer, goal + Coming up side by side ---------- */
+.hero-safe {
+  display: block;
+  margin-top: var(--s-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.hero-safe:hover { text-decoration: underline; }
+body.hide-balances .hero-safe .num { filter: blur(6px); }
+
+.odo-digit {
+  display: inline-block;
+  height: 1.1em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.odo-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.odo-strip > span { height: 1.1em; line-height: 1.1em; }
+
+.home-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+}
+.mini-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.mini-head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  margin-bottom: var(--s-2);
+}
+.mini-more { color: var(--accent); font-weight: 700; }
+.mini-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-meta { color: var(--ink-2); font-size: var(--fs-sm); }
+.mini-meta[data-tone="neg"] { color: var(--neg, #e5484d); }
+.mini-accent { color: var(--accent); font-weight: 700; }
+.mini-amount { margin-top: auto; padding-top: var(--s-2); font-weight: 800; }
+.mini-bar { display: block; height: 6px; margin-top: var(--s-2); border-radius: 99px; background: var(--line); overflow: hidden; }
+.mini-bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+body.hide-balances .mini-amount, body.hide-balances .mini-meta.num { filter: blur(6px); }
+
+/* ---------- Ledger: one round search bar with the filters button inside ---------- */
+.search-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 44px;
+  padding: 0 4px 0 var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+.search-pill:focus-within { border-color: var(--accent); }
+.search-pill input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.search-pill-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.search-pill-btn:hover, .search-pill-btn[aria-expanded="true"] { background: var(--surface); }
+.search-pill-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ---------- Plan → Tax ---------- */
+.tax-year { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.tax-year-btns { display: flex; gap: var(--s-2); }
+.tax-total { display: block; margin: var(--s-1) 0 var(--s-2); font-size: var(--fs-2xl); font-weight: 800; }
+.tax-line { list-style: none; padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.tax-line:first-child { border-top: 0; }
+.tax-line summary { display: flex; justify-content: space-between; gap: var(--s-3); cursor: pointer; list-style: none; }
+.tax-line summary::-webkit-details-marker { display: none; }
+.tax-line details p { margin: var(--s-1) 0 0; }
+body.hide-balances .tax-total, body.hide-balances .tax-line .num { filter: blur(6px); }

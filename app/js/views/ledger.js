@@ -1,3 +1,4 @@
+import { icon } from "../components/icon.js";
 import { api, isAbort } from "../api/client.js";
 import { ledgerSwitch } from "../components/view-switch.js";
 import { getState, subscribe } from "../state.js";
@@ -135,9 +136,15 @@ const shell = () => html`
       <div id="ledger-period-stepper"></div>
     </div>
     <div class="filters">
-      <input id="ledger-search" class="input" type="search" placeholder="Search Spotify, Kenya Power, Naivas, Pochi, or phone…"
-             aria-label="Search transactions" autocomplete="off">
-      <div class="chips" role="group" aria-label="Type">
+      <div class="search-pill">
+        ${icon("search")}
+        <input id="ledger-search" type="search" placeholder="Search a payee, shop or phone"
+               aria-label="Search transactions" autocomplete="off">
+        <button type="button" id="ledger-filter-btn" class="search-pill-btn" aria-expanded="false" aria-controls="ledger-chips" aria-label="Filters">
+          ${icon("sliders")}<span class="search-pill-dot" hidden></span>
+        </button>
+      </div>
+      <div class="chips" id="ledger-chips" role="group" aria-label="Type" hidden>
         ${KINDS.map(
           ([value, label]) => html`<button type="button" class="chip-btn" data-kind="${value}"
             aria-pressed="${value === "all" ? "true" : "false"}">${label}</button>`,
@@ -292,10 +299,23 @@ export function render(outlet, { signal }) {
     location.hash = `#tx/${encodeURIComponent(row.dataset.txId)}`;
   });
 
+  // Filters live behind the button inside the search bar, as on the phone; a dot shows one is on.
+  const filterBtn = outlet.querySelector("#ledger-filter-btn");
+  const chipsEl = outlet.querySelector("#ledger-chips");
+  const markFilter = () => {
+    filterBtn.querySelector(".search-pill-dot").hidden = filters.kind === "all";
+  };
+  markFilter();
+  if (filters.kind !== "all") { chipsEl.hidden = false; filterBtn.setAttribute("aria-expanded", "true"); }
+  filterBtn.addEventListener("click", () => {
+    chipsEl.hidden = !chipsEl.hidden;
+    filterBtn.setAttribute("aria-expanded", String(!chipsEl.hidden));
+  });
   chips.forEach((chip) =>
     chip.addEventListener("click", () => {
       filters.kind = chip.dataset.kind;
       chips.forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+      markFilter();
       load(true);
     }),
   );

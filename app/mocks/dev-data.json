@@ -135,7 +135,16 @@
         "to_account": null,
         "source": "manual"
       }
-    ]
+    ],
+    "safe_to_spend": {
+      "amount_minor": 2350000,
+      "until": "2026-11-28",
+      "days_left": 13,
+      "income_name": "Acme Ltd",
+      "income_minor": 6500000,
+      "bills_minor": 420000,
+      "bills_count": 2
+    }
   },
   "GET /transactions": {
     "month": "2026-11",
@@ -236,5 +245,129 @@
         "mismatches": []
       }
     ]
+  },
+  "GET /goals": {
+    "goals": [
+      {
+        "id": "g1",
+        "name": "Phone Fund",
+        "target_minor": 4500000,
+        "saved_minor": 1200000,
+        "pct": 26.7,
+        "status": "active",
+        "target_date": "2027-03-01",
+        "account": {
+          "id": "acc_savings",
+          "name": "Savings"
+        }
+      },
+      {
+        "id": "g2",
+        "name": "Rent buffer",
+        "target_minor": 3000000,
+        "saved_minor": 0,
+        "pct": 0,
+        "status": "active",
+        "target_date": null,
+        "account": {
+          "id": "acc_savings",
+          "name": "Savings"
+        }
+      }
+    ]
+  },
+  "GET /bills": {
+    "bills": [
+      {
+        "id": "b1",
+        "name": "Safaricom Home",
+        "amount_minor": 199900,
+        "cadence": "monthly",
+        "next_due": "2026-11-19",
+        "days_until": 4,
+        "coming_up": true
+      },
+      {
+        "id": "b2",
+        "name": "Netflix",
+        "amount_minor": 110000,
+        "cadence": "monthly",
+        "next_due": "2026-11-24",
+        "days_until": 9,
+        "coming_up": true
+      }
+    ],
+    "loans": [],
+    "suggestions": []
+  },
+  "GET /tax/summary": {
+    "year": 2026,
+    "total_minor": 756800,
+    "lines": [
+      {
+        "code": "paye",
+        "label": "PAYE",
+        "group": "pay",
+        "amount_minor": 73100,
+        "monthly_minor": 73100,
+        "basis": "From your Pay setup, for 1 month of 2026"
+      },
+      {
+        "code": "shif",
+        "label": "SHIF",
+        "group": "pay",
+        "amount_minor": 82500,
+        "monthly_minor": 82500,
+        "basis": "From your Pay setup, for 1 month of 2026"
+      },
+      {
+        "code": "housing_levy",
+        "label": "Housing Levy",
+        "group": "pay",
+        "amount_minor": 45000,
+        "monthly_minor": 45000,
+        "basis": "From your Pay setup, for 1 month of 2026"
+      },
+      {
+        "code": "nssf",
+        "label": "NSSF",
+        "group": "pay",
+        "amount_minor": 180000,
+        "monthly_minor": 180000,
+        "basis": "From your Pay setup, for 1 month of 2026"
+      },
+      {
+        "code": "vat",
+        "label": "VAT on your receipts",
+        "group": "spending",
+        "amount_minor": 376200,
+        "monthly_minor": null,
+        "basis": "2 receipts with VAT printed; 2 without a VAT line not counted"
+      }
+    ],
+    "pay_locked": false,
+    "has_pay": true,
+    "pending": [
+      {
+        "code": "excise_mobile_money_fees",
+        "label": "Excise on M-Pesa fees",
+        "why": "The rate is waiting to be checked against the law."
+      }
+    ],
+    "rates": [
+      {
+        "code": "vat_standard",
+        "label": "VAT",
+        "effective_from": "2016-09-01",
+        "source": "VAT Act 2013"
+      },
+      {
+        "code": "shif",
+        "label": "SHIF",
+        "effective_from": "2024-10-01",
+        "source": "Social Health Insurance Act 2023"
+      }
+    ],
+    "note": "Estimates from what SyncHela can see, not a tax return. KRA's records are the official ones."
   }
 }
