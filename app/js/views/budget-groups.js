@@ -35,7 +35,9 @@ export function groupCards(data) {
       <div class="cat-section-head">
         <h2 class="card-title">Your budgets</h2>
         ${usage && !usage.unlimited && usage.limit != null
-          ? html`<span class="eyebrow">${usage.used} of ${usage.limit} on Free</span>`
+          ? html`<span class="eyebrow">${usage.used > usage.limit
+            ? `${usage.limit} of ${usage.limit} on Free · ${usage.used - usage.limit} paused`
+            : `${usage.used} of ${usage.limit} on Free`}</span>`
           : ""}
       </div>
       <div class="budget-cards">
@@ -55,7 +57,8 @@ export function groupCards(data) {
                 <span class="budget-card-name">${g.name}</span>
                 <span aria-hidden="true">${icon(g.frozen ? "lock" : "chevron-right")}</span>
               </span>
-              <span class="budget-card-cats">${(g.categories || []).map((c) => c.name).join(", ")}</span>
+              <span class="budget-card-cats">${(g.categories || []).length === 1 && g.categories[0].name === g.name
+                ? "1 category" : (g.categories || []).map((c) => c.name).join(", ")}</span>
               <span class="budget-card-meter"><span class="budget-card-bar" data-tone="${tone}" data-width-pct="${pct}"></span></span>
               <strong class="num">${kes(g.spent_minor)} of ${kes(g.limit_minor)}</strong>
               <span class="budget-card-foot" data-tone="${tone === "neg" ? "neg" : ""}">${foot}</span>
