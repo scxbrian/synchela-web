@@ -26,8 +26,13 @@ export const routes = {
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
   budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
   tax:        { title: "Tax",                        load: () => import("./views/tax.js") },
+  receipts:   { title: "Receipts",                   load: () => import("./views/receipts.js") },
+  receipt:    { title: "Receipt",     bare: true,    load: () => import("./views/receipt-detail.js") },
+  "receipt-item": { title: "Item",    bare: true,    load: () => import("./views/receipt-item.js") },
+  "budget-builder": { title: "Build my budget",      load: () => import("./views/budget-builder.js") },
 };
 const DEFAULT_ROUTE = "overview";
+const DETAIL_ROUTES = ["tx", "category", "receipt", "receipt-item"];
 
 // Pending when the server says onboarding is not finished (this covers Google sign-ups,
 // which never pass through the register form), unless this browser already finished it
@@ -50,10 +55,10 @@ export function resolveRoute(hash, user, table = routes) {
   // must not change which page shows, and must survive (a redirect would erase it).
   const raw = hash.replace(/^#/, "").split("?")[0];
   const [base, subId] = raw.split("/");
-  const isTxDetail = base === "tx" && Boolean(subId);
-  const isCatDetail = base === "category" && Boolean(subId);
-  const name = isTxDetail ? "tx" : isCatDetail ? "category" : table[base] ? base : DEFAULT_ROUTE;
-  const params = isTxDetail || isCatDetail ? { id: decodeURIComponent(subId) } : {};
+  // Pages for one thing: "#tx/<id>", "#category/<id>", "#receipt/<id>", "#receipt-item/<key>".
+  const isDetail = DETAIL_ROUTES.includes(base) && Boolean(subId) && Boolean(table[base]);
+  const name = isDetail ? base : table[base] ? base : DEFAULT_ROUTE;
+  const params = isDetail ? { id: decodeURIComponent(subId) } : {};
 
   if (!table[name].public && !user) return { name: "login", params: {}, redirected: true };
   if (user && table.onboarding && isOnboardingPending(user) && name !== "onboarding") {
@@ -63,7 +68,7 @@ export function resolveRoute(hash, user, table = routes) {
     return { name: DEFAULT_ROUTE, params: {}, redirected: true };
   }
   if (name === "login" && user) return { name: DEFAULT_ROUTE, params: {}, redirected: true };
-  return { name, params, redirected: !isTxDetail && !isCatDetail && name !== raw };
+  return { name, params, redirected: !isDetail && name !== raw };
 }
 
 function markActive(name) {

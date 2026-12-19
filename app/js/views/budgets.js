@@ -772,9 +772,10 @@ export async function render(outlet, { signal }) {
                 <span class="hero-label">${pMeta.title} (${periodLabel})</span>
                 <div class="hero-value num">${formatKES(totalBudgetMinor, { cents: false })}</div>
               </div>
-              <span class="hero-pill">
-                ${budgetedCount} budgeted ${budgetedCount === 1 ? "category" : "categories"}
-              </span>
+              <div class="hero-side">
+                <span class="hero-label">${budgetedCount} budgeted ${budgetedCount === 1 ? "category" : "categories"}</span>
+                <a class="hero-build" href="#budget-builder">Build my budget ›</a>
+              </div>
             </div>
 
             <div class="hero-foot">

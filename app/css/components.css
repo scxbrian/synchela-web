@@ -2946,3 +2946,44 @@ body.hide-balances .mini-amount, body.hide-balances .mini-meta.num { filter: blu
 .tax-line summary::-webkit-details-marker { display: none; }
 .tax-line details p { margin: var(--s-1) 0 0; }
 body.hide-balances .tax-total, body.hide-balances .tax-line .num { filter: blur(6px); }
+
+/* ---------- Build my budget ---------- */
+.bb-row-top { display: flex; align-items: center; gap: var(--s-3); }
+.bb-row .row-title[data-tone="muted"] { color: var(--ink-3); }
+.bb-amount { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2); color: var(--ink-3); }
+.bb-amount[hidden] { display: none; }
+.bb-amount .input { flex: 1; }
+.row-meta[data-tone="neg"] { color: var(--neg); }
+.hero-build {
+  display: inline-block;
+  margin-top: var(--s-2);
+  padding: 8px 14px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+.hero-build:hover { background: rgba(255, 255, 255, 0.26); }
+.hero-side { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+#bb-summary .row-meta { white-space: normal; overflow: visible; }
+
+/* ---------- Receipts ---------- */
+.receipts-period { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.receipts-step { display: flex; align-items: center; gap: var(--s-2); font-weight: 700; font-size: var(--fs-sm); }
+.receipt-chain { display: flex; width: 100%; align-items: center; gap: var(--s-2); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.receipt-chain[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.receipt-item-price { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.receipt-change { font-size: var(--fs-xs); font-weight: 600; }
+.receipt-change[data-tone="neg"] { color: var(--neg); }
+.receipt-change[data-tone="pos"] { color: var(--pos, #30a46c); }
+.receipt-fact { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.receipt-fact span { color: var(--ink-2); }
+.receipt-fact strong { text-align: right; word-break: break-all; }
+.receipt-actions { display: flex; gap: var(--s-2); margin-top: var(--s-2); }
+button.view-switch-tab { border: 0; background: transparent; font: inherit; font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); cursor: pointer; }
+button.view-switch-tab[aria-current="page"] { background: var(--ink); color: var(--on-ink); }
+a.row { color: inherit; text-decoration: none; }
+a.row:hover .row-title { text-decoration: underline; }
+ul.rows > li { list-style: none; }

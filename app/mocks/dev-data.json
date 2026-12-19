@@ -369,5 +369,166 @@
       }
     ],
     "note": "Estimates from what SyncHela can see, not a tax return. KRA's records are the official ones."
+  },
+  "GET /budgets/suggestions": {
+    "months": [
+      "2026-09",
+      "2026-10",
+      "2026-11"
+    ],
+    "categories": [
+      {
+        "category_id": "c1",
+        "category_name": "Groceries",
+        "suggested_minor": 900000,
+        "typical_minor": 862000,
+        "months": {
+          "2026-09": 840000,
+          "2026-10": 862000,
+          "2026-11": 910000
+        },
+        "basis": "spending",
+        "current_limit_minor": 800000
+      },
+      {
+        "category_id": "c2",
+        "category_name": "Transport",
+        "suggested_minor": 350000,
+        "typical_minor": 330000,
+        "months": {
+          "2026-09": 300000,
+          "2026-10": 330000,
+          "2026-11": 345000
+        },
+        "basis": "spending",
+        "current_limit_minor": null
+      }
+    ],
+    "total_minor": 1250000,
+    "income_minor": 6500000,
+    "income_basis": "pay",
+    "left_over_minor": 5250000,
+    "bills_monthly_minor": 310000,
+    "basket_monthly_minor": 0,
+    "uncategorised_minor": 120000,
+    "budget_limit": 3,
+    "budgets_used": 1
+  },
+  "GET /receipts/summary": {
+    "granularity": "month",
+    "total_minor": 476500,
+    "previous_total_minor": 372400,
+    "receipts": 2,
+    "chains": [
+      {
+        "key": "naivas",
+        "name": "Naivas",
+        "total_minor": 104100,
+        "previous_total_minor": 0,
+        "receipts": 1,
+        "items": 7,
+        "recent": [
+          {
+            "id": "r1",
+            "occurred_on": "2026-11-14",
+            "total_minor": 104100,
+            "items": 7
+          }
+        ]
+      },
+      {
+        "key": "eldo-raiya",
+        "name": "Eldo Raiya Supermarket",
+        "total_minor": 372400,
+        "previous_total_minor": 372400,
+        "receipts": 1,
+        "items": 11,
+        "recent": [
+          {
+            "id": "r2",
+            "occurred_on": "2026-11-10",
+            "total_minor": 372400,
+            "items": 11
+          }
+        ]
+      }
+    ]
+  },
+  "GET /receipts/items": {
+    "locked": false,
+    "items": [
+      {
+        "key": "MUMIAS SUGAR",
+        "name": "MUMIAS SUGAR PACKED 1KG",
+        "times": 3,
+        "last_shop": "Naivas",
+        "last_on": "2026-11-14",
+        "last_unit_price_minor": 14500,
+        "last_qty": 2,
+        "per_unit_minor": 14500,
+        "per_unit": "kg",
+        "change_minor": -500,
+        "cheapest_shop": "Naivas"
+      },
+      {
+        "key": "BROOKSIDE LALA",
+        "name": "BROOKSIDE NATURAL LALA 1LTR",
+        "times": 1,
+        "last_shop": "Naivas",
+        "last_on": "2026-11-14",
+        "last_unit_price_minor": 19900,
+        "last_qty": 1,
+        "per_unit_minor": 19900,
+        "per_unit": "litre",
+        "change_minor": null,
+        "cheapest_shop": null
+      }
+    ]
+  },
+  "GET /receipts/basket": {
+    "monthly_minor": 812000,
+    "items": 18,
+    "receipts": 2,
+    "since": "2026-11-10",
+    "days": 5
+  },
+  "GET /receipts/r1": {
+    "receipt": {
+      "id": "r1",
+      "transaction_id": null,
+      "merchant": "Naivas Limited",
+      "total_minor": 104100,
+      "vat_minor": 12745,
+      "occurred_on": "2026-11-14",
+      "invoice_number": "00133-07100037051",
+      "seller_pin": "P051123223G",
+      "cu_serial": "KRAMW004202110000001",
+      "cu_invoice_number": "0040095570000000001",
+      "qr_url": "https://itax.kra.go.ke/KRA-Portal/invoiceChk.htm?actionCode=loadPage&invoiceNo=1",
+      "lines": [
+        {
+          "name": "ROSY WHITE SERVIETTES 100'S",
+          "qty": 2,
+          "unit_price_minor": 10500,
+          "total_minor": 15800,
+          "qty_unit": "pcs"
+        },
+        {
+          "name": "MUMIAS SUGAR PACKED 1KG",
+          "qty": 2,
+          "unit_price_minor": 14500,
+          "total_minor": 29000,
+          "qty_unit": "pcs"
+        }
+      ],
+      "lines_total_minor": 104100,
+      "lines_match": true,
+      "suggested_match": {
+        "transaction_id": "tx_1",
+        "title": "Naivas",
+        "occurred_on": "2026-11-14",
+        "amount_minor": 104100
+      }
+    }
   }
 }
