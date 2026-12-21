@@ -42,6 +42,7 @@ export const FEATURE_TABLE = [
   { label: "Bills & reminders", free: "3 bills", pro: "Unlimited" },
   { label: "Fuliza & loan fees", free: "This month", pro: "Whole year" },
   { label: "Savings goals", free: "2 goals", pro: "Unlimited" },
+  { label: "Savings challenges with friends", free: "—", pro: "✓" },
   { label: "Insights & health scores", free: "This month", pro: "Any period" },
   { label: "Salary & PAYE calculator", free: "—", pro: "✓" },
   { label: "Balance reconciliation", free: "—", pro: "✓" },

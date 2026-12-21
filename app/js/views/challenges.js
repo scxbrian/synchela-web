@@ -39,7 +39,7 @@ function challengeRow(c) {
 const accountPicker = (accounts) => html`
   <label class="field">
     <span>Save in</span>
-    <select class="input" name="account">${accounts.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select>
+    <select class="input" name="account" required>${accounts.length > 1 ? html`<option value="">Choose an account</option>` : ""}${accounts.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select>
   </label>
   <p class="field-hint">You can't change this account later, only leave. What's already in it doesn't count: everyone starts from zero.</p>
   <p class="field-hint">${WHAT_SHOWS}</p>
@@ -100,6 +100,7 @@ function openCreate(accounts) {
     if (!form.name.value.trim()) throw new Error("Give the challenge a name.");
     if (!target || target <= 0) throw new Error("Enter how much each person aims to save.");
     if (!form.ends_on.value || form.ends_on.value <= todayISO()) throw new Error("Pick an end date after today.");
+    if (!form.account.value) throw new Error("Choose the account you'll save in.");
     const made = await api.post("/challenges", {
       name: form.name.value.trim(), target_minor: target, ends_on: form.ends_on.value, account_id: form.account.value,
     });
@@ -134,6 +135,7 @@ function openConfirm(c, code, accounts) {
     <button type="submit" class="btn btn-primary btn-block">Join</button>
   `);
   onSubmit(sheet, async (form) => {
+    if (!form.account.value) throw new Error("Choose the account you'll save in.");
     const joined = await api.post("/challenges/join", { code, account_id: form.account.value });
     sheet.close();
     location.hash = `#challenge/${joined.id}`;
