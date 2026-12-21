@@ -1,8 +1,7 @@
 # Cloudflare Pages redirects. First match wins.
 
-# The Android download: /download/android is answered by the Worker (worker/index.js), which
-# sends the newest APK itself as a download (the app repo is private; the Worker reads it with
-# the GITHUB_TOKEN secret). Every "Download for Android" button points there.
+# The Android download: the Worker (worker/index.js) sends apk/SyncHela.apk as a download.
+# Every "Download for Android" button points there.
 /download          /download/android               302
 
 # The web app lives under /app/.

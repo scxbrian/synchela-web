@@ -2,7 +2,7 @@
 // Static files (landing at /, web app at /app/) are served straight from the assets in this repo,
 // with _headers and _redirects applied. Only /api/* and /download/android reach this code (see
 // run_worker_first in wrangler.jsonc): /api/* is forwarded to the API server, so the browser only
-// ever talks to this one origin, and /download/android sends the newest Android APK itself.
+// ever talks to this one origin, and /download/android sends the APK in apk/.
 
 // The API server's address is a Worker secret (`npx wrangler secret put API_ORIGIN`), not in this
 // public repo. The API refuses any call without PROXY_SECRET anyway (REQUIRE_PROXY=on).
@@ -44,41 +44,33 @@ async function proxyApi(request, env) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers: out });
 }
 
-// The APK comes from this site, not GitHub: people tap Update and the file downloads straight
-// away as SyncHela-1.0.36.apk. The app's repository is private, so GitHub's own links answer 404
-// to everyone else; the Worker reads the newest release with a read-only token (a Worker secret:
-// `npx wrangler secret put GITHUB_TOKEN`, fine-grained, Contents: read on synchela-mobile only)
-// and streams the file through. The token never reaches the browser.
-const REPO = "scxbrian/synchela-mobile";
-
+// The newest APK is a file in this site (apk/SyncHela.apk, its version in apk/version.txt),
+// replaced at every release with tools/update-apk.sh. It downloads as SyncHela-1.0.37.apk.
 async function downloadApk(request, env) {
-  if (!env.GITHUB_TOKEN) return downloadUnavailable();
-  const gh = { Authorization: `Bearer ${env.GITHUB_TOKEN}`, "User-Agent": "synchela-download", "X-GitHub-Api-Version": "2022-11-28" };
+  const asset = (path) => env.ASSETS.fetch(new Request(new URL(path, request.url)));
   try {
-    const latest = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { ...gh, Accept: "application/vnd.github+json" } });
-    if (!latest.ok) throw new Error(`release ${latest.status}`);
-    const release = await latest.json();
-    const asset = (release.assets || []).find((a) => a.name === "SyncHela.apk") || (release.assets || []).find((a) => a.name.endsWith(".apk"));
-    if (!asset) throw new Error("no apk");
-    const version = String(release.tag_name || "").replace(/^v/, "");
-    const file = await fetch(`https://api.github.com/repos/${REPO}/releases/assets/${asset.id}`, {
-      headers: { ...gh, Accept: "application/octet-stream" }, redirect: "follow",
-    });
-    if (!file.ok || !file.body) throw new Error(`asset ${file.status}`);
+    const [file, label] = await Promise.all([asset("/apk/SyncHela.apk"), asset("/apk/version.txt")]);
+    if (!file.ok || !file.body) throw new Error(`apk ${file.status}`);
+    const version = label.ok ? (await label.text()).trim() : "";
     const headers = new Headers({
       "Content-Type": "application/vnd.android.package-archive",
-      "Content-Disposition": `attachment; filename="SyncHela${version ? `-${version}` : ""}.apk"`,
-      "Content-Length": String(asset.size),
+      "Content-Disposition": `attachment; filename="SyncHela${/^[\d.]+$/.test(version) ? `-${version}` : ""}.apk"`,
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     });
-    return new Response(request.method === "HEAD" ? null : file.body, { status: 200, headers });
+    const size = file.headers.get("Content-Length");
+    if (size) headers.set("Content-Length", size);
+    if (request.method === "HEAD") {
+      await file.body.cancel();
+      return new Response(null, { status: 200, headers });
+    }
+    return new Response(file.body, { status: 200, headers });
   } catch {
     return downloadUnavailable();
   }
 }
 
-// Never a GitHub link: a plain page that says to try again, with the support address.
+// A plain page that says to try again, with the support address.
 function downloadUnavailable() {
   return new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

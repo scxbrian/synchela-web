@@ -42,7 +42,7 @@ Ledger, Plan, Wealth, You), in light and dark themes.
     ├── help/                    # /help/
     ├── unsubscribe/             # one-click email unsubscribe
     ├── worker/index.js          # the Cloudflare Worker: /api/* to the API, /download/android to
-    │                            # the newest APK on GitHub, the rest static
+    │                            # apk/SyncHela.apk, the rest static
     ├── wrangler.jsonc, _headers, _redirects, .assetsignore
     ├── docs/api-contract.md     # the endpoints the clients call
     └── tests/                   # node:test unit tests
@@ -65,7 +65,7 @@ the CSP-safe helpers in `lib/dom.js`, and cleans up with an `AbortController` wh
 
     browser --> synchela.scxlabs.co.ke (Cloudflare Worker)
                   |-- static files: landing, /app/, /help/, /unsubscribe/
-                  |-- /download/android --> the newest APK on the synchela-mobile GitHub releases
+                  |-- /download/android --> apk/SyncHela.apk in this repo
                   `-- /api/* --> synchela-api (with the shared PROXY_SECRET)
 
 ## Running it locally
@@ -91,7 +91,7 @@ Worker's secrets.
 
 ## Tests
 
-    node --test tests/router.test.mjs tests/lib.test.mjs tests/ledger.test.mjs tests/clients.test.mjs
+    node --test tests/router.test.mjs tests/lib.test.mjs tests/ledger.test.mjs tests/clients.test.mjs tests/worker.test.mjs tests/loans.test.mjs
 
 They cover the router's sign-in guard, money and date helpers, the Ledger's requests, the
 period picker, and the SMS masking shared with the app and the API.
@@ -126,10 +126,9 @@ made-up figures. Mocks work only on localhost.
    kept out of this repo; without it every `/api/*` call answers 503.
 5. Push to `main` to publish.
 
-**New APK:** nothing to do here. Tagging a release in `synchela-mobile` attaches the APK as
-`SyncHela.apk` too, and the Worker sends `/download/android` to
-`github.com/scxbrian/synchela-mobile/releases/latest/download/SyncHela.apk`. "Latest" skips test
-builds, so the site always hands out the newest tagged version.
+**New APK:** once a release is built, run `tools/update-apk.sh 1.0.37` here, then commit and push.
+It downloads the APK, checks it, and replaces `apk/SyncHela.apk` and `apk/version.txt`, which the
+Worker sends from `/download/android`. The site never fetches anything from GitHub.
 
 `synchela-api` must list the site's origin in `APP_ORIGINS`.
 
