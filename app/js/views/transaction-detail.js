@@ -353,6 +353,11 @@ export async function render(outlet, { signal, params }) {
     );
 
     bindQuestionSection(outlet, tx, (question) => {
+      if (question && String(question.transaction_id) !== String(tx.id)) {
+        // Answered from the entry it added, which is gone now: show the withdrawal and its answer.
+        location.hash = `#tx/${encodeURIComponent(question.transaction_id)}`;
+        return;
+      }
       tx = { ...tx, question };
       paint();
     });

@@ -97,6 +97,14 @@
     <path d="M19 3v18" />
     <path d="M19 3c-2.5 0-4 2.2-4 5.5 0 2.5 1.5 4.5 4 4.5" />
   </symbol>
+  <symbol id="motorbike" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="5" cy="17" r="3"/>
+    <circle cx="19" cy="17" r="3"/>
+    <path d="M8 17h4.5l3.6-5"/>
+    <path d="M5 14c0-1.700 1.300-3 3-3h2.500c1 0 1.500 1.300 3 1.300 1.200 0 2-.500 3-1.300"/>
+    <path d="M4 11h4"/>
+    <path d="M13 6h2.500L19 17"/>
+  </symbol>
   <symbol id="car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11" />
     <path d="M3 11h18v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6Z" />

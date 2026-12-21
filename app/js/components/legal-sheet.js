@@ -99,7 +99,7 @@ const LEGAL_DOCS = {
   },
   privacy: {
     title: "Privacy Policy",
-    updated: "Effective December 7, 2026 · Last Updated December 17, 2026",
+    updated: "Effective December 7, 2026 · Last Updated December 21, 2026",
     body: html`
       <p>
         <strong>SCX Labs</strong> (“we,” “our,” or “us”) built <strong>SyncHela</strong> with privacy-by-design at its
@@ -108,11 +108,7 @@ const LEGAL_DOCS = {
         &amp; Apple App Store).
       </p>
       <p>
-        <strong>Core Privacy Guarantee — Raw SMS Bodies Are Never Stored:</strong> When you use SyncHela’s SMS parsing
-        or forwarding features, raw SMS message bodies are processed transiently in memory solely to extract structured
-        transaction metadata (amount, currency, transaction reference code, counterparty name, timestamp, and balance).
-        Immediately upon extraction, the raw SMS text is discarded and is never written to our persistent databases or
-        server logs.
+        <strong>We keep the transaction, not the message.</strong> When SyncHela reads a money SMS, it takes the amount, fee, currency, reference code, who it was with, the time and the balance, and the text itself is not kept. The one exception is a message from a sender we support that we can’t read yet: its text is kept for up to 30 days so we can learn that format, then deleted. If a later version reads it sooner, the text is deleted then. Message text is never written to our server logs.
       </p>
 
       <h4>1. Information We Collect</h4>
@@ -120,8 +116,10 @@ const LEGAL_DOCS = {
       <ul>
         <li><strong>Account &amp; Authentication Data:</strong> Your email address, display name, hashed password (if using email login), or OAuth account identifier from Google Sign-In or Sign in with Apple.</li>
         <li><strong>Structured Ledger &amp; Financial Metadata:</strong> Transaction amounts, dates/times, merchant or counterparty names, transaction reference codes, account labels, custom categories, notes, and budget targets you create or import.</li>
-        <li><strong>Uploaded Statements:</strong> When you upload a PDF bank or mobile-money statement, our parser extracts line-item transaction data. Temporary upload files are deleted immediately after parsing is complete.</li>
+        <li><strong>Uploaded Statements:</strong> When you upload a PDF bank or mobile-money statement, our parser extracts line-item transaction data. Temporary upload files are deleted immediately after parsing is complete. If you send us a statement from a bank we don’t support yet, we keep that file until support is added, or for 30 days at most.</li>
         <li><strong>Scanned Receipts:</strong> When you scan a receipt, your phone reads its text and sends that text to SyncHela; the photo stays on your phone and is not uploaded. We keep the shop’s name and KRA PIN, the date, the items with their quantities and prices, the total and VAT, and the KRA control unit (CU) invoice number. A receipt is kept as its own record: it never adds to your spending, and it is linked to a payment only if you choose to link it. Your receipts and the prices on them are private to you and are not shared with other users. You can delete any receipt at any time.</li>
+        <li><strong>Checking the messages on your phone (Android):</strong> If you turn on SMS capture, SyncHela reads money messages from the senders it supports as they arrive. Unless you turn it off, it also looks again every week, and in full every 30 days, for ones it missed, going no further back than the history you chose. It keeps the amount, fee, balance, date, reference and who the payment was with.</li>
+        <li><strong>Senders SyncHela can’t read yet:</strong> The phone also looks, on the phone only, for money messages from other banks, SACCOs and lenders, and tells you when it finds some. Those messages and the senders’ names are not sent to us unless you choose to share one, as below. You can turn this off in SMS capture.</li>
         <li><strong>Message formats you choose to share:</strong> In “Help add your bank” you can send us a message from a bank, SACCO, lender or MMF that SyncHela can’t read yet. It is masked on your device before it is sent: every digit, reference code, email address and link is removed, and any word you tap (such as a name) is hidden. Only what you see is sent. We keep it to add support for that sender, and delete it 30 days after support is added, or after one year at most.</li>
         <li><strong>Technical &amp; Security Logs:</strong> Basic request metadata (such as IP address, device type, browser/OS version, and error diagnostics) used strictly for authentication security, rate limiting, and debugging.</li>
       </ul>

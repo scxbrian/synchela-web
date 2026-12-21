@@ -306,7 +306,7 @@ function flow(outlet, { mode, signal, onFinish, onExit }) {
   const privacyVisual = () => html`
     <div class="slide-collage">
       <div class="capture-result-card">
-        <span class="capture-status-pill">Parsed in memory · never stored</span>
+        <span class="capture-status-pill">The text is not kept once read</span>
         <p class="capture-result-title">We keep the transaction, not the message</p>
         <p class="capture-result-sub">No ads · No data brokers · Auto sign-out when idle</p>
       </div>

@@ -2,7 +2,7 @@
 // entries by day that load more, and the "delete this and its data" sheet.
 import { api } from "../api/client.js";
 import { html, setHTML } from "../lib/dom.js";
-import { formatDayLong, formatRange } from "../lib/dates.js";
+import { formatDay, formatDayLong, formatRange, todayISO } from "../lib/dates.js";
 import { icon } from "./icon.js";
 import { notice } from "./notice.js";
 import { showToast } from "./toast.js";
@@ -10,8 +10,13 @@ import { transactionRow } from "./transaction-row.js";
 
 export const PAGE_SIZE = 100;
 
-export const spanOf = (first, last) =>
-  (first && last ? formatRange(first.slice(0, 10), last.slice(0, 10)) : "No entries yet");
+/** "2 Jan – 1 Dec", with years once any of it is from another year. */
+export function spanOf(first, last, today = todayISO()) {
+  if (!first || !last) return "No entries yet";
+  const [a, b, year] = [first.slice(0, 10), last.slice(0, 10), today.slice(0, 4)];
+  if (a.startsWith(year) && b.startsWith(year)) return formatRange(a, b);
+  return `${formatDay(a)} ${a.slice(0, 4)} – ${formatDay(b)} ${b.slice(0, 4)}`;
+}
 
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

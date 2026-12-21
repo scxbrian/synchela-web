@@ -3,7 +3,7 @@
 import { api, isAbort } from "../api/client.js";
 import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
-import { formatDay } from "../lib/dates.js";
+import { formatDay, formatDaySmart, todayISO } from "../lib/dates.js";
 import { errorNotice } from "../components/notice.js";
 import { openPlanSheet } from "../components/plan-sheet.js";
 import { count, detailHeader, historyCard, PAGE_SIZE, spanOf, stat, wireDetail } from "../components/detail-page.js";
@@ -13,7 +13,13 @@ const kes = (minor) => formatKES(minor, { cents: false });
 const LOANS_SHOWN = 3;
 
 /** When what's owed would be gone at this pace; once clear, how long it usually takes. */
-export function payoffText(d) {
+export function payoffText(d, today = todayISO()) {
+  if (d.plan) {
+    const ends = `${formatDay(d.plan.ends_on)} ${d.plan.ends_on.slice(0, 4)}`;
+    return d.plan.ends_on >= today
+      ? `At ${kes(d.plan.daily_minor)} a day, the plan ends on ${ends}.`
+      : `The plan was to end on ${ends}, with ${kes(d.plan.left_minor)} still to pay.`;
+  }
   if (d.loan.owed_minor > 0) {
     return d.clear_by
       ? `At about ${kes(d.clear_by.monthly_minor)} a month, this is cleared around ${formatDay(d.clear_by.on)} ${d.clear_by.on.slice(0, 4)}.`
@@ -21,6 +27,35 @@ export function payoffText(d) {
   }
   if (d.average_days == null) return "";
   return d.average_days === 0 ? "You usually clear it the same day." : `You usually clear it in about ${count(d.average_days, "day")}.`;
+}
+
+/** A set-price loan's interest: fixed the day it was given. */
+export function planInterestText(p) {
+  return `Interest is set once, when you get the loan: ${p.interest_pct}% of what you received. It doesn't grow.` +
+    (p.yearly_rate_pct ? ` Paid daily, that's like ${p.yearly_rate_pct}% a year.` : "");
+}
+
+export function otherPaymentsText(o) {
+  const day = (iso) => `${formatDay(iso)} ${iso.slice(0, 4)}`;
+  return `${count(o.count, "payment")}, usually ${kes(o.usual_minor)}, ${day(o.from)} to ${day(o.to)}`;
+}
+
+function planCard(p) {
+  const paid = p.to_repay_minor > 0 ? Math.min(100, Math.round((p.paid_minor * 100) / p.to_repay_minor)) : 0;
+  return html`
+    <section class="card stack" aria-label="This loan">
+      <div class="grid-2">
+        ${stat("You received", kes(p.received_minor))}
+        ${stat("You pay back", kes(p.to_repay_minor))}
+      </div>
+      <div class="grid-2">
+        ${stat("Paid so far", kes(p.paid_minor))}
+        ${stat("Left to pay", kes(p.left_minor), { tone: "neg" })}
+      </div>
+      <progress class="insight-progress goal-bar" max="100" value="${paid}" aria-label="Paid so far">${paid}%</progress>
+      <p class="field-hint">${planInterestText(p)}</p>
+    </section>
+  `;
 }
 
 export function pastLoanText(l) {
@@ -36,7 +71,7 @@ function eachLoan(d, all) {
       <ul class="rows">${shown.map((l) => html`
         <li class="row">
           <div class="row-main">
-            <span class="row-title">${formatDay(l.from)}</span>
+            <span class="row-title">${formatDaySmart(l.from)}</span>
             <span class="row-meta bill-due" data-tone="${l.to ? "" : "neg"}">${pastLoanText(l)}</span>
           </div>
           <span class="detail-side">
@@ -84,6 +119,7 @@ export async function render(outlet, { signal, params }) {
           ${stat("Number of entries", s.entry_count, { meta: count(d.loan_count, "loan") })}
         </div>
       </section>
+      ${d.plan ? planCard(d.plan) : ""}
       <section class="card" aria-label="Now">
         <ul class="rows">${loanRow(l, { interactive: false })}</ul>
         ${payoff ? html`<p class="row-title detail-wrap">${payoff}</p>` : ""}
@@ -93,6 +129,15 @@ export async function render(outlet, { signal, params }) {
           : l.cost ? "" : html`<button type="button" class="card-link" data-see-plans>See this loan's real yearly rate with Pro</button>`}
       </section>
       ${d.loans.length ? html`<div id="each-loan">${eachLoan(d, false)}</div>` : ""}
+      ${d.other_payments
+        ? html`<section class="card" aria-label="Paid before these loans"><ul class="rows"><li class="row">
+            <div class="row-main">
+              <span class="row-title detail-wrap">Paid before these loans</span>
+              <span class="row-meta detail-wrap">${otherPaymentsText(d.other_payments)}</span>
+            </div>
+            <span class="amount num">${kes(d.other_payments.paid_minor)}</span>
+          </li></ul></section>`
+        : ""}
       <div id="detail-history">${historyCard(d.transactions, d.total, "Entries appear here as the lender's messages come in.")}</div>
     </div>
   `);

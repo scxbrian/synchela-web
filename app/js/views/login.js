@@ -632,7 +632,7 @@ export function render(outlet) {
               <button type="button" id="auth-switch-inline" class="ref-inline-link">
                 ${isSignUp ? "Log in" : "Create an account"}
               </button>
-              · Raw SMS bodies are parsed and never stored
+              · We keep the transaction, not the message
               (<button type="button" class="ref-inline-link" data-legal="privacy">Privacy Policy</button>).
             </p>
           </div>

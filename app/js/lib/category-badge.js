@@ -4,6 +4,7 @@ import { icon } from "../components/icon.js";
 const RULES = [
   { test: /food|dining|restaurant|cafe|coffee|lunch|dinner|breakfast|snack/i, glyph: "utensils", tone: "olive" },
   { test: /grocer|supermarket|naivas|quickmart|carrefour|market/i, glyph: "cart", tone: "green" },
+  { test: /motor ?bike|motor ?cycle|boda|piki ?piki|nduthi|scooter/i, glyph: "motorbike", tone: "emerald" },
   { test: /transport|uber|bolt|matatu|fuel|petrol|parking|fare|travel|trip/i, glyph: "car", tone: "emerald" },
   { test: /bill|utilit|power|kplc|water|electricity|internet|wifi|fiber/i, glyph: "bolt", tone: "amber" },
   { test: /airtime|data|safaricom|airtel|telkom|bundles|telecom/i, glyph: "sim", tone: "teal" },

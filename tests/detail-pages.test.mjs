@@ -62,6 +62,31 @@ test("a loan's page adds up the lender, lists each loan and says when it clears"
   assert.equal(pastLoanText({ to: null, days: 0 }), "Not cleared yet · since today");
 });
 
+test("a set-price loan shows received, to pay back, paid, and the interest set once", async () => {
+  const { payoffText, planInterestText, otherPaymentsText } = await import("../app/js/views/loan-page.js");
+  const plan = {
+    received_minor: 1500000, to_repay_minor: 2060000, interest_minor: 560000, paid_minor: 100000, left_minor: 1960000,
+    interest_pct: 37.3, yearly_rate_pct: 113, daily_minor: 10000, days: 206, ends_on: "2027-04-22",
+  };
+  serve({
+    loan: { id: "m", name: "M-KOPA loan", owed_minor: 1960000, cost: null }, plan,
+    other_payments: { count: 88, paid_minor: 1011100, usual_minor: 7000, from: "2022-04-16", to: "2024-10-28" },
+    summary: { first_seen: "2022-04-16", last_seen: "2026-12-01", entry_count: 92, total_in_minor: 0, total_out_minor: 0, interest_minor: 0 },
+    loan_count: 1, loans: [], can_delete: true, total: 0, transactions: [],
+  });
+  const { render } = await import("../app/js/views/loan-page.js");
+  const outlet = outletFor();
+  await render(outlet, { signal: undefined, params: { id: "m" } });
+  const page = String(outlet.innerHTML);
+  for (const text of ["You received", "KES 15,000", "You pay back", "KES 20,600", "Paid so far", "KES 1,000", "Left to pay", "Paid before these loans", "KES 10,111"]) {
+    assert.ok(page.includes(text), text);
+  }
+  assert.match(payoffText({ plan, loan: {} }, "2026-12-21"), /^At KES 100 a day, the plan ends on .*2027\.$/);
+  assert.match(payoffText({ plan, loan: {} }, "2027-05-01"), /KES 19,600 still to pay/);
+  assert.match(planInterestText(plan), /37\.3% of what you received\. It doesn't grow\. Paid daily, that's like 113% a year\./);
+  assert.match(otherPaymentsText({ count: 88, usual_minor: 7000, from: "2022-04-16", to: "2024-10-28" }), /^88 payments, usually KES 70, .*2022 to .*2024$/);
+});
+
 test("the salary card tells a raise from a bonus, and says how late pay is", async () => {
   installBrowser();
   const s = await import("../app/js/components/salary-card.js");
@@ -90,4 +115,11 @@ test("the budget builder plans from spending or from income", async () => {
   assert.equal(earn.note, "Trimmed from a usual KES 9,800 to fit what you earn");
   assert.equal(earn.current_limit_minor, 500000);
   assert.match(incomePlanText(d.from_income), /KES 3,000 to save, less than a fifth \(KES 8,000\)/);
+});
+
+test("dates on a page show years once any of it is from another year", async () => {
+  const { spanOf } = await import("../app/js/components/detail-page.js");
+  assert.match(spanOf("2022-04-16", "2026-12-01", "2026-12-21"), /2022 – .*2026$/);
+  assert.ok(!/20\d\d/.test(spanOf("2026-01-02", "2026-12-01", "2026-12-21")));
+  assert.equal(spanOf(null, null), "No entries yet");
 });

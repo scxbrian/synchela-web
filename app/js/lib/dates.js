@@ -35,6 +35,11 @@ export function formatDay(iso) {
   return parseISO(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" });
 }
 
+/** "14 Nov" this year, "14 Nov 2025" any other year. */
+export function formatDaySmart(iso, today = todayISO()) {
+  return iso.slice(0, 4) === today.slice(0, 4) ? formatDay(iso) : `${formatDay(iso)} ${iso.slice(0, 4)}`;
+}
+
 // formatRange("2026-11-01", "2026-11-15") -> "1–15 Nov"
 export function formatRange(fromISO, toISO) {
   const from = parseISO(fromISO);
