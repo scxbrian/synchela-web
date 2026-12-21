@@ -78,24 +78,27 @@ function loanFacts(l) {
   return out;
 }
 
-function loanRow(l) {
+function loanRow(l, { interactive = true } = {}) {
   const owed = l.owed_minor > 0;
   const month = [];
   if (l.borrowed_month_minor) month.push(`Borrowed ${formatKES(l.borrowed_month_minor, { cents: false })}`);
   if (l.fees_month_minor) month.push(`fees ${formatKES(l.fees_month_minor)}`);
   return html`
-    <li class="row">
+    <li class="row${interactive ? " row--interactive" : ""}" ${interactive ? html`data-loan-id="${l.id}" tabindex="0" role="button"` : ""}>
       ${categoryTile(l.name, "expense")}
       <div class="row-main">
         <span class="row-title">${l.name}</span>
         <span class="row-meta bill-due" data-tone="${owed ? "neg" : "pos"}">${owed ? loanOwedText(l) : "Paid off"}</span>
         ${month.length ? html`<span class="row-meta">${month.join(" · ")} this month</span>` : ""}
-        ${loanFacts(l).map((t) => html`<span class="row-meta loan-fact">${t}</span>`)}
       </div>
       <span class="amount num">${formatKES(l.owed_minor, { cents: false })}</span>
     </li>
   `;
 }
+
+// The server lists the latest borrowed or repaid first and paid-off loans last.
+const LOANS_SHOWN = 3;
+let allLoans = false; // "See more" stays open while the page reloads after a change
 
 // The real cost of borrowing, last 12 months (Pro): "KES 10 for every KES 1,000 borrowed,
 // like a loan at 365% a year", so Fuliza can be set beside a bank or SACCO loan.
@@ -115,8 +118,10 @@ function loansCard(loans) {
   return html`
     <section class="card" aria-labelledby="loans-title">
       <div class="card-head"><h2 id="loans-title" class="card-title">Loans</h2></div>
-      <ul class="rows">${loans.map(loanRow)}</ul>
-      ${loans.map(loanCostText).filter(Boolean).map((t) => html`<p class="loan-real-cost">${t}</p>`)}
+      <ul class="rows">${(allLoans ? loans : loans.slice(0, LOANS_SHOWN)).map((l) => loanRow(l))}</ul>
+      ${loans.length > LOANS_SHOWN
+        ? html`<button type="button" id="loans-more" class="btn btn-soft btn-sm" aria-expanded="${allLoans ? "true" : "false"}">${allLoans ? "See fewer" : `See ${loans.length - LOANS_SHOWN} more`}</button>`
+        : ""}
       <p class="field-hint loans-cost">
         ${year == null
           ? "See what borrowing cost you this year with Pro."
@@ -126,6 +131,32 @@ function loansCard(loans) {
       </p>
     </section>
   `;
+}
+
+/** One loan's facts: what the lender said, and what borrowing from it really cost. */
+function openLoanSheet(l) {
+  const sheet = sheetEl();
+  if (!sheet || !l) return;
+  const cost = loanCostText(l);
+  const facts = loanFacts(l);
+  setHTML(
+    sheet,
+    html`
+      <div class="sheet-body">
+        <div class="sheet-head">
+          <h2 class="sheet-title">${l.name}</h2>
+          <button type="button" class="sheet-close" data-close>Close</button>
+        </div>
+        <ul class="rows">${loanRow(l, { interactive: false })}</ul>
+        ${facts.map((t) => html`<p class="field-hint">${t}</p>`)}
+        ${cost
+          ? html`<p class="loan-real-cost">${cost}</p>`
+          : html`<p class="field-hint">${l.cost ? "No borrowing fees in the last 12 months." : "See what this loan really costs you with Pro."}</p>`}
+      </div>
+    `,
+  );
+  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  sheet.showModal();
 }
 
 /** Home's "Coming up" card: unpaid bills due soon (a payment takes one off by itself),
@@ -495,6 +526,22 @@ export async function render(outlet, { signal }) {
   );
 
   outlet.querySelector("#bill-add-btn")?.addEventListener("click", () => openAddSheet(reload));
+  const wireLoans = () => {
+    outlet.querySelectorAll("[data-loan-id]").forEach((row) => {
+      const open = () => openLoanSheet(loans.find((l) => l.id === row.dataset.loanId));
+      row.addEventListener("click", open);
+      row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    });
+    outlet.querySelector("#loans-more")?.addEventListener("click", () => {
+      allLoans = !allLoans;
+      const holder = document.createElement("div");
+      setHTML(holder, loansCard(loans));
+      outlet.querySelector("#loans-title").closest("section").replaceWith(holder.firstElementChild);
+      wireLoans();
+      outlet.querySelector("#loans-more")?.focus();
+    });
+  };
+  wireLoans();
   outlet.querySelectorAll("[data-bill-id]").forEach((row) => {
     const open = () => openBillSheet(row.dataset.billId, reload);
     row.addEventListener("click", open);
