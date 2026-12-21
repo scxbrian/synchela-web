@@ -70,7 +70,7 @@ test("a set-price loan shows received, to pay back, paid, and the interest set o
   };
   serve({
     loan: { id: "m", name: "M-KOPA loan", owed_minor: 1960000, cost: null }, plan,
-    other_payments: { count: 88, paid_minor: 1011100, usual_minor: 7000, from: "2022-04-16", to: "2024-10-28" },
+    other_payments: { count: 88, paid_minor: 1011100, usual_minor: 7000, from: "2022-04-16", to: "2024-10-28", accounts: [{ account: "123", count: 87, paid_minor: 1000000 }, { account: null, count: 1, paid_minor: 11100 }] },
     summary: { first_seen: "2022-04-16", last_seen: "2026-12-01", entry_count: 92, total_in_minor: 0, total_out_minor: 0, interest_minor: 0 },
     loan_count: 1, loans: [], can_delete: true, total: 0, transactions: [],
   });
@@ -78,7 +78,7 @@ test("a set-price loan shows received, to pay back, paid, and the interest set o
   const outlet = outletFor();
   await render(outlet, { signal: undefined, params: { id: "m" } });
   const page = String(outlet.innerHTML);
-  for (const text of ["You received", "KES 15,000", "You pay back", "KES 20,600", "Paid so far", "KES 1,000", "Left to pay", "Paid before these loans", "KES 10,111"]) {
+  for (const text of ["You received", "KES 15,000", "You pay back", "KES 20,600", "Paid so far", "KES 1,000", "Left to pay", "Paid before these loans", "KES 10,111", "Account 123: KES 10,000 in 87 payments", "No account number: KES 111 in 1 payment"]) {
     assert.ok(page.includes(text), text);
   }
   assert.match(payoffText({ plan, loan: {} }, "2026-12-21"), /^At KES 100 a day, the plan ends on .*2027\.$/);

@@ -40,6 +40,8 @@ export function otherPaymentsText(o) {
   return `${count(o.count, "payment")}, usually ${kes(o.usual_minor)}, ${day(o.from)} to ${day(o.to)}`;
 }
 
+export const accountText = (a) => `${a.account ? `Account ${a.account}` : "No account number"}: ${kes(a.paid_minor)} in ${count(a.count, "payment")}`;
+
 function planCard(p) {
   const paid = p.to_repay_minor > 0 ? Math.min(100, Math.round((p.paid_minor * 100) / p.to_repay_minor)) : 0;
   return html`
@@ -134,6 +136,9 @@ export async function render(outlet, { signal, params }) {
             <div class="row-main">
               <span class="row-title detail-wrap">Paid before these loans</span>
               <span class="row-meta detail-wrap">${otherPaymentsText(d.other_payments)}</span>
+              ${(d.other_payments.accounts || []).length > 1
+                ? d.other_payments.accounts.map((a) => html`<span class="row-meta detail-wrap">${accountText(a)}</span>`)
+                : ""}
             </div>
             <span class="amount num">${kes(d.other_payments.paid_minor)}</span>
           </li></ul></section>`
