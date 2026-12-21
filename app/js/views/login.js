@@ -12,6 +12,7 @@ import { setState } from "../state.js";
 import { showToast } from "../components/toast.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
 import { RESEND_SECONDS, cleanCode, codeField, isEmail, startResendCountdown } from "../components/email-code.js";
+import { scxTag } from "../components/scx-tag.js";
 import { renderIntro } from "./onboarding.js";
 
 const MIN_PASSWORD = 12;
@@ -635,6 +636,7 @@ export function render(outlet) {
               · We keep the transaction, not the message
               (<button type="button" class="ref-inline-link" data-legal="privacy">Privacy Policy</button>).
             </p>
+            ${scxTag()}
           </div>
         </div>
       `,

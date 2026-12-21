@@ -3038,3 +3038,7 @@ button.via-pick { width: 100%; border: 0; background: none; text-align: left; fo
 }
 .pick-chip[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--pos-ink); font-weight: 700; }
 .pick-chip:disabled { color: var(--ink-3); cursor: not-allowed; }
+.scx-tag { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 12px 0; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 700; }
+.loan-accounts { display: grid; gap: 6px; margin-top: 10px; }
+.loan-account { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.loan-account .btn { flex: none; white-space: nowrap; }

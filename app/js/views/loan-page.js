@@ -5,6 +5,7 @@ import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
 import { formatDay, formatDaySmart, todayISO } from "../lib/dates.js";
 import { errorNotice } from "../components/notice.js";
+import { showToast } from "../components/toast.js";
 import { openPlanSheet } from "../components/plan-sheet.js";
 import { count, detailHeader, historyCard, PAGE_SIZE, spanOf, stat, wireDetail } from "../components/detail-page.js";
 import { loanCostText, loanFacts, loanRow } from "./bills.js";
@@ -60,7 +61,41 @@ function planCard(p) {
   `;
 }
 
+const accountLine = (a, notMine) => html`
+  <div class="loan-account">
+    <span class="row-meta detail-wrap">${accountText(a)}</span>
+    ${a.account ? html`<button type="button" class="btn btn-soft btn-sm" data-loan-account="${a.account}" data-not-mine="${String(notMine)}">${notMine ? "Not mine" : "It's mine"}</button>` : ""}
+  </div>`;
+
+/** Paid outside these loans, by account number; the person says which are someone else's. */
+function otherPaymentsCard(o, theirs) {
+  if (!o && !theirs.length) return "";
+  const accounts = o?.accounts || [];
+  return html`
+    <section class="card" aria-label="Paid before these loans">
+      ${o
+        ? html`<ul class="rows"><li class="row">
+            <div class="row-main">
+              <span class="row-title detail-wrap">Paid before these loans</span>
+              <span class="row-meta detail-wrap">${otherPaymentsText(o)}</span>
+            </div>
+            <span class="amount num">${kes(o.paid_minor)}</span>
+          </li></ul>`
+        : ""}
+      ${accounts.length > 1 || (accounts.length && theirs.length)
+        ? html`<div class="loan-accounts">${accounts.map((a) => accountLine(a, true))}</div>`
+        : ""}
+      ${theirs.length
+        ? html`<div class="loan-accounts">
+            <p class="field-hint">Someone else's. In your spending, not on this loan.</p>
+            ${theirs.map((a) => accountLine(a, false))}
+          </div>`
+        : ""}
+    </section>`;
+}
+
 export function pastLoanText(l) {
+  if (l.closed_minor > 0) return `Closed by the next loan · ${l.repaid_minor > 0 ? `${kes(l.repaid_minor)} seen paid` : "no payments seen"}`;
   if (!l.to) return l.days ? `Not cleared yet · ${count(l.days, "day")} so far` : "Not cleared yet · since today";
   return l.days ? `Cleared in ${count(l.days, "day")}` : "Cleared the same day";
 }
@@ -78,7 +113,7 @@ function eachLoan(d, all) {
           </div>
           <span class="detail-side">
             <span class="amount num">${kes(l.borrowed_minor)}</span>
-            ${l.interest_minor > 0 ? html`<span class="row-meta num neg">+ ${formatKES(l.interest_minor)} interest</span>` : ""}
+            ${l.interest_minor > 0 ? html`<span class="row-meta num neg">+ ${kes(l.interest_minor)} interest</span>` : ""}
           </span>
         </li>`)}</ul>
       ${d.loans.length > LOANS_SHOWN
@@ -131,22 +166,23 @@ export async function render(outlet, { signal, params }) {
           : l.cost ? "" : html`<button type="button" class="card-link" data-see-plans>See this loan's real yearly rate with Pro</button>`}
       </section>
       ${d.loans.length ? html`<div id="each-loan">${eachLoan(d, false)}</div>` : ""}
-      ${d.other_payments
-        ? html`<section class="card" aria-label="Paid before these loans"><ul class="rows"><li class="row">
-            <div class="row-main">
-              <span class="row-title detail-wrap">Paid before these loans</span>
-              <span class="row-meta detail-wrap">${otherPaymentsText(d.other_payments)}</span>
-              ${(d.other_payments.accounts || []).length > 1
-                ? d.other_payments.accounts.map((a) => html`<span class="row-meta detail-wrap">${accountText(a)}</span>`)
-                : ""}
-            </div>
-            <span class="amount num">${kes(d.other_payments.paid_minor)}</span>
-          </li></ul></section>`
-        : ""}
+      ${otherPaymentsCard(d.other_payments, d.not_mine || [])}
       <div id="detail-history">${historyCard(d.transactions, d.total, "Entries appear here as the lender's messages come in.")}</div>
     </div>
   `);
-  outlet.addEventListener("click", (e) => {
+  outlet.addEventListener("click", async (e) => {
+    const line = e.target.closest("[data-loan-account]");
+    if (line) {
+      line.disabled = true;
+      try {
+        await api.post(`${path}/not-mine`, { account: line.dataset.loanAccount, not_mine: line.dataset.notMine === "true" });
+        window.dispatchEvent(new HashChangeEvent("hashchange")); // draws the page again
+      } catch (err) {
+        line.disabled = false;
+        showToast(err?.message || "Couldn't save that.");
+      }
+      return;
+    }
     const all = e.target.closest("[data-all-loans]");
     if (all) setHTML(outlet.querySelector("#each-loan"), eachLoan(d, all.getAttribute("aria-expanded") !== "true"));
     if (e.target.closest("[data-see-plans]")) openPlanSheet({ reason: "Bills" });

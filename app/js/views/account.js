@@ -7,6 +7,7 @@ import { sendEmailCode, verifyEmail } from "../api/auth.js";
 import { RESEND_SECONDS, cleanCode, startResendCountdown } from "../components/email-code.js";
 import { icon } from "../components/icon.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
+import { scxTag } from "../components/scx-tag.js";
 import { openWhatsNew } from "../components/whats-new.js";
 import { exportLedger, openResetDataSheet, reconciliationCard, wireReconcile } from "./settings.js";
 import { joinTokens, likelyNames, maskSms, smsTokens } from "../lib/formats.js";
@@ -892,6 +893,7 @@ export async function renderAccount(target) {
           </button>
         </section>
       </div>
+      ${scxTag("SyncHela by SCX Labs · Made in Kenya")}
     </div>
   `;
 
