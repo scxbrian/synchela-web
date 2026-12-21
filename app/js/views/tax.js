@@ -28,7 +28,8 @@ function line(l) {
 
 function page(d, year) {
   const pay = d.lines.filter((l) => l.group === "pay");
-  const spending = d.lines.filter((l) => l.group !== "pay");
+  const savings = d.lines.filter((l) => l.group === "savings");
+  const spending = d.lines.filter((l) => l.group !== "pay" && l.group !== "savings");
   return html`
     <div class="stack stack--gap4">
       ${planSwitch("tax")}
@@ -67,6 +68,13 @@ function page(d, year) {
         <ul class="rows">${spending.map(line)}</ul>
         <p class="field-hint">Scan receipts in the phone app and the VAT printed on them adds up here.</p>
       </section>
+
+      ${savings.length
+        ? html`<section class="card">
+            <div class="card-head"><h2 class="card-title">On what you earn from savings</h2></div>
+            <ul class="rows">${savings.map(line)}</ul>
+          </section>`
+        : ""}
 
       ${d.pending?.length
         ? html`<section class="card">

@@ -105,9 +105,12 @@ export async function render(outlet, { signal }) {
   setHTML(outlet, html`<div class="stack" aria-hidden="true"><div class="skeleton skeleton--card"></div></div>`);
 
   let wallets = [];
+  let deleted = [];
   try {
     const res = await api.get("/accounts", { signal, query: { include_archived: "true" } });
     wallets = (res?.accounts || []).filter(isWallet);
+    // Deleted by the person, so messages don't bring them back. Only an extra: never stops the page.
+    deleted = (await api.get("/accounts/deleted", { signal }).catch(() => null))?.accounts || [];
   } catch (error) {
     if (isAbort(error)) return;
     setHTML(outlet, notice({ title: "Couldn't load your accounts", body: error?.message || "Try again.", tone: "error" }));
@@ -135,6 +138,8 @@ export async function render(outlet, { signal }) {
                       <span class="row-title">${w.name}</span>
                       <span class="row-meta">${w.archived ? "Hidden · not counted" : t?.[1] || (w.kind === "liability" ? "Debt" : "Account")}</span>
                     </span>
+                    ${w.archived ? "" : html`<a class="cat-icon-btn" aria-label="View ${w.name}" title="View"
+                      href="#${w.kind === "liability" && (w.subtype || "").toLowerCase() === "loan" ? "loan" : "wallet"}/${encodeURIComponent(w.id)}">${icon("eye")}</a>`}
                     <input type="checkbox" class="hub-switch" data-wallet-id="${w.id}"
                       aria-label="Track ${w.name}" ${w.archived ? "" : "checked"}>
                   </label>
@@ -143,12 +148,34 @@ export async function render(outlet, { signal }) {
             : html`<p class="hub-row row-meta">No accounts yet. Add one below, or import an M-Pesa or bank statement.</p>`}
         </section>
         <button type="button" id="wallet-add-btn" class="btn btn-primary btn-block">${icon("plus")} Add an account</button>
+        ${deleted.length
+          ? html`<section class="card hub-menu" aria-label="Deleted accounts">
+              ${deleted.map((a, i) => html`
+                <div class="hub-row wallet-row--off">
+                  <span class="tile">${icon("trash")}</span>
+                  <span class="row-main"><span class="row-title">${a.name}</span><span class="row-meta">Deleted · new messages are left out</span></span>
+                  <button type="button" class="chip-btn" data-track-again="${i}">Track again</button>
+                </div>`)}
+            </section>`
+          : ""}
         <p class="field-hint">${shown} of ${wallets.length} tracked.</p>
       </div>
     `,
   );
 
   outlet.querySelector("#wallet-add-btn")?.addEventListener("click", () => openAddSheet(() => render(outlet, { signal })));
+  outlet.querySelectorAll("[data-track-again]").forEach((btn) => btn.addEventListener("click", async () => {
+    const a = deleted[Number(btn.dataset.trackAgain)];
+    btn.disabled = true;
+    try {
+      await api.post("/accounts/deleted/track-again", { kind: a.kind, name: a.name });
+      showToast(`${a.name} is tracked again from its next message. A statement brings its history back.`);
+      render(outlet, { signal });
+    } catch (error) {
+      btn.disabled = false;
+      showToast(error?.message || "Couldn't change that. Try again.");
+    }
+  }));
   outlet.querySelectorAll("[data-wallet-id]").forEach((box) => {
     box.addEventListener("change", async () => {
       const w = wallets.find((x) => String(x.id) === box.dataset.walletId);

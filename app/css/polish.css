@@ -619,3 +619,22 @@ a.hub-row:active,
 .whats-new-list { margin: 0 0 4px; padding-left: 18px; color: var(--ink-2); font-size: 0.9rem; line-height: 1.45; }
 .wealth-meter { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 .wealth-meter .row-between, .card .row-between.wealth-wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+/* Balances always show every digit: they shrink on a narrow phone instead of wrapping or cutting. */
+.hero-value { white-space: nowrap; font-size: min(var(--fs-2xl), 8.6vw); }
+.hero-top--stacked { flex-direction: column; align-items: stretch; gap: 0; }
+.hero-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.account-tile-amount { font-size: min(var(--fs-base), 4.1vw); margin-right: auto; }
+.account-tile-bottom { align-items: center; }
+.account-tile-view { display: inline-grid; place-items: center; padding: 4px; margin: -4px; border-radius: 6px; color: var(--ink-3); flex-shrink: 0; }
+.account-tile-view svg { width: 16px; height: 16px; }
+.account-tile-view:hover { background: var(--surface-2); color: var(--ink); }
+.account-tile.is-selected .account-tile-view { color: inherit; }
+/* An account's and a loan's own page */
+.detail-wrap { white-space: normal; overflow: visible; margin: 4px 0 0; }
+.detail-balance { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.detail-side { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.rate-tag { padding: 3px 8px; border-radius: var(--r-pill); background: var(--pos-wash); color: var(--pos-ink); font-size: var(--fs-xs); font-weight: 700; }
+button.card-link { border: 0; background: none; font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 4px 0; text-align: left; cursor: pointer; }
+.grid-2 .stat-value { white-space: nowrap; font-size: min(var(--fs-lg), 5vw); }
+/* A due date, a payday's note or a budget's reason wraps rather than ending in "…" */
+.row-meta.bill-due, .bb-row .row-meta, .wallet-row--off .row-meta { white-space: normal; overflow: visible; }

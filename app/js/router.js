@@ -21,6 +21,9 @@ export const routes = {
   // Settings now lives in You; old links and bookmarks land there.
   settings:   { title: "You",                        load: () => import("./views/account.js") },
   wallets:    { title: "Accounts",                   load: () => import("./views/wallets.js") },
+  // One account's own page (#account is You).
+  wallet:     { title: "Account",     bare: true,    load: () => import("./views/account-page.js") },
+  loan:       { title: "Loan",        bare: true,    load: () => import("./views/loan-page.js") },
   bills:      { title: "Bills & loans",              load: () => import("./views/bills.js") },
   pay:        { title: "Pay",         months: true,  load: () => import("./views/budgets.js") },
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
@@ -33,7 +36,7 @@ export const routes = {
   "budget-builder": { title: "Build my budget",      load: () => import("./views/budget-builder.js") },
 };
 const DEFAULT_ROUTE = "overview";
-const DETAIL_ROUTES = ["tx", "category", "receipt", "receipt-item"];
+const DETAIL_ROUTES = ["tx", "category", "receipt", "receipt-item", "wallet", "loan"];
 
 // Pending when the server says onboarding is not finished (this covers Google sign-ups,
 // which never pass through the register form), unless this browser already finished it
@@ -76,7 +79,7 @@ function markActive(name) {
   // Categories is a view inside Ledger now, so it (and a category's page) lights Ledger.
   const navName = ["tx", "categories", "category", "receipts", "receipt", "receipt-item"].includes(name)
     ? "ledger"
-    : ["budgets", "bills", "goals", "pay", "tax", "budget-builder"].includes(name)
+    : ["budgets", "bills", "goals", "pay", "tax", "budget-builder", "wallet", "loan"].includes(name)
       ? "plan" // Plan's views
       : name === "insights"
         ? "wealth" // the old Insights is Wealth's spending breakdown now

@@ -215,6 +215,8 @@ export async function render(outlet, { signal }) {
       return;
     }
 
+    if (event.target.closest(".account-tile-view")) return; // a link to the account's own page
+
     const editBtn = event.target.closest("[data-edit-account-id]");
     if (editBtn) {
       event.stopPropagation();
@@ -407,9 +409,14 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
   return html`
     <div class="stack">
       <section class="hero-card" aria-label="Total balance">
-        <div class="hero-top">
-          <div>
+        <div class="hero-top hero-top--stacked">
+          <div class="hero-line">
             <span class="hero-label">${heroTitle}</span>
+            ${selectedAccount
+              ? html`<button type="button" class="hero-pill hero-pill--btn" data-reset-hero>All wallets ✕</button>`
+              : html`<span class="hero-pill">${liquidAccounts.length} liquid ${liquidAccounts.length === 1 ? "wallet" : "wallets"}</span>`}
+          </div>
+          <div>
             <div class="hero-value num">${formatKES(heroMinor, { cents: false })}</div>
             ${!selectedAccount && d.safe_to_spend
               ? html`<button type="button" class="hero-safe" data-safe-why>
@@ -418,17 +425,6 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
                 </button>`
               : ""}
           </div>
-          ${selectedAccount
-            ? html`
-                <button type="button" class="hero-pill hero-pill--btn" data-reset-hero>
-                  All wallets ✕
-                </button>
-              `
-            : html`
-                <span class="hero-pill">
-                  ${liquidAccounts.length} liquid ${liquidAccounts.length === 1 ? "wallet" : "wallets"}
-                </span>
-              `}
         </div>
 
         <div class="hero-actions" role="group" aria-label="Quick actions">
@@ -627,6 +623,8 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
                   : trendDir === "down"
                     ? html`<span class="account-tile-trend is-down" aria-label="Decreased">↓</span>`
                     : ""}
+                <a class="account-tile-view" href="#${a.type === "liability" && a.name === "Fuliza" ? "loan" : "wallet"}/${encodeURIComponent(a.id)}"
+                  aria-label="View ${a.name}" title="View">${icon("eye")}</a>
               </div>
             </div>
           `;

@@ -1,0 +1,110 @@
+// One lender's own page (#loan/<id>), laid out as a category's: everything borrowed and repaid, the
+// interest, when it would be gone, each loan in turn, and every entry.
+import { api, isAbort } from "../api/client.js";
+import { html, setHTML } from "../lib/dom.js";
+import { formatKES } from "../lib/money.js";
+import { formatDay } from "../lib/dates.js";
+import { errorNotice } from "../components/notice.js";
+import { openPlanSheet } from "../components/plan-sheet.js";
+import { count, detailHeader, historyCard, PAGE_SIZE, spanOf, stat, wireDetail } from "../components/detail-page.js";
+import { loanCostText, loanFacts, loanRow } from "./bills.js";
+
+const kes = (minor) => formatKES(minor, { cents: false });
+const LOANS_SHOWN = 3;
+
+/** When what's owed would be gone at this pace; once clear, how long it usually takes. */
+export function payoffText(d) {
+  if (d.loan.owed_minor > 0) {
+    return d.clear_by
+      ? `At about ${kes(d.clear_by.monthly_minor)} a month, this is cleared around ${formatDay(d.clear_by.on)} ${d.clear_by.on.slice(0, 4)}.`
+      : "At the pace of the last three months, this isn't going down yet.";
+  }
+  if (d.average_days == null) return "";
+  return d.average_days === 0 ? "You usually clear it the same day." : `You usually clear it in about ${count(d.average_days, "day")}.`;
+}
+
+export function pastLoanText(l) {
+  if (!l.to) return l.days ? `Not cleared yet · ${count(l.days, "day")} so far` : "Not cleared yet · since today";
+  return l.days ? `Cleared in ${count(l.days, "day")}` : "Cleared the same day";
+}
+
+function eachLoan(d, all) {
+  const shown = all ? d.loans : d.loans.slice(0, LOANS_SHOWN);
+  return html`
+    <section class="card" aria-label="Each loan">
+      <div class="card-head"><h3 class="card-title">Each loan</h3></div>
+      <ul class="rows">${shown.map((l) => html`
+        <li class="row">
+          <div class="row-main">
+            <span class="row-title">${formatDay(l.from)}</span>
+            <span class="row-meta bill-due" data-tone="${l.to ? "" : "neg"}">${pastLoanText(l)}</span>
+          </div>
+          <span class="detail-side">
+            <span class="amount num">${kes(l.borrowed_minor)}</span>
+            ${l.interest_minor > 0 ? html`<span class="row-meta num neg">+ ${formatKES(l.interest_minor)} interest</span>` : ""}
+          </span>
+        </li>`)}</ul>
+      ${d.loans.length > LOANS_SHOWN
+        ? html`<button type="button" class="btn btn-soft btn-sm" data-all-loans aria-expanded="${all}">${all ? "See fewer" : `See ${d.loans.length - LOANS_SHOWN} more`}</button>`
+        : ""}
+      ${all && d.loan_count > d.loans.length ? html`<p class="field-hint">The latest ${d.loans.length} of ${d.loan_count}.</p>` : ""}
+    </section>
+  `;
+}
+
+export async function render(outlet, { signal, params }) {
+  if (!params?.id) { location.hash = "#bills"; return; }
+  setHTML(outlet, html`<div class="stack" aria-hidden="true"><div class="skeleton skeleton--strip"></div><div class="skeleton skeleton--card"></div></div>`);
+  const path = `/loans/${encodeURIComponent(params.id)}`;
+  let d;
+  try {
+    d = await api.get(path, { query: { limit: PAGE_SIZE }, signal });
+  } catch (err) {
+    if (isAbort(err)) return;
+    setHTML(outlet, errorNotice(err));
+    return;
+  }
+  const l = d.loan;
+  const s = d.summary;
+  const cost = loanCostText(l);
+  const payoff = payoffText(d);
+  setHTML(outlet, html`
+    <div class="stack">
+      ${detailHeader({
+        title: l.name, subtitle: `Loan · ${spanOf(s.first_seen, s.last_seen)}`,
+        canDelete: d.can_delete, deleteLabel: "Delete loan and its data",
+      })}
+      <section class="card stack" aria-label="Loan totals">
+        <div class="grid-2">
+          ${stat("Total borrowed", kes(s.total_in_minor))}
+          ${stat("Total repaid", kes(s.total_out_minor))}
+        </div>
+        <div class="grid-2">
+          ${stat("Interest and charges", formatKES(s.interest_minor), { tone: s.interest_minor > 0 ? "neg" : "" })}
+          ${stat("Number of entries", s.entry_count, { meta: count(d.loan_count, "loan") })}
+        </div>
+      </section>
+      <section class="card" aria-label="Now">
+        <ul class="rows">${loanRow(l, { interactive: false })}</ul>
+        ${payoff ? html`<p class="row-title detail-wrap">${payoff}</p>` : ""}
+        ${loanFacts(l).map((t) => html`<p class="field-hint">${t}</p>`)}
+        ${cost
+          ? html`<p class="loan-real-cost">${cost}</p>`
+          : l.cost ? "" : html`<button type="button" class="card-link" data-see-plans>See this loan's real yearly rate with Pro</button>`}
+      </section>
+      ${d.loans.length ? html`<div id="each-loan">${eachLoan(d, false)}</div>` : ""}
+      <div id="detail-history">${historyCard(d.transactions, d.total, "Entries appear here as the lender's messages come in.")}</div>
+    </div>
+  `);
+  outlet.addEventListener("click", (e) => {
+    const all = e.target.closest("[data-all-loans]");
+    if (all) setHTML(outlet.querySelector("#each-loan"), eachLoan(d, all.getAttribute("aria-expanded") !== "true"));
+    if (e.target.closest("[data-see-plans]")) openPlanSheet({ reason: "Bills" });
+  }, { signal });
+  wireDetail(outlet, {
+    path, data: { ...d, id: l.id, name: l.name }, signal, backTo: "#bills",
+    deleteBody: `What it says you owe and its history (${count(s.entry_count, "entry", "entries")}) are deleted for good. ` +
+      "Money it sent or took stays in your other accounts, so their balances don't change. This only changes SyncHela, not what you owe the lender. " +
+      "New messages won't bring it back unless you track it again in Accounts.",
+  });
+}

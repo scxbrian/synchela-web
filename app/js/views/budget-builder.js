@@ -12,13 +12,54 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const monthName = (ym) => MONTHS[Number(ym.slice(5, 7)) - 1] || ym;
 const plain = (minor) => formatKES(minor, { cents: false }).replace(/^KES\s*/, "");
 
+const kes = (minor) => formatKES(minor, { cents: false });
+
+/** The categories to review: "spend" is the usual month, "earn" the plan from what comes in. */
+export function builderRows(d, source) {
+  const plan = d.from_income;
+  if (source === "earn" && plan) {
+    const now = new Map(d.categories.map((c) => [c.category_id, c.current_limit_minor]));
+    return plan.categories.map((c) => ({
+      ...c,
+      current_limit_minor: now.get(c.category_id) ?? null,
+      note: {
+        need: `A need, so it keeps its usual month (${kes(c.typical_minor)})`,
+        cut: `Trimmed from a usual ${kes(c.typical_minor)} to fit what you earn`,
+        start: "A common starting share of income",
+      }[c.why] || `Your usual month (${kes(c.typical_minor)}) fits`,
+    }));
+  }
+  return d.categories.map((c) => ({
+    ...c,
+    note: c.basis === "receipts"
+      ? "From your receipts: a usual month of what you buy"
+      : d.months.map((m) => `${monthName(m)} ${plain(c.months[m] || 0)}`).join(" · "),
+  }));
+}
+
+/** How the plan from income was made, and what it leaves to save. */
+export function incomePlanText(p) {
+  const target = kes(p.save_target_minor);
+  if (p.short_minor > 0) return `Your needs alone come to ${kes(p.short_minor)} more than you earn, even with the rest trimmed. Look at the biggest ones first.`;
+  if (p.basis === "start") return `A common way to share out what you earn, with a fifth (${target}) kept to save. Change any amount to match your life.`;
+  if (p.basis === "fits") return `Your usual month fits what you earn, with at least a fifth (${target}) left to save.`;
+  if (p.save_minor >= p.save_target_minor) return `Needs keep their usual month and the rest is trimmed, so a fifth (${target}) is left to save.`;
+  return `Needs keep their usual month and the rest is trimmed. That leaves ${kes(p.save_minor)} to save, less than a fifth (${target}).`;
+}
+
 export async function render(outlet, { signal }) {
   let lookback = 3;
+  let source = "spend";
   let data = null;
   const kept = new Map();
   const amounts = new Map();
 
-  const chosen = () => (data?.categories || [])
+  const rows = () => (data ? builderRows(data, source) : []);
+  const fill = () => {
+    kept.clear(); amounts.clear();
+    for (const c of rows()) { kept.set(c.category_id, true); amounts.set(c.category_id, plain(c.suggested_minor)); }
+  };
+  const chosen = () => rows()
     .filter((c) => kept.get(c.category_id))
     .map((c) => [c.category_id, parseKES(amounts.get(c.category_id) || "") || 0])
     .filter(([, v]) => v > 0);
@@ -39,7 +80,8 @@ export async function render(outlet, { signal }) {
       <span class="eyebrow">Your budget, a month</span>
       <strong class="tax-total num">${formatKES(total, { cents: false })}</strong>
       ${incomeLine}
-      <p class="field-hint">Each is your typical month from ${span}, rounded up. A month with a one-off big spend doesn't set it.${
+      <p class="field-hint">${source === "earn" ? incomePlanText(d.from_income) : ""}</p>
+      <p class="field-hint" ${source === "earn" ? "hidden" : ""}>Each is your typical month from ${span}, rounded up. A month with a one-off big spend doesn't set it.${
         d.bills_monthly_minor > 0 ? ` Your tracked bills (${formatKES(d.bills_monthly_minor, { cents: false })} a month) are already in their categories.` : ""}</p>
     `;
   };
@@ -59,9 +101,7 @@ export async function render(outlet, { signal }) {
         <div class="bb-row-top">
           <div class="row-main">
             <span class="row-title" ${on ? "" : html`data-tone="muted"`}>${c.category_name}</span>
-            <span class="row-meta">${c.basis === "receipts"
-              ? "From your receipts: a usual month of what you buy"
-              : data.months.map((m) => `${monthName(m)} ${plain(c.months[m] || 0)}`).join(" · ")}</span>
+            <span class="row-meta">${c.note}</span>
             ${c.current_limit_minor != null ? html`<span class="field-hint">Budget now: ${formatKES(c.current_limit_minor, { cents: false })}</span>` : ""}
           </div>
           <input type="checkbox" class="hub-switch" data-keep="${c.category_id}" ${on ? "checked" : ""} aria-label="Budget ${c.category_name}">
@@ -85,14 +125,23 @@ export async function render(outlet, { signal }) {
             ${[3, 6, 12].map((m) => html`<button type="button" class="chip-btn" data-lookback="${m}" aria-pressed="${m === lookback}">${m} months</button>`)}
           </div>
         </div>
-        ${!d.categories.length
-          ? notice({ title: "Not enough to go on yet", body: "The builder needs a month or two of spending. Turn on M-Pesa messages in the phone app or import a statement, and come back." })
+        ${d.from_income && d.categories.length
+          ? html`<div>
+              <span class="eyebrow">Plan it from</span>
+              <div class="chips" role="group" aria-label="Plan it from">
+                <button type="button" class="chip-btn" data-source="spend" aria-pressed="${source === "spend"}">What I spend</button>
+                <button type="button" class="chip-btn" data-source="earn" aria-pressed="${source === "earn"}">What I earn</button>
+              </div>
+            </div>`
+          : ""}
+        ${!rows().length
+          ? notice({ title: "Not enough to go on yet", body: "The builder needs a month or two of spending. Turn on M-Pesa messages in the phone app or import a statement, and come back. Or set your salary in Pay, and it can plan from what you earn." })
           : html`
             <section class="card" id="bb-summary"></section>
             ${d.uncategorised_minor > 0 ? notice({ title: "Some spending has no category", body: `About ${formatKES(d.uncategorised_minor, { cents: false })} a month isn't in a category yet, so no budget covers it (it's counted in what's left). Sort it in Ledger → Categories and build again for a fuller budget.` }) : ""}
             ${d.budget_limit != null ? html`<section class="notice" data-tone="info"><p class="notice-body">Free sets ${d.budget_limit} budgets (${d.budgets_used} used). The biggest ones you keep are set first. Pro sets them all.</p>
               <button type="button" class="btn btn-soft" data-see-plans>What's in Pro</button></section>` : ""}
-            ${d.categories.map(row)}
+            ${rows().map(row)}
             <label class="row"><input type="checkbox" id="bb-main">
               <span class="row-main"><span class="row-title">Make this my main budget</span>
               <span class="row-meta">Off: your main budget stays as it is.</span></span></label>
@@ -113,14 +162,17 @@ export async function render(outlet, { signal }) {
       setHTML(outlet, errorNotice(error));
       return;
     }
-    kept.clear(); amounts.clear();
-    for (const c of data.categories) { kept.set(c.category_id, true); amounts.set(c.category_id, plain(c.suggested_minor)); }
+    if (!data.from_income) source = "spend";
+    else if (!data.categories.length) source = "earn";
+    fill();
     draw();
   };
 
   outlet.addEventListener("click", async (e) => {
     const lb = e.target.closest("[data-lookback]");
     if (lb) { lookback = Number(lb.dataset.lookback); load(); return; }
+    const src = e.target.closest("[data-source]");
+    if (src) { source = src.dataset.source; fill(); draw(); return; }
     if (e.target.closest("[data-see-plans]")) { openPlanSheet({ reason: "Budgets" }); return; }
     const set = e.target.closest("#bb-set");
     if (set) {

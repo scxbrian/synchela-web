@@ -67,7 +67,7 @@ function loanOwedText(l) {
 
 // What the lender's messages add: a stated yearly rate (and what another month costs at it),
 // a payment plan or waiver offer, and Okoa's warning about airtime and Bonga Points.
-function loanFacts(l) {
+export function loanFacts(l) {
   if (!(l.owed_minor > 0)) return [];
   const out = [];
   if (l.rate_pct != null) {
@@ -78,7 +78,7 @@ function loanFacts(l) {
   return out;
 }
 
-function loanRow(l, { interactive = true } = {}) {
+export function loanRow(l, { interactive = true } = {}) {
   const owed = l.owed_minor > 0;
   const month = [];
   if (l.borrowed_month_minor) month.push(`Borrowed ${formatKES(l.borrowed_month_minor, { cents: false })}`);
@@ -131,32 +131,6 @@ function loansCard(loans) {
       </p>
     </section>
   `;
-}
-
-/** One loan's facts: what the lender said, and what borrowing from it really cost. */
-function openLoanSheet(l) {
-  const sheet = sheetEl();
-  if (!sheet || !l) return;
-  const cost = loanCostText(l);
-  const facts = loanFacts(l);
-  setHTML(
-    sheet,
-    html`
-      <div class="sheet-body">
-        <div class="sheet-head">
-          <h2 class="sheet-title">${l.name}</h2>
-          <button type="button" class="sheet-close" data-close>Close</button>
-        </div>
-        <ul class="rows">${loanRow(l, { interactive: false })}</ul>
-        ${facts.map((t) => html`<p class="field-hint">${t}</p>`)}
-        ${cost
-          ? html`<p class="loan-real-cost">${cost}</p>`
-          : html`<p class="field-hint">${l.cost ? "No borrowing fees in the last 12 months." : "See what this loan really costs you with Pro."}</p>`}
-      </div>
-    `,
-  );
-  sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
-  sheet.showModal();
 }
 
 /** Home's "Coming up" card: unpaid bills due soon (a payment takes one off by itself),
@@ -528,7 +502,7 @@ export async function render(outlet, { signal }) {
   outlet.querySelector("#bill-add-btn")?.addEventListener("click", () => openAddSheet(reload));
   const wireLoans = () => {
     outlet.querySelectorAll("[data-loan-id]").forEach((row) => {
-      const open = () => openLoanSheet(loans.find((l) => l.id === row.dataset.loanId));
+      const open = () => { location.hash = `#loan/${encodeURIComponent(row.dataset.loanId)}`; };
       row.addEventListener("click", open);
       row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
     });

@@ -335,7 +335,12 @@ export async function render(outlet, { signal } = {}) {
     stmtSubmitBtn.disabled = false;
   }
 
+  // "#import?provider=<key>": an account's Upload button opens its own statement type.
+  const asked = new URLSearchParams(location.hash.split("?")[1] || "").get("provider");
+  const wanted = asked && providers.find((p) => p.key === asked);
+  if (wanted) catSelect.value = wanted.category;
   populateProviders();
+  if (wanted) provSelect.value = wanted.key;
   catSelect.addEventListener("change", () => {
     populateProviders();
     stmtResultEl.hidden = true;

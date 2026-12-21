@@ -723,7 +723,7 @@ export async function render(outlet, { signal }) {
             <div id="budgets-period-stepper"></div>
           </div>
 
-          ${payOnly ? payrollSection(data.payroll, totalBudgetMinor, activeGranularity, dateParam) : html`
+          ${payOnly ? html`${payrollSection(data.payroll, totalBudgetMinor, activeGranularity, dateParam)}<div id="salary-slot"></div>` : html`
           <section class="hero-card" aria-label="${pMeta.title} summary">
             <div class="hero-top">
               <button type="button" class="hero-main" id="budget-main-edit">
@@ -767,6 +767,10 @@ export async function render(outlet, { signal }) {
     outlet.querySelectorAll(".budget-card[data-group-id]").forEach((card) => {
       card.addEventListener("click", () => openGroupSheet(groupById.get(card.dataset.groupId), data, { onSaved: load }));
     });
+
+    if (payOnly) {
+      import("../components/salary-card.js").then(({ mountSalaryCard }) => mountSalaryCard(outlet.querySelector("#salary-slot"), { signal }));
+    }
 
     outlet.querySelector("#edit-payroll-btn")?.addEventListener("click", () => {
       openPayrollSheet(data.payroll, { onSaved: load });
