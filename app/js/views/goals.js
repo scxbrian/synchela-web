@@ -251,6 +251,14 @@ export async function render(outlet, { signal }) {
         ${canAdd
           ? html`<button type="button" id="goal-add-btn" class="btn btn-primary btn-block">${icon("plus")} New goal</button>`
           : html`<a class="btn btn-primary btn-block" href="#wallets">Add a wallet</a>`}
+        <a class="card bills-nudge" href="#challenges">
+          <span class="tile tile--circle" data-cat-tone="green">${icon("trophy")}</span>
+          <span class="row-main">
+            <span class="row-title">Challenges</span>
+            <span class="row-meta">Save with friends</span>
+          </span>
+          ${icon("chevron-right")}
+        </a>
         ${usage.unlimited ? "" : html`<p class="field-hint">${usage.used ?? goals.length} of ${usage.limit ?? 2} free goals. Pro keeps any number.</p>`}
       </div>
     `,

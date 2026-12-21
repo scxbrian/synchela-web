@@ -1,3 +1,4 @@
+import { rememberReferral } from "../lib/referral.js";
 import { html, setHTML } from "../lib/dom.js";
 import {
   requestPasswordReset,
@@ -37,6 +38,7 @@ function readHashParams() {
   if (qIndex === -1) return {};
   const params = new URLSearchParams(hash.slice(qIndex + 1));
   window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash.slice(0, qIndex)}`);
+  rememberReferral(params.get("ref"));
   const err = params.get("oauth_error");
   return {
     oauthError: err ? decodeURIComponent(err).replace(/\+/g, " ") : null,

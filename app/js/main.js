@@ -10,6 +10,8 @@ import { resumeImportJobs } from "./lib/import-jobs.js";
 import { isPro, refreshPlan } from "./lib/plan.js";
 import { openPlanSheet } from "./components/plan-sheet.js";
 import { haptic } from "./lib/animate-number.js";
+import { paintBell, refreshBell } from "./lib/notifications.js";
+import { useSavedReferral } from "./lib/referral.js";
 
 const IDLE_LIMIT_MS = 15 * 60 * 1000;
 const LAST_ACTIVE_KEY = "synchela_last_active";
@@ -372,8 +374,14 @@ async function boot() {
 
   subscribe((state, changed) => {
     if (changed.includes("user")) {
-      if (state.user) refreshPlan();
-      else setState({ plan: null });
+      if (state.user) {
+        refreshPlan();
+        useSavedReferral();
+        refreshBell({ force: true });
+      } else {
+        setState({ plan: null });
+        paintBell(0);
+      }
     }
     if (changed.includes("plan")) {
       paintPlanBanner(state.plan);
@@ -395,6 +403,11 @@ async function boot() {
   });
 
   resumeImportJobs();
+  if (getState().user) {
+    useSavedReferral(); // signing in with Google or Apple comes back to a fresh page
+    refreshBell({ force: true });
+  }
+  window.addEventListener("hashchange", () => { if (getState().user) refreshBell(); });
 
   refreshConnection();
   window.addEventListener("online", refreshConnection);

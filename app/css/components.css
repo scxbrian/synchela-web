@@ -3042,3 +3042,41 @@ button.via-pick { width: 100%; border: 0; background: none; text-align: left; fo
 .loan-accounts { display: grid; gap: 6px; margin-top: 10px; }
 .loan-account { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .loan-account .btn { flex: none; white-space: nowrap; }
+
+/* Notifications: the bell in the top bar and the list */
+.bell { position: relative; }
+.bell-count {
+  position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px;
+  display: grid; place-items: center; border-radius: var(--r-pill);
+  background: var(--accent); color: var(--bg); font-size: 11px; font-weight: 800; line-height: 1;
+}
+.bell-count[hidden] { display: none; }
+.note-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; }
+.note-row .row-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.note-row .row-title, .note-row .row-meta { white-space: normal; }
+.note-new { margin-left: 4px; color: var(--accent); font-size: 0.75em; font-weight: 800; }
+
+/* Challenges */
+.challenge-link { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; color: inherit; text-decoration: none; }
+.challenge-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.challenge-code > span { display: grid; gap: 2px; }
+.challenge-code strong { font-size: 1.15rem; letter-spacing: 0.04em; white-space: nowrap; }
+.challenge-code .btn { flex-shrink: 0; padding-inline: 16px; }
+.challenge-link .goal-head { flex-wrap: wrap; }
+.challenge-link .row-title, .challenge-link .row-meta, .challenge-card .row-meta,
+.member-row .row-title, .member-row .row-meta { white-space: normal; }
+.member-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.member-row .row-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.member-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.member-head .num { white-space: nowrap; }
+.member-row .row-meta { font-size: var(--fs-sm); }
+.member-row[data-you] .row-title { color: var(--accent); }
+.member-rank { width: 22px; text-align: center; font-weight: 800; color: var(--ink-2); }
+.member-photo { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.member-photo--letter { display: grid; place-items: center; background: var(--surface-2); font-weight: 800; }
+
+.page-title { overflow: hidden; text-overflow: ellipsis; }
+/* On a phone the You tab holds settings, so the bell takes the gear's place. */
+@media (max-width: 899px) {
+  #topbar-settings-btn { display: none; }
+}

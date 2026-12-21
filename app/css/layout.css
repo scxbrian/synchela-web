@@ -16,7 +16,7 @@
   max-width: 72rem; /* the same column as the content below it, so the title lines up with the cards */
   margin-inline: auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(auto, 1fr) minmax(0, auto) minmax(auto, 1fr); /* the sides never sit over the title */
   align-items: center;
   gap: var(--s-2);
   padding: calc(var(--s-4) + env(safe-area-inset-top, 0px)) var(--s-4) var(--s-2);

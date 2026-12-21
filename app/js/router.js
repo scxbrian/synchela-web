@@ -28,6 +28,10 @@ export const routes = {
   pay:        { title: "Pay",         months: true,  load: () => import("./views/budgets.js") },
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
   budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
+  challenges: { title: "Challenges",                 load: () => import("./views/challenges.js") },
+  challenge:  { title: "Challenge",                  load: () => import("./views/challenges.js") },
+  notifications: { title: "Notifications",           load: () => import("./views/notifications.js") },
+  invite:     { title: "Invite friends",             load: () => import("./views/invite.js") },
   tax:        { title: "Tax",                        load: () => import("./views/tax.js") },
   sources:    { title: "Account records",            load: () => import("./views/sources.js") },
   receipts:   { title: "Receipts",                   load: () => import("./views/receipts.js") },
@@ -36,7 +40,7 @@ export const routes = {
   "budget-builder": { title: "Build my budget",      load: () => import("./views/budget-builder.js") },
 };
 const DEFAULT_ROUTE = "overview";
-const DETAIL_ROUTES = ["tx", "category", "receipt", "receipt-item", "wallet", "loan"];
+const DETAIL_ROUTES = ["tx", "category", "receipt", "receipt-item", "wallet", "loan", "challenge"];
 
 // Pending when the server says onboarding is not finished (this covers Google sign-ups,
 // which never pass through the register form), unless this browser already finished it
@@ -79,11 +83,11 @@ function markActive(name) {
   // Categories is a view inside Ledger now, so it (and a category's page) lights Ledger.
   const navName = ["tx", "categories", "category", "receipts", "receipt", "receipt-item"].includes(name)
     ? "ledger"
-    : ["budgets", "bills", "goals", "pay", "tax", "budget-builder", "wallet", "loan"].includes(name)
+    : ["budgets", "bills", "goals", "pay", "tax", "budget-builder", "wallet", "loan", "challenges", "challenge"].includes(name)
       ? "plan" // Plan's views
       : name === "insights"
         ? "wealth" // the old Insights is Wealth's spending breakdown now
-      : name === "settings" || name === "sources"
+      : name === "settings" || name === "sources" || name === "invite"
         ? "account" // the gear opens You at its settings
         : name;
   document.querySelectorAll("[data-route]").forEach((link) => {
