@@ -307,7 +307,7 @@ function openAnchorSheet(acct, { onSaved } = {}) {
           <button type="button" id="sheet-close" class="icon-btn" aria-label="Close">✕</button>
         </div>
         <p class="eyebrow">
-          Current ledger balance is ${formatKES(acct.balance_minor)}. Enter your actual current balance to anchor it.
+          ${acct.balance_known === false ? "No message has told us this balance yet." : `Shown now: ${formatKES(acct.balance_minor)}. The next message with a balance replaces what you enter.`} Enter what the account really has.
         </p>
         <form id="anchor-form" class="stack" novalidate>
           <label class="field">
@@ -450,7 +450,7 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
           ${selectedAccount
             ? html`
                 <span>${ACCOUNT_TYPE_LABELS[selectedAccount.type] ?? "Account"}</span>
-                <strong class="num">${formatKES(selectedAccount.balance_minor)}</strong>
+                <strong class="num">${selectedAccount.balance_known === false ? "Not known yet" : formatKES(selectedAccount.balance_minor)}</strong>
               `
             : html`
                 <a class="hero-foot-link" href="#goals" title="Savings goals">
@@ -616,7 +616,7 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
 
               <div class="account-tile-bottom">
                 <span class="account-tile-amount num" data-tone="${a.balance_minor < 0 ? "neg" : ""}">
-                  ${formatKES(a.balance_minor, { cents: false })}
+                  ${a.balance_known === false ? "—" : formatKES(a.balance_minor, { cents: false })}
                 </span>
                 ${trendDir === "up"
                   ? html`<span class="account-tile-trend is-up" aria-label="Increased">↑</span>`
