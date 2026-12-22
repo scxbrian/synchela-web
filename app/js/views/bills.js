@@ -452,10 +452,22 @@ export async function render(outlet, { signal }) {
                   <strong class="num">${formatKES(data.next_30_days_minor, { cents: false })}</strong>
                 </div>
               </section>
-              <section class="card" aria-labelledby="bills-title">
-                <div class="card-head"><h2 id="bills-title" class="card-title">Your bills</h2></div>
-                <ul class="rows">${bills.map((b) => billRow(b))}</ul>
-              </section>
+              ${[
+                ["bill", "Bills"],
+                ["subscription", "Subscriptions"],
+                ["loan", "Loan repayments"],
+              ].map(([group, title]) => {
+                // 1.0.45: bills (what the home runs on), subscriptions (cancel any time), loans.
+                const inGroup = bills.filter((b) => (b.group || "bill") === group);
+                return inGroup.length
+                  ? html`
+                      <section class="card" aria-labelledby="bills-${group}">
+                        <div class="card-head"><h2 id="bills-${group}" class="card-title">${title}</h2></div>
+                        <ul class="rows">${inGroup.map((b) => billRow(b))}</ul>
+                      </section>
+                    `
+                  : "";
+              })}
             `
           : notice({
               title: "No bills tracked yet",
