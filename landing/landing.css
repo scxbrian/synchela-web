@@ -64,6 +64,8 @@ header.nav {
 .nav .w { display: flex; align-items: center; gap: 24px; height: 64px; position: relative; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.2rem; text-decoration: none; margin-right: auto; }
 .brand img { width: 30px; height: 30px; }
+.brand { flex-shrink: 0; }
+.nav .btn .sm { display: none; }
 .nav nav { display: flex; gap: 22px; font-size: .95rem; font-weight: 600; color: var(--mu); }
 .nav nav a { text-decoration: none; }
 .nav nav a:hover { color: var(--tx); }
@@ -272,6 +274,9 @@ footer a:hover { color: var(--tx); }
   .feat h3 { font-size: 1.9rem; }
 }
 @media (max-width: 420px) {
+  /* The header button said "Join the waitlist" over the SyncHela name on phones. */
+  .nav .btn .lg { display: none; }
+  .nav .btn .sm { display: inline; }
   .stage .p2 { left: -6%; }
   .stage .p3 { right: -6%; }
 }
