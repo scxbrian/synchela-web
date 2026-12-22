@@ -8,7 +8,7 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/download/android"],
+    "run_worker_first": ["/api/*", "/download/android", "/c/*", "/i/*"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none"
   },

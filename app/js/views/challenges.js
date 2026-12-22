@@ -163,7 +163,7 @@ export function memberRow(m, photos = {}) {
 }
 
 function shareText(c) {
-  return `Join my SyncHela challenge "${c.name}": save ${kes(c.target_minor)} by ${day(c.ends_on)}. Open Goals, then Challenges, and enter the code ${spacedCode(c.code)}. ${location.origin}`;
+  return `Join my SyncHela challenge "${c.name}": save ${kes(c.target_minor)} by ${day(c.ends_on)}. Tap to join: ${location.origin}/c/${c.code} (or enter the code ${spacedCode(c.code)} under Goals, Challenges).`;
 }
 
 async function share(c) {

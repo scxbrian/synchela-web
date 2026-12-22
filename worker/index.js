@@ -1,6 +1,6 @@
 // Cloudflare Worker for synchela.scxlabs.co.ke.
 // Static files (landing at /, web app at /app/) are served straight from the assets in this repo,
-// with _headers and _redirects applied. Only /api/* and /download/android reach this code (see
+// with _headers and _redirects applied. Only /api/*, /download/android, /c/<code> and /i/<code> reach this code (see
 // run_worker_first in wrangler.jsonc): /api/* is forwarded to the API server, so the browser only
 // ever talks to this one origin, and /download/android sends the APK in apk/.
 
@@ -81,11 +81,22 @@ If it keeps happening, email <a style="color:#1fd28a" href="mailto:support@scxla
   );
 }
 
+// /c/<CODE> (a challenge) and /i/<CODE> (a friend's invite): one page each for every code, which
+// reads the code from the address. On Android with the app, App Links open the app first.
+async function codePage(request, env, folder) {
+  const page = await env.ASSETS.fetch(new Request(new URL(folder, request.url), { headers: request.headers }));
+  const headers = new Headers(page.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(page.body, { status: page.ok ? 200 : page.status, headers });
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api" || pathname.startsWith("/api/")) return proxyApi(request, env);
     if (pathname === "/download/android") return downloadApk(request, env);
+    if (/^\/c\/[A-Za-z0-9 %-]{4,40}$/.test(pathname)) return codePage(request, env, "/c/");
+    if (/^\/i\/[A-Za-z0-9 %-]{4,40}$/.test(pathname)) return codePage(request, env, "/i/");
     return env.ASSETS.fetch(request);
   },
 };

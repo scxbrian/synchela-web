@@ -28,3 +28,19 @@ test("a missing file shows the try-again page, never a broken download", async (
   assert.equal(res.status, 503);
   assert.match(await res.text(), /try again/);
 });
+
+test("a challenge link serves the one invite page, whatever the code", async () => {
+  const env = assets({ "/c/": "<title>Join a SyncHela challenge</title>", "/c/c.css": "body{}" });
+  const res = await worker.fetch(new Request("https://example.com/c/ABCD2345"), env);
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /Join a SyncHela challenge/);
+  const css = await worker.fetch(new Request("https://example.com/c/c.css"), env);
+  assert.equal(await css.text(), "body{}");
+});
+
+test("a friend's invite link serves the invite page", async () => {
+  const env = assets({ "/i/": "<title>You're invited to SyncHela</title>" });
+  const res = await worker.fetch(new Request("https://example.com/i/WXYZ2345"), env);
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /invited to SyncHela/);
+});

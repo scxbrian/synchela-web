@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ke.co.scxlabs.synchela",
+      "sha256_cert_fingerprints": [
+        "04:E9:18:67:ED:E7:01:38:9F:3D:6B:87:8E:4D:9F:92:95:C3:0D:99:AD:91:2E:8F:CE:67:0A:97:C4:76:F8:4A"
+      ]
+    }
+  }
+]
