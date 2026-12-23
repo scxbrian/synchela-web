@@ -3153,3 +3153,6 @@ a.fig-part:hover .row-title { text-decoration: underline; }
 .start-row[data-done="true"] .tile { background: var(--accent); color: var(--on-accent, #fff); }
 .arrange-row { display: flex; align-items: center; gap: 6px; }
 .arrange-row .row-main { flex: 1; min-width: 0; }
+.member-badge { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; background: var(--accent-wash); color: var(--accent); }
+.member-badge[data-first="true"] { background: #f6e3a1; color: #6b4e00; }
+.onboard-features { text-align: left; }

@@ -22,9 +22,9 @@ import { featureTable, openPlanSheet, priceCards } from "../components/plan-shee
 import { planState, refreshPlan } from "../lib/plan.js";
 import { icon } from "../components/icon.js";
 
-const INTRO_STEPS = ["welcome", "goal", "sources", "salary", "privacy", "trial"];
+const INTRO_STEPS = ["welcome", "goal", "sources", "salary", "counting", "features", "privacy", "trial"];
 const SHORT_SETUP = ["history", "insight", "budget", "done"];
-const FULL_SETUP = ["welcome", "goal", "sources", "history", "insight", "salary", "budget", "privacy", "done", "plan"];
+const FULL_SETUP = ["welcome", "goal", "sources", "history", "insight", "salary", "budget", "counting", "features", "privacy", "done", "plan"];
 
 // Intro answers, kept until the new account applies them. A day old and they're dropped, so
 // a half-finished intro on a shared browser can't leak into someone else's account later.
@@ -582,6 +582,39 @@ function flow(outlet, { mode, signal, onFinish, onExit }) {
         { skip: !s.budgetSaved, visual: budgetVisual() },
       );
     },
+
+    // As on the phone (23 Dec 2026): what counts as spending, and what's worth knowing on day one.
+    counting: () =>
+      frame(html`
+        <header class="onboard-head">
+          <span class="tour-kicker">How we count</span>
+          <h1 class="welcome-title tour-title onboard-title">Moving your own money isn't spending.</h1>
+        </header>
+        <p class="welcome-subtitle">
+          Sending money between your own accounts, or depositing and withdrawing cash, doesn't count as income or spending.
+          SyncHela logs only the fee. If a deposit was really income, like being paid in cash, open it in Ledger and say so;
+          if cash you withdrew was spent, say that too.
+        </p>
+      `),
+
+    features: () =>
+      frame(html`
+        <header class="onboard-head">
+          <span class="tour-kicker">What it does for you</span>
+          <h1 class="welcome-title tour-title onboard-title">Click anything to see what's behind it.</h1>
+        </header>
+        <p class="welcome-subtitle">A few things worth knowing on day one. Get to know SyncHela on Home walks you through each.</p>
+        <ul class="rows onboard-features">
+          ${[
+            ["chart", "Every figure opens up", "Click Income, Expenses, Fees or your balance on Home: totals against last time, the trend, what it's made of and every entry, for any week, month or year."],
+            ["repeat", "Bills track themselves", "Rent, Wi-Fi, Netflix: pay one regularly and SyncHela follows it, with a page for each bill. Not a bill? One click stops it."],
+            ["bolt", "Kenya Power, worked out", "Buy tokens by M-Pesa and see the units, the real price per unit and what went to charges."],
+            ["gift", "Hela Pulse each month", "Your month in money as slides: where it went, what changed and your best day."],
+            ["home", "Home your way", "You › Arrange Home: put what matters first and hide the rest."],
+          ].map(([glyph, title, body]) => html`<li class="row"><span class="tile">${icon(glyph)}</span>
+            <span class="row-main"><span class="row-title">${title}</span><span class="row-meta onboard-feature-text">${body}</span></span></li>`)}
+        </ul>
+      `),
 
     privacy: () =>
       frame(

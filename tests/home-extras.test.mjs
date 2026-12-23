@@ -46,3 +46,14 @@ test("the slides follow the phone's: fees only when there were some", async () =
   assert.ok(!names.some((b) => b.includes("Fees took")));
   assert.ok(slides({ ...base, fees_minor: 12000 }, null).some((s) => String(s.body).includes("Fees took")));
 });
+
+test("Phones and numbers groups lines by phone, and a stopped line stops the phone", async () => {
+  installBrowser();
+  const { byPhone } = await import("../app/js/views/phones.js");
+  const l = (id, phone, slot, stopped = false) => ({ id, phone, slot, device_name: `Phone ${phone}`, stopped, seen_at: `2026-12-2${slot}T10:00:00` });
+  const phones = byPhone([l("a", "p1", 0), l("b", "p1", 1, true), l("c", "p2", 0)]);
+  assert.equal(phones.length, 2);
+  assert.equal(phones[0].lines.length, 2);
+  assert.equal(phones[0].stopped, true);
+  assert.equal(phones[1].stopped, false);
+});

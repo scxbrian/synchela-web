@@ -51,9 +51,19 @@ export async function render(outlet, { signal }) {
     setHTML(outlet, errorNotice(err));
     return;
   }
+  // Messages read from your phones, counted on the server: a message sent twice counts once.
+  let sms = null;
+  try { sms = await api.get("/ingest/sms/stats", { signal }); } catch { /* the count is extra */ }
   const draw = () => setHTML(outlet, html`
     <div class="stack">
       <p class="eyebrow">Where each account's records come from. Upload a newer statement, or fix a balance that doesn't match your last SMS.</p>
+      ${sms?.read
+        ? html`<section class="card stack" aria-label="Messages">
+            <span class="eyebrow">Messages from your phones</span>
+            <div class="stat-value num">${sms.read.toLocaleString("en-KE")} read</div>
+            <p class="row-meta detail-wrap">${sms.added.toLocaleString("en-KE")} became entries in your ledger. The rest were balances, notices or messages we can't read yet. A message sent twice counts once.</p>
+          </section>`
+        : ""}
       ${data.accounts?.length ? data.accounts.map(card) : notice({ title: "No accounts yet", body: "Upload a statement, or turn on SMS capture in the app on your phone." })}
     </div>`);
   draw();

@@ -644,6 +644,7 @@ export async function renderAccount(target) {
           <div class="row-main">
             <div class="hub-name" id="hub-display-name">${esc(fullName)}</div>
             <div class="row-meta">${esc(user.email || "Signed in")}</div>
+            ${user.member_number ? `<div class="member-badge" data-first="${user.first_members ? "true" : "false"}">Member #${Number(user.member_number)}${user.first_members ? " · ★ First 20" : ""}</div>` : ""}
             ${user.email_verified === false ? `<div class="row-meta hub-unverified">Email not verified</div>` : ""}
           </div>
 
@@ -698,6 +699,14 @@ export async function renderAccount(target) {
             <span class="row-main">
               <span class="row-title">Account records</span>
               <span class="row-meta">Statements and messages behind each account, and balance checks</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
+          <a href="#phones" class="hub-row">
+            <span class="tile">${icon("phone")}</span>
+            <span class="row-main">
+              <span class="row-title">Phones and numbers</span>
+              <span class="row-meta">Phones that read messages into this account; stop one</span>
             </span>
             <span class="row-action" aria-hidden="true">›</span>
           </a>
