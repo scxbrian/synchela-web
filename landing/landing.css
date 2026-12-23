@@ -302,3 +302,12 @@ footer a:hover { color: var(--tx); }
 .help-contact .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }
 .help-contact .small { font-size: 14px; }
 .help section[id] { scroll-margin-top: 80px; }
+
+/* Privacy Policy and Terms pages (generated from the app's legal text) */
+.legal .w > p, .legal ul { max-width: 72ch; }
+.legal .w > p { margin: 10px 0; }
+.legal h4 { font-size: 19px; margin: 28px 0 8px; }
+.legal p, .legal li { line-height: 1.6; }
+.legal ul { padding-left: 22px; margin: 8px 0; }
+.legal li { margin: 6px 0; }
+.legal a { color: inherit; text-decoration: underline; }

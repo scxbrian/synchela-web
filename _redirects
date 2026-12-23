@@ -8,3 +8,9 @@
 /app               /app/                           301
 /unsubscribe       /unsubscribe/                   301
 /help              /help/                          301
+
+# The old PDF policy and terms (8 Dec 2026) now live as pages built from the app's own text.
+/app/assets/SyncHela%20Privacy%20Policy.pdf     /privacy/   301
+/app/assets/SyncHela%20Terms%20of%20Service.pdf /terms/     301
+/privacy-policy    /privacy/   301
+/terms-of-service  /terms/     301

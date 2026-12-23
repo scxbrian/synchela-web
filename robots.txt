@@ -1,0 +1,11 @@
+# SyncHela: the landing page, help and legal pages are for search; the app and personal links are not.
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /c/
+Disallow: /i/
+Disallow: /unsubscribe/
+Disallow: /download/
+
+Sitemap: https://synchela.scxlabs.co.ke/sitemap.xml

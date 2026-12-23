@@ -8,8 +8,22 @@
 <meta name="theme-color" content="#f1f1ef">
 <meta property="og:title" content="SyncHela: your M-Pesa statement, finally making sense">
 <meta property="og:description" content="M-Pesa, bank, cash and MMF in one calm ledger. Made in Kenya, tracked in KES.">
-<meta property="og:image" content="/landing/media/og.jpg">
+<link rel="canonical" href="https://synchela.scxlabs.co.ke/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SyncHela">
+<meta property="og:url" content="https://synchela.scxlabs.co.ke/">
+<meta property="og:locale" content="en_KE">
+<meta property="og:image" content="https://synchela.scxlabs.co.ke/landing/media/og.jpg">
+<meta property="og:image:alt" content="SyncHela's Home screen: balance, accounts and this month's spending">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SyncHela: your M-Pesa statement, finally making sense">
+<meta name="twitter:description" content="M-Pesa, bank, cash and MMF in one calm ledger. Made in Kenya, tracked in KES.">
+<meta name="twitter:image" content="https://synchela.scxlabs.co.ke/landing/media/og.jpg">
 <link rel="icon" href="/app/assets/sentisvg.svg" type="image/svg+xml">
+<link rel="icon" href="/app/assets/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/app/assets/apple-touch-icon.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "SyncHela", "applicationCategory": "FinanceApplication", "operatingSystem": "Android, Web", "url": "https://synchela.scxlabs.co.ke/", "image": "https://synchela.scxlabs.co.ke/landing/media/og.jpg", "description": "SyncHela turns your M-Pesa, bank and money market SMS alerts into one calm ledger in Kenyan shillings: balances, budgets, bills, payslips and statements.", "inLanguage": "en-KE", "countriesSupported": "KE", "offers": [{"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "KES"}, {"@type": "Offer", "name": "Pro, weekly", "price": "80", "priceCurrency": "KES"}, {"@type": "Offer", "name": "Pro, monthly", "price": "340", "priceCurrency": "KES"}, {"@type": "Offer", "name": "Pro, yearly", "price": "3800", "priceCurrency": "KES"}], "publisher": {"@type": "Organization", "name": "SCX Labs", "url": "https://scxlabs.co.ke", "email": "support@scxlabs.co.ke", "address": {"@type": "PostalAddress", "addressLocality": "Eldoret", "addressCountry": "KE"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How to install the Android app Tap Download for Android on your phone and open the file when it finishes. If Android asks, allow installs from your browser. If Play Protect warns, choose Install anyway. Turning on SMS and Android says “Restricted setting”? Open Settings → Apps → SyncHela → ⋮ → Allow restricted settings, then try again. Updates install over the old version. Nothing is lost. Questions, answered How do I get in?", "acceptedAnswer": {"@type": "Answer", "text": "Join the waitlist above. We’re letting people in a few at a time, oldest first, and your invite comes by email. Sign up with the address it went to, on Android or the web."}}, {"@type": "Question", "name": "Does SyncHela work in Kenyan shillings?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Everything is tracked in KES to the cent, so balances stay exact."}}, {"@type": "Question", "name": "Do I need to link my bank or M-Pesa account?", "acceptedAnswer": {"@type": "Answer", "text": "No. SyncHela reads the alerts Safaricom and your bank already send you, or statements you upload. It never asks for your PIN or passwords and cannot move money."}}, {"@type": "Question", "name": "What happens to my SMS messages?", "acceptedAnswer": {"@type": "Answer", "text": "Only messages from the institutions listed above are read. Each one becomes a ledger entry; the server keeps the transaction, not the message. One it can’t read yet is kept for up to 30 days so we can add it, then deleted. Personal chats and one-time codes never leave your phone."}}, {"@type": "Question", "name": "Can I track my Ziidi or other MMF?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Ziidi, Etica, Cytonn and other MMFs sit as savings next to your liquid wallets, so you see what’s available versus set aside."}}, {"@type": "Question", "name": "I have an iPhone. Can I use it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, through the web app. iPhones don’t let apps read SMS, so upload statements or log entries there. An iPhone app is planned."}}, {"@type": "Question", "name": "Can I delete my data?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Account → Reset and deletion lets you clear your financial data and start over, or delete your account and everything in it."}}, {"@type": "Question", "name": "How do I pay for Pro?", "acceptedAnswer": {"@type": "Answer", "text": "During early access Pro is free for everyone. Paid plans open later, by M-Pesa, and we’ll email you before your free Pro ends."}}, {"@type": "Question", "name": "Need more help?", "acceptedAnswer": {"@type": "Answer", "text": "See the help page, or use Account → Contact Support in the app."}}]}</script>
 <link rel="preload" href="/landing/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/landing/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Before anything paints: a signed-in visitor goes straight to the app. -->
@@ -150,7 +164,7 @@
         </select></label>
       <button class="btn light" type="submit">Join the waitlist</button>
       <p class="wl-msg" role="status" aria-live="polite" hidden></p>
-      <p class="wl-fine">We’ll only email you about your invite and SyncHela’s launch. Unsubscribe any time. <a href="/app/assets/SyncHela%20Privacy%20Policy.pdf">Privacy Policy</a></p>
+      <p class="wl-fine">We’ll only email you about your invite and SyncHela’s launch. Unsubscribe any time. <a href="/privacy/">Privacy Policy</a></p>
     </form>
     <div class="wl-done" hidden>
       <h3>You’re on the list<span data-wl-name></span>.</h3>
@@ -196,7 +210,7 @@
 
 <footer><div class="w">
   <span>© <span data-year>2026</span> SyncHela by SCX Labs · Made in Kenya, tracked in KES</span>
-  <nav aria-label="Legal"><a href="/app/assets/SyncHela%20Terms%20of%20Service.pdf">Terms</a><a href="/app/assets/SyncHela%20Privacy%20Policy.pdf">Privacy</a><a href="/help/">Help</a><a href="mailto:support@scxlabs.co.ke">support@scxlabs.co.ke</a></nav>
+  <nav aria-label="Legal"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/help/">Help</a><a href="mailto:support@scxlabs.co.ke">support@scxlabs.co.ke</a></nav>
 </div></footer>
 </body>
 </html>
