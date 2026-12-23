@@ -5,7 +5,7 @@ import { fetchSession, signOut } from "./api/auth.js";
 import { checkConnection } from "./api/health.js";
 import { getState, setState, subscribe } from "./state.js";
 import { startRouter } from "./router.js";
-import { api } from "./api/client.js";
+import { api, clearSavedPages } from "./api/client.js";
 import { resumeImportJobs } from "./lib/import-jobs.js";
 import { isPro, refreshPlan } from "./lib/plan.js";
 import { openPlanSheet } from "./components/plan-sheet.js";
@@ -145,6 +145,7 @@ async function refreshConnection() {
 export async function handleSignOut() {
   try {
     await signOut();
+    clearSavedPages();
   } catch (err) {
     showToast(err.message);
     return;
@@ -338,7 +339,7 @@ async function boot() {
   setupIdleAutoLogout();
   setupNavScrollBehavior();
 
-  window.addEventListener("api:unauthorized", () => setState({ user: null }));
+  window.addEventListener("api:unauthorized", () => { clearSavedPages(); setState({ user: null }); });
   const paintAuth = ({ user }) => {
     document.body.dataset.auth = user ? "in" : "out";
     // The landing page at "/" reads this to send a signed-in visitor straight to the app.

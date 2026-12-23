@@ -29,6 +29,24 @@ function messageFrom(data) {
   return "";
 }
 
+// Pages opened again come from a copy kept in this tab (23 Dec 2026, as the phone does since
+// 1.0.49). Every page of a person's own money carries the server's change tag W/"v<n>.<day>.<plan>";
+// the copy is sent back with If-None-Match and a 304 means it's still right. A tag seen in the
+// last few seconds skips even that. Kept in memory only, never on disk, and dropped on sign-out.
+const TAGGED = ["/overview", "/bills", "/wealth", "/insights", "/categories", "/transactions", "/accounts", "/goals",
+  "/budgets", "/loans", "/tax/summary", "/wrapped", "/recap", "/payees", "/payroll", "/salary", "/plan"];
+const FRESH_MS = 15000;
+const MAX_PAGES = 80;
+const pages = new Map(); // url → { etag, data }
+let stamp = null; // { tag, at }: the newest change tag the server sent
+
+export function clearSavedPages() {
+  pages.clear();
+  stamp = null;
+}
+const isTagged = (path) => TAGGED.some((p) => path === p || path.startsWith(`${p}/`) || path.startsWith(`${p}?`));
+const copy = (data) => (typeof structuredClone === "function" ? structuredClone(data) : JSON.parse(JSON.stringify(data)));
+
 export async function request(path, { method = "GET", query, body, signal, timeoutMs = 10000, quietPlan = false } = {}) {
   const { apiBase } = config();
 
@@ -48,6 +66,11 @@ export async function request(path, { method = "GET", query, body, signal, timeo
   for (const [key, value] of Object.entries(query || {})) {
     if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
   }
+
+  const tagged = method === "GET" && isTagged(path);
+  const key = url.pathname + url.search;
+  const saved = tagged ? pages.get(key) : null;
+  if (saved && stamp && saved.etag === stamp.tag && Date.now() - stamp.at < FRESH_MS) return copy(saved.data);
 
   // One controller covers both the timeout and the caller's own cancellation.
   const controller = new AbortController();
@@ -70,6 +93,7 @@ export async function request(path, { method = "GET", query, body, signal, timeo
       credentials: "include", // send the session cookie
       headers: {
         Accept: "application/json",
+        ...(saved && { "If-None-Match": saved.etag }),
         ...(body !== undefined && !isForm && { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
@@ -90,6 +114,14 @@ export async function request(path, { method = "GET", query, body, signal, timeo
   if (response.status === 401 && path !== "/auth/login" && path !== "/auth/register") {
     window.dispatchEvent(new CustomEvent("api:unauthorized"));
   }
+  const etag = response.headers?.get?.("ETag") || null;
+  if (etag && etag.startsWith('W/"v')) stamp = { tag: etag, at: Date.now() };
+  if (response.status === 304 && saved) {
+    if (etag) saved.etag = etag;
+    return copy(saved.data);
+  }
+  // Anything that changes data makes the next page read ask the server again.
+  if (method !== "GET" && response.ok) stamp = null;
   if (response.status === 204) return null;
 
   let data = null;
@@ -122,6 +154,10 @@ export async function request(path, { method = "GET", query, body, signal, timeo
   }
   if (data === null) {
     throw new ApiError("The server sent an unreadable response.", { code: "bad_response", status: response.status });
+  }
+  if (tagged && etag) {
+    if (pages.size >= MAX_PAGES) pages.delete(pages.keys().next().value);
+    pages.set(key, { etag, data: copy(data) });
   }
   return data;
 }
