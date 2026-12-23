@@ -591,8 +591,8 @@ function flow(outlet, { mode, signal, onFinish, onExit }) {
             <h1 class="welcome-title tour-title onboard-title">Your money stays yours.</h1>
           </header>
           <p class="welcome-subtitle">
-            Statements and SMS are read in memory and thrown away. Nothing is sold or shared, and you're signed
-            out after 15 minutes idle.
+            We keep the transaction, not the message. The rare one we can't read yet is kept for up to 30 days, then
+            deleted. Nothing is sold or shared, and you're signed out after 15 minutes idle.
           </p>
           <label class="hub-row hub-row--pointer onboard-toggle">
             <span class="row-main">

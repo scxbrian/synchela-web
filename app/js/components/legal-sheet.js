@@ -99,7 +99,7 @@ const LEGAL_DOCS = {
   },
   privacy: {
     title: "Privacy Policy",
-    updated: "Effective December 7, 2026 · Last Updated December 21, 2026",
+    updated: "Effective December 7, 2026 · Last Updated December 23, 2026",
     body: html`
       <p>
         <strong>SCX Labs</strong> (“we,” “our,” or “us”) built <strong>SyncHela</strong> with privacy-by-design at its
@@ -118,7 +118,8 @@ const LEGAL_DOCS = {
         <li><strong>Structured Ledger &amp; Financial Metadata:</strong> Transaction amounts, dates/times, merchant or counterparty names, transaction reference codes, account labels, custom categories, notes, and budget targets you create or import.</li>
         <li><strong>Uploaded Statements:</strong> When you upload a PDF bank or mobile-money statement, our parser extracts line-item transaction data. Temporary upload files are deleted immediately after parsing is complete. If you send us a statement from a bank we don’t support yet, we keep that file until support is added, or for 30 days at most.</li>
         <li><strong>Scanned Receipts:</strong> When you scan a receipt, your phone reads its text and sends that text to SyncHela; the photo stays on your phone and is not uploaded. We keep the shop’s name and KRA PIN, the date, the items with their quantities and prices, the total and VAT, and the KRA control unit (CU) invoice number. A receipt is kept as its own record: it never adds to your spending, and it is linked to a payment only if you choose to link it. Your receipts and the prices on them are private to you and are not shared with other users. You can delete any receipt at any time.</li>
-        <li><strong>Checking the messages on your phone (Android):</strong> If you turn on SMS capture, SyncHela reads money messages from the senders it supports as they arrive. Unless you turn it off, it also looks again every week, and in full every 30 days, for ones it missed, going no further back than the history you chose. It keeps the amount, fee, balance, date, reference and who the payment was with.</li>
+        <li><strong>Checking the messages on your phone (Android):</strong> If you turn on SMS capture, SyncHela first reads every money message already on your phone from the senders it supports, however old, so your history is complete from the first day. After that it reads new ones as they arrive, and looks again every week, and in full every 30 days, for any it missed. It keeps the amount, fee, balance, date, reference and who the payment was with. You can turn SMS capture off at any time.</li>
+        <li><strong>Kenya Power tokens:</strong> From a KPLC token message SyncHela keeps the units bought, the amount, how much went to electricity and how much to other charges, and the last 4 digits of the meter number. The token number and the message itself are never kept.</li>
         <li><strong>Senders SyncHela can’t read yet:</strong> The phone also looks, on the phone only, for money messages from other banks, SACCOs and lenders, and tells you when it finds some. Those messages and the senders’ names are not sent to us unless you choose to share one, as below. You can turn this off in SMS capture.</li>
         <li><strong>Message formats you choose to share:</strong> In “Help add your bank” you can send us a message from a bank, SACCO, lender or MMF that SyncHela can’t read yet. It is masked on your device before it is sent: every digit, reference code, email address and link is removed, and any word you tap (such as a name) is hidden. Only what you see is sent. We keep it to add support for that sender, and delete it 30 days after support is added, or after one year at most.</li>
         <li><strong>Challenges you join:</strong> People in the same savings challenge see your display name, photo, the amount you saved since joining, your last top-up and its date, and your rank. They never see which account you use, its balance or your other transactions. Anyone with the code sees the challenge’s name, target, end date, who started it and how many people are in it. Leaving removes you from it at once.</li>
@@ -134,6 +135,7 @@ const LEGAL_DOCS = {
         <li>Parse transaction alerts and statements into categorized ledger entries, and read scanned receipts into receipt records (shop, items and prices).</li>
         <li>Show you what you paid for items over time and suggest budgets from your own spending, bills and receipts, for your private viewing.</li>
         <li>Generate personal spending insights, cash-flow summaries, and financial health scores for your private viewing.</li>
+        <li>Spot bills and subscriptions you pay regularly from your own transactions and track them for you. Reminders stay off unless you turn them on, and “Not a bill” stops tracking one for good.</li>
         <li>Maintain system security, prevent abuse, and respond to your support requests.</li>
       </ul>
       <p>
@@ -152,6 +154,8 @@ const LEGAL_DOCS = {
       <ul>
         <li><strong>Security Measures:</strong> All data in transit is encrypted using TLS/HTTPS. Passwords are cryptographically hashed, and database access is restricted behind strict authentication and firewall controls.</li>
         <li><strong>Infrastructure &amp; Processors:</strong> SyncHela utilizes reputable infrastructure providers (such as Cloudflare for web edge delivery and secure cloud/dedicated database hosting). Where data is routed or processed outside Kenya, we ensure appropriate safeguards consistent with Section 48 of the Kenya Data Protection Act, 2019.</li>
+        <li><strong>A copy on your phone:</strong> So the app opens at once and works without a connection, the mobile app keeps a copy of your ledger and figures in its own private storage on your phone. It is not included in phone backups, and it is deleted when you sign out or uninstall the app. If you add the home-screen widget, it shows your figures on your home screen; you can hide balances in the app.</li>
+        <li><strong>Exchange rates:</strong> For accounts in other currencies, SyncHela fetches daily rates from a public exchange-rate service. Only currency codes are requested; nothing about you is sent.</li>
       </ul>
 
       <h4>5. Data Retention &amp; Deletion</h4>
