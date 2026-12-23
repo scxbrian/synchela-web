@@ -24,7 +24,10 @@ export const routes = {
   // One account's own page (#account is You).
   wallet:     { title: "Account",     bare: true,    load: () => import("./views/account-page.js") },
   loan:       { title: "Loan",        bare: true,    load: () => import("./views/loan-page.js") },
-  bills:      { title: "Bills & loans",              load: () => import("./views/bills.js") },
+  figure:     { title: "Figure",      bare: true,    load: () => import("./views/figure.js") },
+  bill:       { title: "Bill",        bare: true,    load: () => import("./views/bill.js") },
+  bills:      { title: "Bills & subs",               load: () => import("./views/bills.js") },
+  loans:      { title: "Loans",                      load: () => import("./views/bills.js") },
   pay:        { title: "Pay",         months: true,  load: () => import("./views/budgets.js") },
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
   budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
@@ -40,7 +43,7 @@ export const routes = {
   "budget-builder": { title: "Build my budget",      load: () => import("./views/budget-builder.js") },
 };
 const DEFAULT_ROUTE = "overview";
-const DETAIL_ROUTES = ["tx", "category", "receipt", "receipt-item", "wallet", "loan", "challenge"];
+const DETAIL_ROUTES = ["tx", "category", "receipt", "receipt-item", "wallet", "loan", "challenge", "figure", "bill"];
 
 // Pending when the server says onboarding is not finished (this covers Google sign-ups,
 // which never pass through the register form), unless this browser already finished it
@@ -81,9 +84,9 @@ export function resolveRoute(hash, user, table = routes) {
 
 function markActive(name) {
   // Categories is a view inside Ledger now, so it (and a category's page) lights Ledger.
-  const navName = ["tx", "categories", "category", "receipts", "receipt", "receipt-item"].includes(name)
+  const navName = ["tx", "categories", "category", "receipts", "receipt", "receipt-item", "tax"].includes(name)
     ? "ledger"
-    : ["budgets", "bills", "goals", "pay", "tax", "budget-builder", "wallet", "loan", "challenges", "challenge"].includes(name)
+    : ["budgets", "bills", "bill", "loans", "goals", "pay", "budget-builder", "wallet", "loan", "challenges", "challenge"].includes(name)
       ? "plan" // Plan's views
       : name === "insights"
         ? "wealth" // the old Insights is Wealth's spending breakdown now

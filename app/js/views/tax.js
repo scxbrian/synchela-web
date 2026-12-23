@@ -6,7 +6,7 @@ import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
 import { formatDay } from "../lib/dates.js";
 import { errorNotice, proLock } from "../components/notice.js";
-import { planSwitch } from "../components/view-switch.js";
+import { ledgerSwitch } from "../components/view-switch.js";
 import { openPlanSheet } from "../components/plan-sheet.js";
 
 const thisYear = () => new Date().getFullYear();
@@ -32,7 +32,7 @@ function page(d, year) {
   const spending = d.lines.filter((l) => l.group !== "pay" && l.group !== "savings");
   return html`
     <div class="stack stack--gap4">
-      ${planSwitch("tax")}
+      ${ledgerSwitch("tax")}
       <div class="tax-year">
         <h2 class="card-title">Tax in ${year}</h2>
         <div class="tax-year-btns">
@@ -101,7 +101,7 @@ export async function render(outlet, { signal }, year = thisYear()) {
     data = await api.get("/tax/summary", { query: { year }, signal });
   } catch (error) {
     if (isAbort(error)) return;
-    setHTML(outlet, html`<div class="stack stack--gap4">${planSwitch("tax")}${errorNotice(error)}</div>`);
+    setHTML(outlet, html`<div class="stack stack--gap4">${ledgerSwitch("tax")}${errorNotice(error)}</div>`);
     return;
   }
   setHTML(outlet, page(data, year));

@@ -14,7 +14,7 @@ import { openTxDetailSheet } from "../components/tx-detail-sheet.js";
 import { showToast } from "../components/toast.js";
 import { mountMonthNav, mountPeriodStepper } from "../components/month-nav.js";
 import { providerSlug } from "../lib/animate-number.js";
-import { cachedBills, comingUpCard, dueText, loadBills } from "./bills.js";
+import { cachedBills, comingUpCard, dueText, loadBills, spottedCard, spottedClick } from "./bills.js";
 import { cachedGoals, goalCard, loadGoals, topGoal } from "./goals.js";
 import { cachedQuestions, loadQuestions, openQuestionsSheet, questionsCard } from "./questions.js";
 
@@ -170,6 +170,8 @@ export async function render(outlet, { signal }) {
         .then(() => {
           const slot = outlet.querySelector("#duo-slot");
           if (slot && !signal.aborted) setHTML(slot, homeDuo(cachedGoals(), cachedBills()));
+          const spot = outlet.querySelector("#spotted-slot");
+          if (spot && !signal.aborted) setHTML(spot, html`${spottedCard(cachedBills())}`);
         })
         .catch(() => {});
       loadQuestions({ signal: ctrl.signal })
@@ -206,6 +208,15 @@ export async function render(outlet, { signal }) {
   const reload = () => loadData({ animate: true });
 
   const onClick = (event) => {
+    if (event.target.closest("[data-spot-track], [data-spot-dismiss]")) {
+      spottedClick(event, () => {
+        const spot = outlet.querySelector("#spotted-slot");
+        if (spot) setHTML(spot, html`${spottedCard(cachedBills())}`);
+        const slot = outlet.querySelector("#duo-slot");
+        if (slot) setHTML(slot, homeDuo(cachedGoals(), cachedBills()));
+      });
+      return;
+    }
     if (event.target.closest('[data-qa="add"]')) {
       openEntrySheet({ defaultKind: "expense", onSaved: reload });
       return;
@@ -417,7 +428,9 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
               : html`<span class="hero-pill">${liquidAccounts.length} liquid ${liquidAccounts.length === 1 ? "wallet" : "wallets"}</span>`}
           </div>
           <div>
-            <div class="hero-value num">${formatKES(heroMinor, { cents: false })}</div>
+            ${selectedAccount
+              ? html`<div class="hero-value num">${formatKES(heroMinor, { cents: false })}</div>`
+              : html`<a class="hero-value num hero-value-link" href="#figure/balance" title="How your balance moved">${formatKES(heroMinor, { cents: false })}</a>`}
             ${!selectedAccount && d.safe_to_spend
               ? html`<button type="button" class="hero-safe" data-safe-why>
                   Safe to spend <span class="num">${formatKES(Math.max(0, d.safe_to_spend.amount_minor), { cents: false })}</span>
@@ -453,7 +466,7 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
                 <strong class="num">${selectedAccount.balance_known === false ? "Not known yet" : formatKES(selectedAccount.balance_minor)}</strong>
               `
             : html`
-                <a class="hero-foot-link" href="#goals" title="Savings goals">
+                <a class="hero-foot-link" href="#figure/savings" title="How your savings moved">
                   <span>Total saved (${savingsAccounts.length} ${savingsAccounts.length === 1 ? "account" : "accounts"})</span>
                   <strong class="num">${formatKES(d.total_saved_minor ?? 0, { cents: false })}</strong>
                 </a>
@@ -469,6 +482,8 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
 
       <div id="duo-slot">${homeDuo(cachedGoals(), cachedBills())}</div>
 
+      <div id="spotted-slot">${spottedCard(cachedBills())}</div>
+
       <div class="overview-period-row">
         <div id="overview-period-granularity"></div>
         <div id="overview-period-stepper"></div>
@@ -477,15 +492,15 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
       <section class="summary-grid" aria-label="This period">
         ${statCard({
           iconName: "income", label: "Income", basis,
-          minor: summary.income_minor, previous: previous?.income_minor, goodWhen: "up",
+          minor: summary.income_minor, previous: previous?.income_minor, goodWhen: "up", href: "#figure/income",
         })}
         ${statCard({
           iconName: "expense", label: "Expenses", basis,
-          minor: summary.expenses_minor, previous: previous?.expenses_minor, goodWhen: "down",
+          minor: summary.expenses_minor, previous: previous?.expenses_minor, goodWhen: "down", href: "#figure/expenses",
         })}
         ${statCard({
           iconName: "wallet", label: savedCardLabel(granularity, anchorDate), basis,
-          minor: summary.saved_minor, previous: previous?.saved_minor, goodWhen: "up",
+          minor: summary.saved_minor, previous: previous?.saved_minor, goodWhen: "up", href: "#figure/saved",
         })}
         ${statCard({
           iconName: "tag",
@@ -496,6 +511,7 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
             (d.recent_transactions || []).reduce((acc, tx) => acc + Number(tx.fee_minor || 0), 0),
           previous: previous?.fees_minor,
           goodWhen: "down",
+          href: "#figure/fees",
         })}
       </section>
 

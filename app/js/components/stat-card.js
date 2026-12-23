@@ -13,10 +13,11 @@ function chip(change) {
 }
 
 // basis: what the comparison is against, for example "vs 1–15 Oct".
-export function statCard({ iconName, label, minor, previous, goodWhen = "up", basis }) {
+// href: the figure's own page (23 Dec 2026), so the whole card opens it.
+export function statCard({ iconName, label, minor, previous, goodWhen = "up", basis, href = "" }) {
   const change = describeChange(minor, previous, { goodWhen });
-  return html`
-    <article class="card">
+  const card = html`
+    <article class="card${href ? " card--link" : ""}">
       <div class="stat">
         <div class="stat-head"><span class="tile">${icon(iconName)}</span><span>${label}</span></div>
         <div class="stat-value num">${formatKES(minor, { cents: false })}</div>
@@ -27,4 +28,5 @@ export function statCard({ iconName, label, minor, previous, goodWhen = "up", ba
       </div>
     </article>
   `;
+  return href ? html`<a class="stat-link" href="${href}" aria-label="${label}: open its page">${card}</a>` : card;
 }

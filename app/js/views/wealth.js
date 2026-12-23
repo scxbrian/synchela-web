@@ -76,7 +76,7 @@ function hero(d) {
       <div class="hero-top">
         <div>
           <span class="hero-label">Net worth</span>
-          <div class="hero-value num">${kes(d.net_worth_minor)}</div>
+          <a class="hero-value num hero-value-link" href="#figure/net_worth" title="How your net worth moved">${kes(d.net_worth_minor)}</a>
           <span class="wealth-change num" data-tone="${tone}">
             ${signed(d.change_minor)}${d.change_pct != null ? ` (${d.change_pct > 0 ? "+" : ""}${d.change_pct}%)` : ""} this month
           </span>
@@ -88,8 +88,8 @@ function hero(d) {
         ? html`<button type="button" class="hero-foot-link" data-open-plan="See your net worth over every month, not just the last three.">Free shows 3 months · Full history with Pro</button>`
         : ""}
       <div class="hero-foot">
-        <span>You own <strong class="num">${kes(d.owned_minor)}</strong></span>
-        <span>You owe <strong class="num">${kes(d.owed_minor)}</strong></span>
+        <a class="hero-foot-link" href="#figure/owned">You own <strong class="num">${kes(d.owned_minor)}</strong></a>
+        <a class="hero-foot-link" href="#figure/owed">You owe <strong class="num">${kes(d.owed_minor)}</strong></a>
       </div>
     </section>
   `;

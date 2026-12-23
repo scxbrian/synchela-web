@@ -42,6 +42,59 @@ export function cachedBills() {
   return cached;
 }
 
+/** Home's "Bills we spotted" (23 Dec 2026): regular payments we weren't sure enough to track on
+ * our own. Track or "Not a bill" in one click; nothing when there are none. */
+export function spottedCard(data) {
+  const spotted = (data?.suggestions || []).filter((s) => s.group !== "loan");
+  if (!spotted.length) return "";
+  return html`
+    <section class="card stack" aria-labelledby="spotted-title">
+      <div class="card-head">
+        <h2 id="spotted-title" class="card-title">Bills we spotted</h2>
+        ${spotted.length > 3 ? html`<a class="card-link" href="#bills">See all ${spotted.length}</a>` : ""}
+      </div>
+      <p class="row-meta">You pay these regularly. Track them to see what's due and what each costs over time.</p>
+      <ul class="rows">${spotted.slice(0, 3).map((s) => html`
+        <li class="row bill-suggestion">
+          <div class="row-main">
+            <span class="row-title">${s.name}</span>
+            <span class="row-meta">${formatKES(s.amount_minor, { cents: false })} · ${cadenceLabel(s.cadence).toLowerCase()}</span>
+            <span class="bill-suggestion-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-spot-track="${s.match_key}">Track</button>
+              <button type="button" class="btn btn-soft btn-sm" data-spot-dismiss="${s.match_key}">Not a bill</button>
+            </span>
+          </div>
+        </li>`)}</ul>
+    </section>`;
+}
+
+/** Track or dismiss a spotted bill from Home; returns true when it handled the click. */
+export async function spottedClick(event, onDone) {
+  const track = event.target.closest("[data-spot-track]");
+  const dismiss = event.target.closest("[data-spot-dismiss]");
+  const btn = track || dismiss;
+  if (!btn) return false;
+  const key = track ? track.dataset.spotTrack : dismiss.dataset.spotDismiss;
+  const s = (cached?.suggestions || []).find((x) => x.match_key === key);
+  if (!s) return true;
+  btn.disabled = true;
+  try {
+    if (track) {
+      await api.post("/bills", { name: s.name, cadence: s.cadence, amount_minor: s.amount_minor, next_due: s.next_due, match_key: s.match_key });
+      showToast(`Tracking ${s.name}.`);
+    } else {
+      await api.post("/bills/dismiss", { match_key: s.match_key, name: s.name });
+      showToast(`${s.name} won't be suggested again.`);
+    }
+    await loadBills().catch(() => {});
+    onDone?.();
+  } catch (error) {
+    btn.disabled = false;
+    if (error?.status !== 402) showToast(error?.message || "Couldn't do that.");
+  }
+  return true;
+}
+
 function billRow(b, { interactive = true } = {}) {
   const paid = b.status === "paid";
   const tone = b.status === "overdue" ? "neg" : b.status === "due_soon" ? "warn" : paid ? "pos" : "";
@@ -334,7 +387,7 @@ function openAddSheet(onDone) {
   form.name.focus();
 }
 
-async function openBillSheet(id, onDone) {
+export async function openBillSheet(id, onDone) {
   const sheet = sheetEl();
   if (!sheet) return;
   let bill;
@@ -432,15 +485,24 @@ export async function render(outlet, { signal }) {
     return;
   }
   const reload = () => render(outlet, { signal });
-  const { bills = [], suggestions = [], usage = {}, loans = [] } = data;
+  const { bills: everyBill = [], suggestions: allSuggestions = [], usage = {}, loans = [] } = data;
+  // Plan's Loans view (23 Dec 2026, as on the phone): what's owed and loan repayments. Bills &
+  // subs has the rest, with what we spotted and adding one.
+  const loansView = location.hash.replace(/^#/, "").split("?")[0] === "loans";
+  const groups = loansView ? [["loan", "Loan repayments"]] : [["bill", "Bills"], ["subscription", "Subscriptions"]];
+  const bills = everyBill.filter((b) => (b.group === "loan") === loansView);
+  const suggestions = loansView ? [] : allSuggestions.filter((s) => s.group !== "loan");
 
   setHTML(
     outlet,
     html`
       <div class="stack stack--gap4">
-        ${planSwitch("bills")}
-        ${loansCard(loans)}
-        ${bills.length
+        ${planSwitch(loansView ? "loans" : "bills")}
+        ${loansView ? loansCard(loans) : ""}
+        ${loansView && !loans.length && !bills.length
+          ? notice({ title: "No loans", body: "Fuliza, M-Shwari, Hustler Fund, Okoa and other loans show here once their messages come in, with what you owe and what borrowing cost." })
+          : ""}
+        ${loansView ? "" : bills.length
           ? html`
               <section class="card bills-summary" aria-label="Bills total">
                 <div>
@@ -452,11 +514,7 @@ export async function render(outlet, { signal }) {
                   <strong class="num">${formatKES(data.next_30_days_minor, { cents: false })}</strong>
                 </div>
               </section>
-              ${[
-                ["bill", "Bills"],
-                ["subscription", "Subscriptions"],
-                ["loan", "Loan repayments"],
-              ].map(([group, title]) => {
+              ${groups.map(([group, title]) => {
                 // 1.0.45: bills (what the home runs on), subscriptions (cancel any time), loans.
                 const inGroup = bills.filter((b) => (b.group || "bill") === group);
                 return inGroup.length
@@ -501,8 +559,14 @@ export async function render(outlet, { signal }) {
             `
           : ""}
 
-        <button type="button" id="bill-add-btn" class="btn btn-primary btn-block">${icon("plus")} Add a bill</button>
-        <p class="field-hint">
+        ${loansView && bills.length
+          ? html`<section class="card" aria-labelledby="bills-loan">
+              <div class="card-head"><h2 id="bills-loan" class="card-title">Loan repayments</h2></div>
+              <ul class="rows">${bills.map((b) => billRow(b))}</ul>
+            </section>`
+          : ""}
+        ${loansView ? "" : html`<button type="button" id="bill-add-btn" class="btn btn-primary btn-block">${icon("plus")} Add a bill</button>`}
+        <p class="field-hint" ${loansView ? "hidden" : ""}>
           ${usage.unlimited
             ? "Reminders arrive on the Android app the day before each bill."
             : `${usage.used ?? bills.length} of ${usage.limit ?? 3} free bills tracked. Pro tracks any number. Reminders arrive on the Android app the day before each bill.`}
@@ -529,7 +593,8 @@ export async function render(outlet, { signal }) {
   };
   wireLoans();
   outlet.querySelectorAll("[data-bill-id]").forEach((row) => {
-    const open = () => openBillSheet(row.dataset.billId, reload);
+    // Each bill has its own page now (23 Dec 2026), with Edit bill on it.
+    const open = () => { location.hash = `#bill/${encodeURIComponent(row.dataset.billId)}`; };
     row.addEventListener("click", open);
     row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   });

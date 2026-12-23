@@ -3080,3 +3080,43 @@ button.via-pick { width: 100%; border: 0; background: none; text-align: left; fo
 @media (max-width: 899px) {
   #topbar-settings-btn { display: none; }
 }
+
+/* Figure pages (#figure/<kind>), 23 Dec 2026: the same layout as the phone's. */
+.stat-link { display: block; color: inherit; text-decoration: none; border-radius: var(--radius-lg, 20px); }
+.stat-link:hover .card, .stat-link:focus-visible .card { box-shadow: 0 0 0 2px var(--accent-wash); }
+.hero-value-link { display: inline-block; color: inherit; text-decoration: none; }
+.hero-value-link:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.fig-total { color: var(--ink); }
+.fig-total[data-tone="neg"], .fig-compare[data-tone="neg"], .num[data-tone="neg"] { color: var(--neg-ink); }
+.fig-compare[data-tone="pos"] { color: var(--pos-ink, var(--accent)); }
+[data-stale="true"] { opacity: .35; transition: opacity .15s; }
+.fig-bars { display: flex; align-items: flex-end; gap: 4px; }
+.fig-bar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.fig-bar-track { display: flex; align-items: flex-end; width: 100%; height: 120px; padding: 0 6px; box-sizing: border-box; }
+.fig-bar-fill { display: block; width: 100%; border-radius: 4px; background: var(--accent-wash); }
+.fig-bar[aria-pressed="true"] .fig-bar-fill { background: var(--accent); }
+.fig-bar-fill[data-neg="true"] { background: var(--neg); opacity: .35; }
+.fig-bar[aria-pressed="true"] .fig-bar-fill[data-neg="true"] { background: var(--neg); opacity: 1; }
+.fig-bar-label { font-size: var(--fs-xs, 12px); color: var(--ink-3); white-space: nowrap; }
+.fig-bar[aria-pressed="true"] .fig-bar-label { color: var(--ink); }
+.fig-part { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; color: inherit; text-decoration: none; }
+a.fig-part:hover .row-title { text-decoration: underline; }
+.fig-part-top, .fig-part-bottom { display: flex; align-items: center; gap: 8px; }
+.fig-part-top .row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fig-share { flex: 1; height: 6px; border-radius: 3px; background: var(--accent-wash); overflow: hidden; }
+.fig-share > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+
+/* A bill's own page (#bill/<id>), 23 Dec 2026. */
+.bill-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4, 16px); }
+.bill-actions { display: flex; gap: 8px; }
+.bill-actions .btn { flex: 1; }
+.bill-split { display: flex; height: 12px; border-radius: 6px; overflow: hidden; }
+.bill-split > span:first-child { background: var(--accent); }
+.bill-split > span:last-child { background: var(--neg); }
+.bill-dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; background: var(--accent); margin-right: 8px; vertical-align: middle; }
+.bill-dot--other { background: var(--neg); }
+.bill-sub { padding-left: 18px; }
+.bill-water { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.stat-value[data-tone="pos"], .num[data-tone="pos"] { color: var(--pos-ink); }
+.row--link { cursor: pointer; }
+.bill-sub > span:first-child { flex: 1; }
