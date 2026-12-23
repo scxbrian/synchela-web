@@ -42,6 +42,9 @@ export async function setWalletShown(acct, shown) {
   return shown;
 }
 
+// The currencies an account can hold (23 Dec 2026), as on the phone and the server's fx.SUPPORTED.
+export const CURRENCIES = ["KES", "USD", "EUR", "GBP", "UGX", "TZS", "RWF", "ZAR", "AED", "INR", "CNY", "NGN"];
+
 function openAddSheet(onAdded) {
   const sheet = document.getElementById("sheet");
   if (!sheet) return;
@@ -65,7 +68,13 @@ function openAddSheet(onAdded) {
               ${TYPES.map(([s, label]) => html`<option value="${s}">${label}</option>`)}
             </select>
           </label>
-          <p class="field-hint">Set its balance from Home once it's added.</p>
+          <label class="field">
+            <span>Currency</span>
+            <select class="input" name="currency">
+              ${CURRENCIES.map((c) => html`<option value="${c}">${c}</option>`)}
+            </select>
+          </label>
+          <p class="field-hint" id="wallet-add-hint">Set its balance from Home once it's added.</p>
           <button type="submit" class="btn btn-primary btn-block">Add account</button>
         </form>
       </div>
@@ -75,6 +84,12 @@ function openAddSheet(onAdded) {
   const err = sheet.querySelector("#wallet-add-err");
   sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
   form.addEventListener("input", () => { err.hidden = true; });
+  form.currency.addEventListener("change", () => {
+    const c = form.currency.value;
+    sheet.querySelector("#wallet-add-hint").textContent = c === "KES"
+      ? "Set its balance from Home once it's added."
+      : `Its balance and payments are in ${c}. Home shows them in ${c} and adds them to your totals in KES at today's rate.`;
+  });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = form.name.value.trim();
@@ -87,7 +102,8 @@ function openAddSheet(onAdded) {
     const btn = form.querySelector("button[type=submit]");
     btn.disabled = true;
     try {
-      await api.post("/accounts", { name, kind, subtype });
+      const currency = form.currency.value;
+      await api.post("/accounts", { name, kind, subtype, ...(currency !== "KES" && { currency }) });
       sheet.close();
       showToast(`${name} added.`);
       onAdded?.();

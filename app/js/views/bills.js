@@ -235,27 +235,27 @@ function sheetEl() {
   return document.getElementById("sheet");
 }
 
-function billForm(b = {}) {
+function billForm(b = {}, { subscription = false } = {}) {
   return html`
     <p id="bill-err" class="form-error" role="alert" hidden></p>
     <label class="field">
       <span>Name</span>
       <input class="input" name="name" type="text" maxlength="80" value="${b.name || ""}"
-        placeholder="e.g. Rent, KPLC, DSTV, Netflix" required>
+        placeholder="${subscription ? "e.g. Netflix, Spotify, weekly data bundle" : "e.g. Rent, KPLC, water"}" required>
     </label>
     <label class="field">
-      <span>Usual amount (KES)</span>
+      <span>${subscription ? "What it costs each time (KES)" : "Usual amount (KES)"}</span>
       <input class="input num" name="amount" type="text" inputmode="decimal"
         value="${b.amount_minor != null ? String(Math.round(b.amount_minor / 100)) : ""}" placeholder="0" required>
     </label>
     <label class="field">
-      <span>How often</span>
+      <span>${subscription ? "Renews" : "How often"}</span>
       <select class="input" name="cadence">
         ${CADENCES.map(([v, label]) => html`<option value="${v}" ${v === (b.cadence || "monthly") ? "selected" : ""}>${label}</option>`)}
       </select>
     </label>
     <label class="field">
-      <span>Next due</span>
+      <span>${subscription ? "Next renewal" : "Next due"}</span>
       <input class="input" name="next_due" type="date" value="${b.next_due || todayISO()}" required>
     </label>
     <label class="field">
@@ -341,21 +341,29 @@ function wireVia(form) {
   draw();
 }
 
-function openAddSheet(onDone) {
+// Quick picks on "Add a subscription" (23 Dec 2026), as on the phone.
+export const SUBSCRIPTIONS = ["Netflix", "Spotify", "Showmax", "DStv", "GOtv", "YouTube Premium", "Apple Music", "iCloud",
+  "Google One", "ChatGPT", "Amazon Prime", "Boomplay", "Gym"];
+
+function openAddSheet(onDone, group = "bill") {
   const sheet = sheetEl();
   if (!sheet) return;
+  const sub = group === "subscription";
   setHTML(
     sheet,
     html`
       <div class="sheet-body">
         <div class="sheet-head">
-          <h2 class="sheet-title">Add a bill</h2>
+          <h2 class="sheet-title">${sub ? "Add a subscription" : "Add a bill"}</h2>
           <button type="button" class="sheet-close" data-close>Close</button>
         </div>
+        ${sub
+          ? html`<div class="chip-row" role="group" aria-label="Popular">${SUBSCRIPTIONS.map((n) => html`<button type="button" class="btn btn-soft btn-sm" data-pick="${n}">${n}</button>`)}</div>`
+          : ""}
         <form id="bill-add-form" class="stack form-stack--mt4" novalidate>
-          ${billForm()}
+          ${billForm({}, { subscription: sub })}
           <p class="field-hint">Use the payee's name as it shows on your M-Pesa or bank messages, so payments are recognised.</p>
-          <button type="submit" class="btn btn-primary btn-block">Add bill</button>
+          <button type="submit" class="btn btn-primary btn-block">${sub ? "Add subscription" : "Add bill"}</button>
         </form>
       </div>
     `,
@@ -364,11 +372,13 @@ function openAddSheet(onDone) {
   wireVia(form);
   const err = sheet.querySelector("#bill-err");
   sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+  sheet.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => { form.name.value = b.dataset.pick; form.amount.focus(); }));
   form.addEventListener("input", () => { err.hidden = true; });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const body = readForm(form, err);
     if (!body) return;
+    body.group = group;
     const btn = form.querySelector("button[type=submit]");
     btn.disabled = true;
     try {
@@ -565,7 +575,10 @@ export async function render(outlet, { signal }) {
               <ul class="rows">${bills.map((b) => billRow(b))}</ul>
             </section>`
           : ""}
-        ${loansView ? "" : html`<button type="button" id="bill-add-btn" class="btn btn-primary btn-block">${icon("plus")} Add a bill</button>`}
+        ${loansView ? "" : html`<div class="bill-actions">
+          <button type="button" id="bill-add-btn" class="btn btn-primary">${icon("plus")} Add a bill</button>
+          <button type="button" id="sub-add-btn" class="btn btn-soft">${icon("plus")} Add a subscription</button>
+        </div>`}
         <p class="field-hint" ${loansView ? "hidden" : ""}>
           ${usage.unlimited
             ? "Reminders arrive on the Android app the day before each bill."
@@ -576,6 +589,7 @@ export async function render(outlet, { signal }) {
   );
 
   outlet.querySelector("#bill-add-btn")?.addEventListener("click", () => openAddSheet(reload));
+  outlet.querySelector("#sub-add-btn")?.addEventListener("click", () => openAddSheet(reload, "subscription"));
   const wireLoans = () => {
     outlet.querySelectorAll("[data-loan-id]").forEach((row) => {
       const open = () => { location.hash = `#loan/${encodeURIComponent(row.dataset.loanId)}`; };

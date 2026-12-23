@@ -3,6 +3,7 @@ import { mountMonthNav } from "./components/month-nav.js";
 import { setHTML } from "./lib/dom.js";
 import { getState, subscribe } from "./state.js";
 import { skeletonScreen } from "./components/skeleton.js";
+import { noteRoute } from "./lib/home-layout.js";
 
 export const routes = {
   login:      { title: "Sign in",     public: true,  load: () => import("./views/login.js") },
@@ -26,6 +27,8 @@ export const routes = {
   loan:       { title: "Loan",        bare: true,    load: () => import("./views/loan-page.js") },
   figure:     { title: "Figure",      bare: true,    load: () => import("./views/figure.js") },
   bill:       { title: "Bill",        bare: true,    load: () => import("./views/bill.js") },
+  pulse:      { title: "Hela Pulse",  bare: true,    load: () => import("./views/wrapped.js") },
+  rewind:     { title: "Hela Rewind", bare: true,    load: () => import("./views/wrapped.js") },
   bills:      { title: "Bills & subs",               load: () => import("./views/bills.js") },
   loans:      { title: "Loans",                      load: () => import("./views/bills.js") },
   pay:        { title: "Pay",         months: true,  load: () => import("./views/budgets.js") },
@@ -124,6 +127,7 @@ export function startRouter({ outlet, titleEl, announcer, controlsEl, table = ro
     if (document.body) document.body.dataset.view = name;
 
     markActive(name);
+    noteRoute(getState().user?.id, name, params); // opening a feature's page ticks its Get to know step
     const appName = window.FINANCE_CONFIG?.appName || "SyncHela";
     titleEl.textContent = route.title;
     document.title = `${route.title} · ${appName}`;

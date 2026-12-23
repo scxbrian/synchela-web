@@ -43,4 +43,18 @@ export function setHTML(element, markup) {
     throw new TypeError("setHTML expects html`...` output, not a plain string.");
   }
   element.innerHTML = markup.value;
+  applyCss(element);
+}
+
+/** The site's security policy refuses style="" in markup, so sizes and colours that depend on
+ * data are written as data-css="height:40%;order:2" and set here, from script, which it allows. */
+export function applyCss(root) {
+  if (!root?.querySelectorAll) return;
+  const els = [...(root.matches?.("[data-css]") ? [root] : []), ...root.querySelectorAll("[data-css]")];
+  for (const el of els) {
+    for (const decl of String(el.getAttribute("data-css")).split(";")) {
+      const at = decl.indexOf(":");
+      if (at > 0) el.style.setProperty(decl.slice(0, at).trim(), decl.slice(at + 1).trim());
+    }
+  }
 }

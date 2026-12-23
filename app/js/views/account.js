@@ -9,6 +9,8 @@ import { icon } from "../components/icon.js";
 import { openLegalSheet } from "../components/legal-sheet.js";
 import { scxTag } from "../components/scx-tag.js";
 import { openWhatsNew } from "../components/whats-new.js";
+import { monthName, pulseMonth } from "./wrapped.js";
+import { openArrangeSheet, tried } from "../lib/home-layout.js";
 import { exportLedger, openResetDataSheet, reconciliationCard, wireReconcile } from "./settings.js";
 import { joinTokens, likelyNames, maskSms, smsTokens } from "../lib/formats.js";
 
@@ -775,6 +777,15 @@ export async function renderAccount(target) {
             <input id="toggle-privacy" type="checkbox" class="hub-switch" ${hideBalances ? "checked" : ""}>
           </label>
 
+          <button type="button" id="arrange-home-btn" class="hub-row hub-row--btn">
+            <span class="tile">${icon("home")}</span>
+            <span class="row-main">
+              <span class="row-title">Arrange Home</span>
+              <span class="row-meta">Move sections up or down, or hide the ones you don't use</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </button>
+
           <label class="hub-row hub-row--pointer">
             <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg></span>
             <span class="row-main">
@@ -801,6 +812,22 @@ export async function renderAccount(target) {
             </span>
             <span class="row-action" aria-hidden="true">›</span>
           </button>
+          <a href="#pulse" class="hub-row">
+            <span class="tile">${icon("bolt")}</span>
+            <span class="row-main">
+              <span class="row-title">Hela Pulse · ${monthName(pulseMonth()[1])}</span>
+              <span class="row-meta">Your month in money, slide by slide</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
+          <a href="#rewind" class="hub-row">
+            <span class="tile">${icon("gift")}</span>
+            <span class="row-main">
+              <span class="row-title">Hela Rewind ${new Date().getFullYear()}</span>
+              <span class="row-meta">Your year in money, slide by slide</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
           <button type="button" id="whats-new-btn" class="hub-row hub-row--btn">
             <span class="tile">${icon("gift")}</span>
             <span class="row-main">
@@ -973,6 +1000,11 @@ export async function renderAccount(target) {
 
   root.querySelector("#change-password-btn")?.addEventListener("click", openPasswordSheet);
   root.querySelector("#whats-new-btn")?.addEventListener("click", () => openWhatsNew());
+  root.querySelector("#arrange-home-btn")?.addEventListener("click", () => {
+    const uid = getState().user?.id;
+    tried(uid, "arrange");
+    openArrangeSheet(uid, () => showToast("Home is arranged."));
+  });
   root.querySelector("#privacy-btn")?.addEventListener("click", () => openLegalSheet("privacy"));
   root.querySelector("#terms-btn")?.addEventListener("click", () => openLegalSheet("terms"));
   const exportBtn = root.querySelector("#export-ledger-btn");

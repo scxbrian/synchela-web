@@ -22,7 +22,7 @@ function bars(values, labels, picked, group) {
   const max = Math.max(1, ...values);
   return html`<div class="fig-bars" role="group" aria-label="Pick a bar">
     ${values.map((v, i) => html`<button type="button" class="fig-bar" data-${group}="${i}" aria-pressed="${i === picked}" aria-label="${labels[i]}">
-      <span class="fig-bar-track"><span class="fig-bar-fill" style="height:${v > 0 ? Math.max(4, Math.round((v / max) * 100)) : 2}%"></span></span>
+      <span class="fig-bar-track"><span class="fig-bar-fill" data-css="height:${v > 0 ? Math.max(4, Math.round((v / max) * 100)) : 2}%"></span></span>
       <span class="fig-bar-label">${labels[i]}</span>
     </button>`)}
   </div>`;
@@ -98,7 +98,7 @@ function powerCard(m, picked) {
         <div class="stat"><span class="eyebrow">Power only</span><div class="stat-value num">${perUnit(m.token_per_unit_minor)}</div></div>
       </div>
       <p class="row-title">Where the money went</p>
-      <div class="bill-split" aria-hidden="true"><span style="flex:${Math.max(m.token_minor, 1)}"></span><span style="flex:${Math.max(m.other_minor, 1)}"></span></div>
+      <div class="bill-split" aria-hidden="true"><span data-css="flex:${Math.max(m.token_minor, 1)}"></span><span data-css="flex:${Math.max(m.other_minor, 1)}"></span></div>
       <ul class="rows">
         <li class="row"><span class="row-main"><span class="row-title"><i class="bill-dot"></i>Electricity (your tokens)</span></span><strong class="num">${kes(m.token_minor)} · ${pct(m.token_minor)}%</strong></li>
         <li class="row"><span class="row-main"><span class="row-title"><i class="bill-dot bill-dot--other"></i>Taxes, levies and other charges</span></span><strong class="num">${kes(m.other_minor)} · ${pct(m.other_minor)}%</strong></li>

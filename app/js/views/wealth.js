@@ -234,7 +234,7 @@ function reachCard(d) {
       ${pct != null ? html`
         <div class="wealth-meter">
           <div class="row-between"><strong>Emergency fund</strong><span class="row-meta">${r.months_covered} of ${r.target_months} months</span></div>
-          <div class="track"><div class="track-fill" data-tone="${pct >= 100 ? "pos" : ""}" style="width:${pct}%"></div></div>
+          <div class="track"><div class="track-fill" data-tone="${pct >= 100 ? "pos" : ""}" data-css="width:${pct}%"></div></div>
           <p class="row-meta wealth-wrap">${r.to_target_minor > 0
             ? `${kes(r.to_target_minor)} more would cover six months of your usual spending (${kes(r.avg_spend_minor)} a month).`
             : "You could live six months on money you can reach within days."}</p>

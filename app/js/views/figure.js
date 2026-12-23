@@ -91,7 +91,7 @@ function trendCard(d, picked) {
         ${bars.map((b, i) => {
           const h = b.minor === 0 ? 2 : Math.max(4, Math.round((Math.abs(b.minor) / max) * 100));
           return html`<button type="button" class="fig-bar" data-bar="${i}" aria-pressed="${i === picked}" aria-label="${b.label}: ${kes(b.minor)}">
-            <span class="fig-bar-track"><span class="fig-bar-fill" data-neg="${b.minor < 0}" style="height:${h}%"></span></span>
+            <span class="fig-bar-track"><span class="fig-bar-fill" data-neg="${b.minor < 0}" data-css="height:${h}%"></span></span>
             <span class="fig-bar-label">${b.label}</span>
           </button>`;
         })}
@@ -111,7 +111,7 @@ function partsCard(d) {
             <strong class="num" data-tone="${p.minor < 0 ? "neg" : ""}">${kes(p.minor)}</strong>
           </span>
           <span class="fig-part-bottom">
-            <span class="fig-share"><span style="width:${Math.max(1, Math.min(100, p.share_pct))}%"></span></span>
+            <span class="fig-share"><span data-css="width:${Math.max(1, Math.min(100, p.share_pct))}%"></span></span>
             <span class="row-meta">${share(p.share_pct)}% · ${p.count} ${p.count === 1 ? "entry" : "entries"}</span>
           </span>`;
         return html`<li>${link ? html`<a class="fig-part" href="${link}">${body}</a>` : html`<div class="fig-part">${body}</div>`}</li>`;

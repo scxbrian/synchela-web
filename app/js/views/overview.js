@@ -15,6 +15,7 @@ import { showToast } from "../components/toast.js";
 import { mountMonthNav, mountPeriodStepper } from "../components/month-nav.js";
 import { providerSlug } from "../lib/animate-number.js";
 import { cachedBills, comingUpCard, dueText, loadBills, spottedCard, spottedClick } from "./bills.js";
+import { loadGettingStarted, readLayout, sectionStyle, snoozeStart, startCard } from "../lib/home-layout.js";
 import { cachedGoals, goalCard, loadGoals, topGoal } from "./goals.js";
 import { cachedQuestions, loadQuestions, openQuestionsSheet, questionsCard } from "./questions.js";
 
@@ -174,6 +175,12 @@ export async function render(outlet, { signal }) {
           if (spot && !signal.aborted) setHTML(spot, html`${spottedCard(cachedBills())}`);
         })
         .catch(() => {});
+      loadGettingStarted({ signal: ctrl.signal })
+        .then(() => {
+          const slot = outlet.querySelector("#start-slot");
+          if (slot && !signal.aborted) setHTML(slot, html`${startCard(getState().user?.id, { all: startAll })}`);
+        })
+        .catch(() => {});
       loadQuestions({ signal: ctrl.signal })
         .then((questions) => {
           const slot = outlet.querySelector("#questions-slot");
@@ -208,6 +215,17 @@ export async function render(outlet, { signal }) {
   const reload = () => loadData({ animate: true });
 
   const onClick = (event) => {
+    const startSlot = outlet.querySelector("#start-slot");
+    if (event.target.closest("[data-start-snooze]")) {
+      snoozeStart(getState().user?.id);
+      if (startSlot) setHTML(startSlot, html``);
+      return;
+    }
+    if (event.target.closest("[data-start-all]")) {
+      startAll = !startAll;
+      if (startSlot) setHTML(startSlot, html`${startCard(getState().user?.id, { all: startAll })}`);
+      return;
+    }
     if (event.target.closest("[data-spot-track], [data-spot-dismiss]")) {
       spottedClick(event, () => {
         const spot = outlet.querySelector("#spotted-slot");
@@ -401,8 +419,17 @@ function skeleton() {
   `;
 }
 
+let startAll = false; // "See all" on Get to know SyncHela
+
 function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccounts }) {
   const st = getState();
+  // Arrange Home (23 Dec 2026): each section in the person's order, the hidden ones left out.
+  const uid = st.user?.id;
+  const layout = readLayout(uid);
+  const sec = (id, body) => {
+    const { order, hidden } = sectionStyle(layout, id);
+    return hidden ? "" : html`<div class="stack home-section" data-css="order:${order}">${body}</div>`;
+  };
   const granularity = d.granularity || st.granularity || "month";
   const anchorDate = d.anchor_date || st.anchorDate || todayISO();
   const basis = d.previous_period
@@ -474,16 +501,16 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
         </div>
       </section>
 
-      ${accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts })}
+      ${sec("accounts", accountsSection(sortedAccounts, { accountDeltas, selectedAccount, showAllAccounts }))}
 
-      ${recapCard()}
+      ${sec("start", html`<div id="start-slot">${startCard(uid, { all: startAll })}</div>`)}
 
-      <div id="questions-slot">${questionsCard(cachedQuestions())}</div>
+      ${sec("prompts", html`${recapCard()}<div id="questions-slot">${questionsCard(cachedQuestions())}</div>`)}
 
-      <div id="duo-slot">${homeDuo(cachedGoals(), cachedBills())}</div>
+      ${sec("plans", html`<div id="duo-slot">${homeDuo(cachedGoals(), cachedBills())}</div>
+      <div id="spotted-slot">${spottedCard(cachedBills())}</div>`)}
 
-      <div id="spotted-slot">${spottedCard(cachedBills())}</div>
-
+      <div class="stack home-section" data-css="order:${sectionStyle(layout, "totals").order}" ${sectionStyle(layout, "totals").hidden ? "hidden" : ""}>
       <div class="overview-period-row">
         <div id="overview-period-granularity"></div>
         <div id="overview-period-stepper"></div>
@@ -514,11 +541,9 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
           href: "#figure/fees",
         })}
       </section>
-
-
-      <div class="grid-cards">
-        ${recentCard(d.recent_transactions)}
       </div>
+
+      ${sec("recent", html`<div class="grid-cards">${recentCard(d.recent_transactions)}</div>`)}
     </div>
   `;
 }
@@ -541,7 +566,7 @@ function homeDuo(goalsData, billsData) {
       <a class="card mini-card" href="#goals">
         <span class="mini-head"><span>Savings goal</span><span class="mini-more">${goals > 1 ? `${goals} ` : ""}›</span></span>
         <span class="mini-title">${goal.name}</span>
-        <span class="mini-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></span>
+        <span class="mini-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span data-css="width:${pct}%"></span></span>
         <span class="mini-amount num">${formatKES(goal.saved_minor, { cents: false })}</span>
         <span class="mini-meta">of ${formatKES(goal.target_minor, { cents: false })}</span>
       </a>
@@ -632,7 +657,9 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
 
               <div class="account-tile-bottom">
                 <span class="account-tile-amount num" data-tone="${a.balance_minor < 0 ? "neg" : ""}">
-                  ${a.balance_known === false ? "—" : formatKES(a.balance_minor, { cents: false })}
+                  ${a.balance_known === false ? "—" : a.currency && a.currency !== "KES" && a.native_balance_minor != null
+                    ? formatKES(a.native_balance_minor, { cents: false }).replace("KES", a.currency)
+                    : formatKES(a.balance_minor, { cents: false })}
                 </span>
                 ${trendDir === "up"
                   ? html`<span class="account-tile-trend is-up" aria-label="Increased">↑</span>`
