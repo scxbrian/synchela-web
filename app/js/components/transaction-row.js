@@ -23,7 +23,7 @@ export function transactionRow(tx) {
     tx.kind === "transfer" && tx.to_account
       ? `${tx.account.name} to ${tx.to_account.name}`
       : [tx.category, tx.account.name].filter(Boolean).join(" · ");
-  const feeNote = tx.fee_minor ? ` · incl. ${formatKES(tx.fee_minor)} fee` : "";
+  const feeNote = tx.fee_minor > 0 ? ` · incl. ${formatKES(tx.fee_minor)} fee` : "";
 
   const tileHtml =
     tx.kind === "transfer"
