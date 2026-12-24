@@ -73,7 +73,7 @@ export function reconciliationCard(reconcileData) {
             class="chip-btn"
             data-sync-account-id="${p.account_id}"
             data-sync-provider="${label}"
-            data-sync-balance-minor="${latest.reported_minor}"
+            data-sync-key="${p.provider}"
           >
             Sync balance
           </button>
@@ -198,14 +198,14 @@ export function openResetDataSheet({ onConfirm }) {
 export function wireReconcile(outlet, rerender) {
   outlet.querySelectorAll("[data-sync-account-id]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const { syncAccountId, syncProvider, syncBalanceMinor } = btn.dataset;
+      const { syncProvider, syncKey } = btn.dataset;
       btn.disabled = true;
       btn.textContent = "Syncing…";
       try {
-        await api.post(`/accounts/${encodeURIComponent(syncAccountId)}/balance`, {
-          balance_minor: Number(syncBalanceMinor),
-        });
-        showToast(`${syncProvider} synced to ${formatKES(Number(syncBalanceMinor))}.`);
+        // The server syncs to the wallet's own newest message; the page sends no figure
+        // (an old mismatch's figure once landed as today's balance, 24 Dec 2026).
+        const out = await api.post(`/reconcile/${encodeURIComponent(syncKey)}/sync`, {});
+        showToast(`${syncProvider} synced to ${formatKES(Number(out?.balance_minor ?? 0))}.`);
         await rerender();
       } catch (err) {
         showToast(err?.message || `Could not sync ${syncProvider}.`);
@@ -222,9 +222,7 @@ export function wireReconcile(outlet, rerender) {
     syncAllBtn.textContent = "Syncing all…";
     try {
       for (const btn of targets) {
-        await api.post(`/accounts/${encodeURIComponent(btn.dataset.syncAccountId)}/balance`, {
-          balance_minor: Number(btn.dataset.syncBalanceMinor),
-        });
+        await api.post(`/reconcile/${encodeURIComponent(btn.dataset.syncKey)}/sync`, {});
       }
       showToast("All account balances synced.");
       await rerender();
