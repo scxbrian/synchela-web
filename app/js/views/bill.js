@@ -1,6 +1,7 @@
-// A bill's own page (#bill/<id>), as on the phone since 23 Dec 2026: what it cost month by month
-// over the last year or since the first payment, Kenya Power's units and price per unit, what
-// ELDOWAS says you owe, then every payment.
+// A bill's own page (#bill/<id>), as on the phone: what it cost month by month over the last year
+// or since the first payment, Kenya Power's units and price per unit, what ELDOWAS says you owe,
+// then every payment. Since 24 Dec 2026 one choice drives the page: the period, or one tapped
+// bar, sets every figure, the price per unit at the top, the units and the payments.
 import { api, isAbort } from "../api/client.js";
 import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
@@ -18,44 +19,75 @@ export const trimUnits = (u) => (u % 1 === 0 ? String(u) : String(Math.trunc(u *
 const payments = (n) => (n > 0 ? ` · ${n} ${n === 1 ? "payment" : "payments"}` : " · nothing paid");
 
 /** Bars with their labels under them; tapping one shows its figure. */
-function bars(values, labels, picked, group) {
+function bars(values, labels, picked, group, allLit = false) {
   const max = Math.max(1, ...values);
   return html`<div class="fig-bars" role="group" aria-label="Pick a bar">
-    ${values.map((v, i) => html`<button type="button" class="fig-bar" data-${group}="${i}" aria-pressed="${i === picked}" aria-label="${labels[i]}">
+    ${values.map((v, i) => html`<button type="button" class="fig-bar" data-${group}="${i}" aria-pressed="${allLit || i === picked}" aria-label="${labels[i]}">
       <span class="fig-bar-track"><span class="fig-bar-fill" data-css="height:${v > 0 ? Math.max(4, Math.round((v / max) * 100)) : 2}%"></span></span>
       <span class="fig-bar-label">${labels[i]}</span>
     </button>`)}
   </div>`;
 }
 
-function summaryCard(b, allTime) {
-  const all = allTime ? b.all_time : null;
+/** Does a payment or meter month (YYYY-MM…) fall in the picked bar ("YYYY-MM" or "YYYY")? */
+const covers = (key, on) => key == null || String(on).startsWith(key);
+const periodName = (key) => (key.length === 7 ? `${monthLabel(key)} ${key.slice(0, 4)}` : key);
+
+/** Kenya Power figures summed over the months a pick covers. */
+export function powerAgg(months) {
+  if (!months.length) return null;
+  const sum = (f) => months.reduce((s, m) => s + (m[f] || 0), 0);
+  const units = months.reduce((s, m) => s + m.units, 0);
+  const paid = sum("paid_minor"), token = sum("token_minor"), other = sum("other_minor");
+  const rate = (minor) => (units > 0 ? Math.round(minor / units) : null);
+  const est = {};
+  if (months.every((m) => m.estimate && Object.keys(m.estimate).length)) {
+    for (const k of Object.keys(months[0].estimate)) est[k] = months.reduce((s, m) => s + (m.estimate[k] || 0), 0);
+  }
+  return { units, paid_minor: paid, token_minor: token, other_minor: other, per_unit_minor: rate(paid), token_per_unit_minor: rate(token), estimate: est };
+}
+
+/** The bars for the chosen period, each with its key, label, money and count. */
+function periodBars(b, allTime) {
+  if (allTime && b.all_time?.bars?.length) {
+    const labels = allTimeLabels(b.all_time.bars);
+    return b.all_time.bars.map((x, i) => ({ key: x.label, label: labels[i], minor: x.minor, count: x.count }));
+  }
+  const n = (b.months || []).length;
+  return (b.months || []).map((x) => ({ key: x.month, label: monthLabel(x.month).slice(0, n > 6 ? 1 : 3), minor: x.minor, count: x.count }));
+}
+
+function summaryCard(b, allTime, picked, bars, power) {
   const line = b.kind === "topup"
     ? `Prepaid · about ${kes(b.monthly_average_minor || 0)} a month`
     : `Usually ${kes(b.amount_minor)} · next ${formatDay(b.next_due)}`;
-  const figs = all
-    ? [[`Since ${formatDaySmart(all.since)}`, kes(all.total_minor)], ["Payments", String(all.count)], ["A month", kes(all.monthly_average_minor)]]
-    : [["Last 12 months", kes(b.total_minor)], ["Payments", String(b.count)], ["A month", kes(b.monthly_average_minor || 0)]];
+  let figs;
+  if (picked != null) {
+    const bar = bars.find((x) => x.key === picked) || { minor: 0, count: 0 };
+    figs = [[periodName(picked), kes(bar.minor)], ["Payments", String(bar.count)]];
+    if (picked.length === 4) figs.push(["A month", kes(Math.round(bar.minor / 12))]);
+  } else if (allTime && b.all_time) {
+    figs = [[`Since ${formatDaySmart(b.all_time.since)}`, kes(b.all_time.total_minor)], ["Payments", String(b.all_time.count)], ["A month", kes(b.all_time.monthly_average_minor)]];
+  } else {
+    figs = [["Last 12 months", kes(b.total_minor)], ["Payments", String(b.count)], ["A month", kes(b.monthly_average_minor || 0)]];
+  }
+  const scope = picked != null ? `in ${periodName(picked)}` : allTime ? "since the first token" : "over the last 12 months";
   return html`
     <section class="card stack" aria-label="${b.name}">
       <p class="row-meta">${line}</p>
+      ${power?.per_unit_minor != null
+        ? html`<div class="bill-rate">
+            <span class="eyebrow">Price per unit, all in</span>
+            <div class="bill-rate-value num">${perUnit(power.per_unit_minor)} <small>a unit</small></div>
+            <span class="row-meta">${scope} · power alone ${perUnit(power.token_per_unit_minor)} · ${trimUnits(power.units)} units</span>
+          </div>`
+        : ""}
       <div class="bill-figs">${figs.map(([l, v]) => html`<div class="stat"><span class="eyebrow">${l}</span><div class="stat-value num">${v}</div></div>`)}</div>
       ${b.auto ? html`<p class="field-hint">We track this automatically because you pay it regularly.${b.remind ? "" : " Reminders are off: turn them on in Edit bill."}</p>` : ""}
       <div class="bill-actions">
         <button type="button" class="btn btn-soft" data-edit>Edit bill</button>
         ${b.auto ? html`<button type="button" class="btn btn-soft" data-not-bill>Not a bill</button>` : ""}
       </div>
-    </section>`;
-}
-
-function monthsCard(b, picked) {
-  if (!b.months?.length) return "";
-  const m = b.months[Math.min(picked, b.months.length - 1)];
-  return html`
-    <section class="card stack" aria-label="Over the last year">
-      <div class="card-head"><h3 class="card-title">Over the last year</h3></div>
-      <p class="row-title">${monthLabel(m.month)}: ${kes(m.minor)}${payments(m.count)}</p>
-      ${bars(b.months.map((x) => x.minor), b.months.map((x) => monthLabel(x.month).slice(0, 1)), picked, "month")}
     </section>`;
 }
 
@@ -68,30 +100,34 @@ export function allTimeLabels(list) {
   });
 }
 
-function allTimeCard(a, picked) {
-  if (!a?.bars?.length) return "";
-  const bar = a.bars[Math.min(picked, a.bars.length - 1)];
-  const name = bar.label.length === 7 ? `${monthLabel(bar.label)} ${bar.label.slice(0, 4)}` : bar.label;
+/** Money bars: none picked lights them all (the whole period); one picked narrows the page to it. */
+function moneyCard(b, allTime, picked, list) {
+  if (!list.length) return "";
+  const title = allTime ? (b.all_time?.bars?.[0]?.by === "year" ? "Each year" : "Since the first payment") : "Over the last year";
+  const idx = list.findIndex((x) => x.key === picked);
   return html`
-    <section class="card stack" aria-label="Since the first payment">
-      <div class="card-head"><h3 class="card-title">${bar.by === "year" ? "Each year" : "Since the first payment"}</h3></div>
-      <p class="row-title">${name}: ${kes(bar.minor)}${payments(bar.count)}</p>
-      ${bars(a.bars.map((x) => x.minor), allTimeLabels(a.bars), picked, "year")}
+    <section class="card stack" aria-label="${title}">
+      <div class="card-head"><h3 class="card-title">${title}</h3>
+        ${picked != null ? html`<button type="button" class="btn btn-soft btn-sm" data-clear>Whole period</button>` : ""}</div>
+      <p class="row-meta">${picked != null ? `Just ${periodName(picked)}. Tap it again to see all.` : "Tap a bar to see just that period."}</p>
+      ${bars(list.map((x) => x.minor), list.map((x) => x.label), idx, "pick", idx < 0)}
     </section>`;
 }
 
-function powerCard(m, picked) {
-  const month = m.months[Math.min(picked, m.months.length - 1)];
+function powerCard(m, picked, list, meterMonths) {
+  if (!m) return html`<section class="card stack"><div class="card-head"><h3 class="card-title">Units and what they cost</h3></div>
+    <p class="row-meta">${picked != null ? `No token messages in ${periodName(picked)}.` : "No Kenya Power token message read yet."}</p></section>`;
+  // Units per bar, on the same bars as the money above.
+  const unitsFor = (key) => meterMonths.filter((x) => covers(key, x.month)).reduce((s, x) => s + x.units, 0);
+  const idx = list.findIndex((x) => x.key === picked);
   const total = Math.max(1, m.token_minor + m.other_minor);
   const pct = (v) => Math.trunc((v * 100) / total);
   const est = m.estimate || {};
   return html`
     <section class="card stack" aria-label="Units and what they cost">
       <div class="card-head"><h3 class="card-title">Units and what they cost</h3></div>
-      ${month
-        ? html`<p class="row-title">${monthLabel(month.month)}: ${trimUnits(month.units)} units for ${kes(month.paid_minor)}${month.per_unit_minor != null ? ` · ${perUnit(month.per_unit_minor)} a unit` : ""}</p>
-            ${bars(m.months.map((x) => x.units), m.months.map((x) => monthLabel(x.month).slice(0, m.months.length > 6 ? 1 : 3)), picked, "unit")}`
-        : ""}
+      <p class="row-title">${picked != null ? periodName(picked) : "Whole period"}: ${trimUnits(m.units)} units for ${kes(m.paid_minor)}</p>
+      ${list.length ? bars(list.map((x) => unitsFor(x.key)), list.map((x) => x.label), idx, "pick", idx < 0) : ""}
       <div class="bill-figs">
         <div class="stat"><span class="eyebrow">Units</span><div class="stat-value num">${trimUnits(m.units)}</div></div>
         <div class="stat"><span class="eyebrow">Per unit, all in</span><div class="stat-value num">${perUnit(m.per_unit_minor)}</div></div>
@@ -132,12 +168,12 @@ function waterCard(w) {
     </section>`;
 }
 
-function paymentsCard(b) {
-  const paid = (b.payments || []).filter((p) => p.mark !== "skipped");
+function paymentsCard(b, picked, since) {
+  const paid = (b.payments || []).filter((p) => p.mark !== "skipped" && covers(picked, p.on) && (picked != null || !since || p.on >= since));
   const sum = paid.reduce((s, p) => s + p.amount_minor, 0);
   return html`
     <section class="card" aria-label="Payments">
-      <div class="card-head"><h3 class="card-title">Payments · ${kes(sum)} · ${paid.length}</h3></div>
+      <div class="card-head"><h3 class="card-title">Payments${picked != null ? ` in ${periodName(picked)}` : ""} · ${kes(sum)} · ${paid.length}</h3></div>
       ${paid.length
         ? html`<ul class="rows">${paid.map((p) => html`
             <li class="row${p.transaction_id ? " row--link" : ""}" ${p.transaction_id ? html`data-tx-id="${p.transaction_id}" tabindex="0" role="link"` : ""}>
@@ -164,10 +200,16 @@ export async function render(outlet, { signal, params }) {
     return;
   }
   let allTime = false;
-  const picks = { month: (b.months?.length || 1) - 1, year: (b.all_time?.bars?.length || 1) - 1, unit: (b.meter?.months?.length || 1) - 1 };
+  let picked = null; // null: the whole period; else a bar's key ("YYYY-MM" or "YYYY")
   const paint = () => {
     const title = document.getElementById("page-title");
     if (title) title.textContent = b.name;
+    const list = periodBars(b, allTime);
+    const meter = allTime ? (b.meter_all || b.meter) : b.meter;
+    const meterMonths = meter?.months || [];
+    const power = meter ? powerAgg(meterMonths.filter((x) => covers(picked, x.month))) : null;
+    // The last 12 months' payments start where the first bar starts.
+    const since = allTime || !list.length ? null : `${list[0].key}-01`;
     setHTML(outlet, html`
       <div class="stack">
         <header class="tx-topbar">
@@ -182,11 +224,11 @@ export async function render(outlet, { signal, params }) {
               <button type="button" class="view-switch-tab" ${allTime ? html`aria-current="page"` : ""} data-span="all">All time</button>
             </nav>`
           : ""}
-        ${summaryCard(b, allTime)}
-        ${allTime && b.all_time ? allTimeCard(b.all_time, picks.year) : monthsCard(b, picks.month)}
-        ${b.meter ? powerCard(b.meter, picks.unit) : ""}
+        ${summaryCard(b, allTime, picked, list, power)}
+        ${moneyCard(b, allTime, picked, list)}
+        ${meter ? powerCard(power, picked, list, meterMonths) : ""}
         ${b.water ? waterCard(b.water) : ""}
-        ${paymentsCard(b)}
+        ${paymentsCard(b, picked, since)}
       </div>`);
   };
   paint();
@@ -197,10 +239,14 @@ export async function render(outlet, { signal, params }) {
       return;
     }
     const span = e.target.closest("[data-span]");
-    if (span) { allTime = span.dataset.span === "all"; paint(); return; }
-    for (const group of ["month", "year", "unit"]) {
-      const bar = e.target.closest(`[data-${group}]`);
-      if (bar) { picks[group] = Number(bar.dataset[group]); paint(); return; }
+    if (span) { allTime = span.dataset.span === "all"; picked = null; paint(); return; }
+    if (e.target.closest("[data-clear]")) { picked = null; paint(); return; }
+    const bar = e.target.closest("[data-pick]");
+    if (bar) {
+      const key = periodBars(b, allTime)[Number(bar.dataset.pick)]?.key ?? null;
+      picked = picked === key ? null : key;
+      paint();
+      return;
     }
     if (e.target.closest("[data-edit]")) {
       openBillSheet(b.id, async () => {

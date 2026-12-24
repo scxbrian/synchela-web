@@ -3116,6 +3116,12 @@ a.fig-part:hover .row-title { text-decoration: underline; }
 .bill-dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; background: var(--accent); margin-right: 8px; vertical-align: middle; }
 .bill-dot--other { background: var(--neg); }
 .bill-sub { padding-left: 18px; }
+/* Price per unit at the top of the Kenya Power page (24 Dec 2026). */
+.bill-rate { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--radius-md, 12px); background: var(--accent-wash); }
+.bill-rate-value { font-size: var(--fs-xl, 24px); font-weight: 700; color: var(--ink); }
+.bill-rate .row-meta { white-space: normal; overflow: visible; }
+.bill-rate-value small { font-size: var(--fs-sm, 14px); font-weight: 500; color: var(--ink-2); }
+.card-head .btn-sm { margin-left: auto; }
 .bill-water { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
 .stat-value[data-tone="pos"], .num[data-tone="pos"] { color: var(--pos-ink); }
 .row--link { cursor: pointer; }
