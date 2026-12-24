@@ -679,6 +679,14 @@ export async function renderAccount(target) {
             </span>
             <span class="row-action" aria-hidden="true">›</span>
           </button>
+          <a href="#billing" class="hub-row">
+            <span class="tile">${icon("wallet")}</span>
+            <span class="row-main">
+              <span class="row-title">Billing and receipts</span>
+              <span class="row-meta">Your plan, when it ends, and every payment</span>
+            </span>
+            <span class="row-action" aria-hidden="true">›</span>
+          </a>
           ${usageRows(planState())}
         </section>
       </div>

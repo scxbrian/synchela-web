@@ -594,7 +594,7 @@ export async function render(outlet, { signal }) {
   // Chamas (Pro, 24 Dec 2026): loaded after the bills so a slow answer never holds the page.
   const chamaSlot = outlet.querySelector("#chamas-slot");
   if (chamaSlot) {
-    api.get("/chamas", { signal }).then((list) => {
+    api.get("/chamas?kind=chama", { signal }).then((list) => {
       setHTML(chamaSlot, chamasCard(list));
       wireChamasCard(chamaSlot, (c) => { location.hash = `#chama/${encodeURIComponent(c.id)}`; });
     }).catch(() => {});
