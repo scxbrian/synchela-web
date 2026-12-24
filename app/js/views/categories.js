@@ -5,6 +5,7 @@ import { notice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
 import { categoryTile } from "../lib/category-badge.js";
 import { ledgerSwitch } from "../components/view-switch.js";
+import { formatKES } from "../lib/money.js";
 
 const MAX_VISIBLE_TILES = 6; // 2 columns x 3 rows max
 
@@ -83,6 +84,159 @@ function openCreateCategorySheet(kind, onCreated) {
   if (typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
   else sheet.setAttribute("open", "");
   sheet.querySelector("input[name='name']")?.focus();
+}
+
+const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+
+/**
+ * Auto-categorise past payments (24 Dec 2026): checks every category, rule and payment first,
+ * shows what would be filed (untick a group to leave it), the payees it couldn't decide and
+ * rules that disagree with past filing. Applying files one batch that Undo puts back.
+ */
+function openAutofileSheet(onChanged) {
+  const sheet = document.getElementById("sheet");
+  if (!sheet) return;
+  const skip = new Set();
+  let preview = null;
+  let done = null;
+  let error = "";
+  let busy = false;
+  let status = "Checking every category, rule and payment…";
+
+  const close = () => {
+    if (typeof sheet.close === "function" && sheet.open) sheet.close();
+    else sheet.removeAttribute("open");
+  };
+
+  const groupRow = (g) => html`
+    <label class="autofile-row">
+      <input type="checkbox" data-skip="${g.key}" ${skip.has(g.key) ? "" : "checked"}>
+      <span class="autofile-main">
+        <strong>${g.category}${g.new_category ? " (new)" : ""}</strong>
+        <span class="autofile-sub">${g.payees.map((p) => (p.count > 1 ? `${p.name} (${p.count})` : p.name)).join(", ")}${g.more_payees ? ` +${g.more_payees} more` : ""}</span>
+      </span>
+      <span class="autofile-num"><strong>${String(g.count)}</strong><span class="autofile-sub">${formatKES(g.total_minor, { cents: false })}</span></span>
+    </label>
+  `;
+
+  const body = () => {
+    if (done?.undone != null) return html`<p>Put back: ${String(done.undone)} ${plural(done.undone, "payment")} are Uncategorised again.</p>`;
+    if (done) {
+      return html`<p>Filed ${String(done.moved)} ${plural(done.moved, "payment")}.${done.rules ? ` Saved ${done.rules} ${plural(done.rules, "rule")}, so new messages from those payees file themselves.` : ""} Undo puts them all back.</p>`;
+    }
+    if (!preview) return html`<p class="muted">${status}</p>`;
+    const c = preview.checked;
+    const bySource = new Map();
+    for (const g of preview.groups) {
+      if (!bySource.has(g.source_label)) bySource.set(g.source_label, []);
+      bySource.get(g.source_label).push(g);
+    }
+    return html`
+      <p class="muted">Checked ${String(c.categories)} ${plural(c.categories, "category", "categories")}, ${String(c.rules)} ${plural(c.rules, "rule")} and ${String(c.uncategorised)} uncategorised ${plural(c.uncategorised, "payment")}, however old. Nothing you filed yourself is moved.</p>
+      ${preview.groups.length ? "" : html`<p><strong>Nothing to file right now.</strong></p>`}
+      ${[...bySource.entries()].map(([label, groups]) => html`<p class="eyebrow">${label}</p>${groups.map(groupRow)}`)}
+      ${preview.questions.length
+        ? html`
+            <p class="eyebrow">Couldn't decide</p>
+            <p class="autofile-sub">File one payment of these by hand and SyncHela files the rest of that payee for you.</p>
+            ${preview.questions.map((q) => html`
+              <div class="autofile-row">
+                <span class="autofile-main">
+                  <strong>${q.payee}</strong>
+                  ${q.filed_as.length ? html`<span class="autofile-sub">Filed before as ${q.filed_as.map((f) => `${f.name} (${f.count})`).join(", ")}</span>` : ""}
+                </span>
+                <span class="autofile-num autofile-sub">${String(q.count)} · ${formatKES(q.total_minor, { cents: false })}</span>
+              </div>
+            `)}
+            ${preview.more_questions ? html`<p class="autofile-sub">…and ${String(preview.more_questions)} more payees.</p>` : ""}
+          `
+        : ""}
+      ${preview.rule_conflicts.length
+        ? html`
+            <p class="eyebrow">Rules to check</p>
+            ${preview.rule_conflicts.map((r) => html`<p class="autofile-sub">${r.value}: your rule says ${r.rule_category}, but you filed ${String(r.count)} of ${String(r.of)} payments as ${r.usually_filed_as}.</p>`)}
+          `
+        : ""}
+    `;
+  };
+
+  const footer = () => {
+    if (done?.undone != null) return html`<button type="button" class="btn btn-primary btn-block" data-close>Close</button>`;
+    if (done) {
+      return html`<div class="autofile-actions">
+        ${done.batch_id ? html`<button type="button" class="btn btn-soft" data-undo ${busy ? "disabled" : ""}>${busy ? "Undoing…" : "Undo"}</button>` : ""}
+        <button type="button" class="btn btn-primary" data-close>Done</button>
+      </div>`;
+    }
+    if (!preview?.can_file) return "";
+    const n = preview.groups.filter((g) => !skip.has(g.key)).reduce((a, g) => a + g.count, 0);
+    return html`<button type="button" class="btn btn-primary btn-block" data-apply ${busy || n === 0 ? "disabled" : ""}>${busy ? "Filing…" : `File ${n} ${plural(n, "payment")}`}</button>`;
+  };
+
+  const paint = () => {
+    setHTML(
+      sheet,
+      html`
+        <div class="sheet-body">
+          <div class="sheet-head">
+            <h2 class="sheet-title">Auto-categorise past payments</h2>
+            <button type="button" class="sheet-close" data-close>Close</button>
+          </div>
+          <div class="stack form-stack--mt4">
+            ${error ? html`<p class="form-error" role="alert">${error}</p>` : ""}
+            ${body()}
+            ${footer()}
+          </div>
+        </div>
+      `,
+    );
+  };
+
+  sheet.onclick = async (e) => {
+    if (e.target.closest("[data-close]")) {
+      close();
+      return;
+    }
+    const box = e.target.closest("[data-skip]");
+    if (box) {
+      if (box.checked) skip.delete(box.dataset.skip);
+      else skip.add(box.dataset.skip);
+      paint();
+      return;
+    }
+    const apply = e.target.closest("[data-apply]");
+    const undo = e.target.closest("[data-undo]");
+    if (!apply && !undo) return;
+    busy = true;
+    error = "";
+    paint();
+    try {
+      if (apply) done = await api.post("/categories/autofile", { skip: [...skip] });
+      else done = { ...done, undone: (await api.post("/categories/autofile/undo", { batch_id: done.batch_id })).restored };
+      await onChanged?.();
+    } catch (err) {
+      error = err?.message || "That didn't work. Try again.";
+    } finally {
+      busy = false;
+      paint();
+    }
+  };
+
+  // The sheet is shared with other pages: drop this handler once it closes.
+  sheet.addEventListener("close", () => { sheet.onclick = null; }, { once: true });
+  paint();
+  if (typeof sheet.showModal === "function" && !sheet.open) sheet.showModal();
+  else sheet.setAttribute("open", "");
+  api
+    .get("/categories/autofile")
+    .then((p) => {
+      preview = p;
+    })
+    .catch((err) => {
+      error = err?.message || "Couldn't check your payments.";
+      status = "";
+    })
+    .finally(paint);
 }
 
 export async function render(outlet, { signal }) {
@@ -182,7 +336,7 @@ export async function render(outlet, { signal }) {
           ${ledgerSwitch("categories")}
           <div class="card-head card-head--pad-x2">
             <span class="eyebrow">Tap a category to view entries</span>
-            <button type="button" id="retro-cat-btn" class="chip-btn">Auto-categorize past</button>
+            <button type="button" id="retro-cat-btn" class="chip-btn">Auto-categorise past</button>
           </div>
 
           ${renderGroup("Expense", "expense", expenseCats, "No expense categories yet.")}
@@ -202,62 +356,8 @@ export async function render(outlet, { signal }) {
   paint();
 
   const onClick = async (e) => {
-    const retroBtn = e.target.closest("#retro-cat-btn");
-    if (retroBtn) {
-      retroBtn.disabled = true;
-      try {
-        let updated = 0;
-        try {
-          const res = await api.post("/categories/recategorize", {});
-          updated = Number(res?.updated ?? res?.count ?? 0);
-        } catch {
-          updated = 0;
-        }
-
-        if (updated === 0 && categories.length > 0) {
-          const txRes = await api.get("/transactions", { query: { all_time: true, limit: 200, offset: 0 } });
-          const allTxs = txRes?.transactions || [];
-          const buckets = new Map();
-
-          for (const tx of allTxs) {
-            if (tx.category && tx.category !== "Uncategorised" && tx.category !== "Uncategorised Income") {
-              continue;
-            }
-            const haystack = `${tx.title || ""} ${tx.note || ""} ${tx.counterparty || ""}`.toLowerCase();
-            const match = categories.find((cat) => {
-              if (cat.kind !== tx.kind) return false;
-              const tokens = String(cat.name || "")
-                .toLowerCase()
-                .split(/[\s/&,-]+/)
-                .filter((t) => t.length >= 3);
-              return tokens.some((tok) => haystack.includes(tok));
-            });
-            if (match) {
-              const list = buckets.get(match.id) || [];
-              list.push(tx.id);
-              buckets.set(match.id, list);
-            }
-          }
-
-          for (const [targetCatId, ids] of buckets.entries()) {
-            const r = await api.post(`/categories/${encodeURIComponent(targetCatId)}/entries`, {
-              transaction_ids: ids,
-            });
-            updated += Number(r?.updated ?? ids.length);
-          }
-        }
-
-        showToast(
-          updated > 0
-            ? `Categorized ${updated} past ${updated === 1 ? "entry" : "entries"}.`
-            : "No uncategorised entries matched existing category names yet.",
-        );
-        await reload();
-      } catch (err) {
-        showToast(err?.message || "Could not run auto-categorization.");
-      } finally {
-        retroBtn.disabled = false;
-      }
+    if (e.target.closest("#retro-cat-btn")) {
+      openAutofileSheet(reload);
       return;
     }
 

@@ -638,3 +638,12 @@ button.card-link { border: 0; background: none; font: inherit; font-size: var(--
 .grid-2 .stat-value { white-space: nowrap; font-size: min(var(--fs-lg), 5vw); }
 /* A due date, a payday's note or a budget's reason wraps rather than ending in "…" */
 .row-meta.bill-due, .bb-row .row-meta, .wallet-row--off .row-meta { white-space: normal; overflow: visible; }
+
+/* Auto-categorise past payments sheet (24 Dec 2026) */
+.autofile-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.autofile-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.autofile-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.autofile-num { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.autofile-sub { color: var(--ink-3); font-size: var(--fs-xs, 0.8rem); }
+.autofile-actions { display: flex; gap: 10px; }
+.autofile-actions .btn { flex: 1; }
