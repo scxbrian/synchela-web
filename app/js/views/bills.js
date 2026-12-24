@@ -12,6 +12,7 @@ import { icon } from "../components/icon.js";
 import { notice, errorNotice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
 import { planSwitch } from "../components/view-switch.js";
+import { chamasCard, wireChamasCard } from "./chama.js";
 
 export const CADENCES = [
   ["weekly", "Weekly"],
@@ -575,6 +576,7 @@ export async function render(outlet, { signal }) {
               <ul class="rows">${bills.map((b) => billRow(b))}</ul>
             </section>`
           : ""}
+        ${loansView ? "" : html`<div id="chamas-slot"></div>`}
         ${loansView ? "" : html`<div class="bill-actions">
           <button type="button" id="bill-add-btn" class="btn btn-primary">${icon("plus")} Add a bill</button>
           <button type="button" id="sub-add-btn" class="btn btn-soft">${icon("plus")} Add a subscription</button>
@@ -589,6 +591,14 @@ export async function render(outlet, { signal }) {
   );
 
   outlet.querySelector("#bill-add-btn")?.addEventListener("click", () => openAddSheet(reload));
+  // Chamas (Pro, 24 Dec 2026): loaded after the bills so a slow answer never holds the page.
+  const chamaSlot = outlet.querySelector("#chamas-slot");
+  if (chamaSlot) {
+    api.get("/chamas", { signal }).then((list) => {
+      setHTML(chamaSlot, chamasCard(list));
+      wireChamasCard(chamaSlot, (c) => { location.hash = `#chama/${encodeURIComponent(c.id)}`; });
+    }).catch(() => {});
+  }
   outlet.querySelector("#sub-add-btn")?.addEventListener("click", () => openAddSheet(reload, "subscription"));
   const wireLoans = () => {
     outlet.querySelectorAll("[data-loan-id]").forEach((row) => {
