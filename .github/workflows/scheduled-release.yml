@@ -1,0 +1,35 @@
+# Puts a prepared Android release on the website at a set time: merges release-<version> into
+# main, and Cloudflare's build of main publishes it (apk/SyncHela.apk and apk/version.txt), which
+# is what starts the in-app and push "update available" notices.
+# To call one off, delete its branch on GitHub before the time; with no branch this does nothing.
+name: Scheduled Android release
+
+on:
+  schedule:
+    - cron: "0 5 25 12 *"   # 08:00 Nairobi, 25 Dec: SyncHela 1.0.55
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge the prepared release
+        env:
+          BRANCH: release-1.0.55
+        run: |
+          if ! git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "No $BRANCH branch: nothing to release."; exit 0
+          fi
+          git config user.name "SyncHela release"
+          git config user.email "release@users.noreply.github.com"
+          git fetch origin "$BRANCH"
+          git merge --no-edit "origin/$BRANCH"
+          git push origin HEAD:main
+          git push origin --delete "$BRANCH"
