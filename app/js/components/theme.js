@@ -18,6 +18,7 @@ export function initTheme(button) {
     } catch {
       /* private browsing; the choice just won't persist */
     }
+    window.synchelaAccent?.();
     syncThemeColor();
   });
 }

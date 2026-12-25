@@ -127,6 +127,14 @@ function setTheme(next) {
   } catch {
     /* ignore */
   }
+  window.synchelaAccent?.(); // the app colour has a light and a dark shade
+}
+
+// The app colour (as on the phone, 1.0.56): null is SyncHela green.
+const APP_COLOURS = [["Green", null], ["Blue", 212], ["Purple", 268], ["Pink", 330], ["Orange", 24], ["Teal", 184], ["Gold", 44]];
+
+function savedAccent() {
+  try { const v = localStorage.getItem("synchela_accent"); return v === null ? null : Number(v); } catch { return null; }
 }
 
 function openNameSheet(user, onSaved) {
@@ -811,6 +819,15 @@ export async function renderAccount(target) {
             </span>
             <input id="toggle-theme" type="checkbox" class="hub-switch" ${isDark ? "checked" : ""}>
           </label>
+
+          <div class="hub-row">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg></span>
+            <span class="row-main">
+              <span class="row-title">App colour</span>
+              <span class="app-colours" role="radiogroup" aria-label="App colour">${APP_COLOURS.map(([label, hue]) => html`
+                <button type="button" class="app-colour" role="radio" aria-checked="${savedAccent() === hue}" aria-label="${label}" title="${label}" data-hue="${hue === null ? "" : hue}"></button>`)}</span>
+            </span>
+          </div>
         </section>
       </div>
 
@@ -1013,6 +1030,15 @@ export async function renderAccount(target) {
 
   root.querySelector("#toggle-theme")?.addEventListener("change", (e) => {
     setTheme(e.target.checked ? "dark" : "light");
+  });
+
+  root.querySelectorAll(".app-colour").forEach((b) => {
+    const hue = b.dataset.hue === "" ? null : Number(b.dataset.hue);
+    b.style.setProperty("--swatch", hue === null ? "#139f72" : `hsl(${hue} 72% 40%)`);
+    b.addEventListener("click", () => {
+      window.synchelaAccent?.(hue);
+      root.querySelectorAll(".app-colour").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+    });
   });
 
   root.querySelector("#change-password-btn")?.addEventListener("click", openPasswordSheet);

@@ -33,6 +33,7 @@ export const routes = {
   rewind:     { title: "Hela Rewind", bare: true,    load: () => import("./views/wrapped.js") },
   bills:      { title: "Bills & subs",               load: () => import("./views/bills.js") },
   loans:      { title: "Loans",                      load: () => import("./views/bills.js") },
+  fuel:       { title: "Fuel and tolls",             load: () => import("./views/fuel.js") },
   pay:        { title: "Pay",         months: true,  load: () => import("./views/budgets.js") },
   goals:      { title: "Savings goals",              load: () => import("./views/goals.js") },
   budgets:    { title: "Budgets",     months: true,  load: () => import("./views/budgets.js") },
@@ -92,7 +93,7 @@ function markActive(name) {
   // Categories is a view inside Ledger now, so it (and a category's page) lights Ledger.
   const navName = ["tx", "categories", "category", "receipts", "receipt", "receipt-item", "tax"].includes(name)
     ? "ledger"
-    : ["budgets", "bills", "bill", "chama", "loans", "goals", "pay", "budget-builder", "wallet", "loan", "challenges", "challenge"].includes(name)
+    : ["budgets", "bills", "bill", "chama", "loans", "fuel", "goals", "pay", "budget-builder", "wallet", "loan", "challenges", "challenge"].includes(name)
       ? "plan" // Plan's views
       : name === "insights"
         ? "wealth" // the old Insights is Wealth's spending breakdown now

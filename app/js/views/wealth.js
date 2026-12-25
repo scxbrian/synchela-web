@@ -129,7 +129,9 @@ function movedCard(d) {
           <strong class="num">${signed(m.change_minor)}</strong>
         </li>
       </ul>
-      ${d.added_minor ? html`<p class="row-meta wealth-wrap">${kes(d.added_minor)} you already had but only started tracking this month (a new wallet or investment) isn't counted as a change.</p>` : ""}
+      ${d.added_minor ? html`<p class="row-meta wealth-wrap">${d.added_minor > 0
+        ? `Leaves out ${kes(d.added_minor)} of balances you added: money you already had, not new`
+        : `Leaves out ${kes(-d.added_minor)} of balance fixes: corrections, not money spent`}</p>` : ""}
     </section>
   `;
 }

@@ -1,7 +1,7 @@
 import { api, isAbort } from "../api/client.js";
 import { getState, subscribe } from "../state.js";
 import { $, html, setHTML } from "../lib/dom.js";
-import { formatKES, parseKES } from "../lib/money.js";
+import { formatKES, formatMoney, parseKES } from "../lib/money.js";
 import { formatDay, formatRange, todayISO } from "../lib/dates.js";
 import { rollTo } from "../lib/odometer.js";
 import { openRecap, recapCard } from "../components/month-recap.js";
@@ -235,6 +235,15 @@ export async function render(outlet, { signal }) {
       });
       return;
     }
+    const yes = event.target.closest("[data-salary-yes]");
+    if (yes) {
+      const sal = yes.dataset;
+      yes.disabled = true;
+      api.put("/budgets/salary", { account_id: sal.account, amount_minor: Number(sal.amount), pay_day: Number(sal.day) })
+        .then(() => { showToast("Salary tracked. SyncHela logs each payday and tells you when it's late."); reload(); })
+        .catch((err) => { yes.disabled = false; showToast(err?.message || "Couldn't save that."); });
+      return;
+    }
     if (event.target.closest('[data-qa="add"]')) {
       openEntrySheet({ defaultKind: "expense", onSaved: reload });
       return;
@@ -421,6 +430,35 @@ function skeleton() {
 
 let startAll = false; // "See all" on Get to know SyncHela
 
+/** Home's Pay pill (1.0.54 on the phone): the last payday and the next, or a spotted salary to
+ * track in one click ("Is this your salary?", 1.0.56). */
+function salaryPill(sal) {
+  if (!sal) return "";
+  const kes = (m) => formatKES(m, { cents: false });
+  if (sal.status === "suggested") {
+    const one = sal.account_id && sal.pay_day;
+    return html`
+      <section class="card stack" aria-label="Salary">
+        <div class="card-head"><h2 class="card-title">Is this your salary?</h2></div>
+        <p class="row-meta">About ${kes(sal.usual_minor)} comes${sal.from ? ` from ${sal.from}` : ""}${sal.account_name ? ` into ${sal.account_name}` : ""}${sal.pay_day ? ` around day ${sal.pay_day} each month` : ""}.</p>
+        <div class="bill-suggestion-actions">
+          ${one ? html`<button type="button" class="btn btn-primary btn-sm" data-salary-yes data-account="${sal.account_id}" data-amount="${sal.usual_minor}" data-day="${sal.pay_day}">Yes, track it</button>` : ""}
+          <a class="btn btn-soft btn-sm" href="#pay">Change the details</a>
+        </div>
+      </section>`;
+  }
+  const late = sal.status === "late" && sal.days_late;
+  const parts = [
+    sal.last_on ? `Last ${kes(sal.last_minor)} on ${formatDay(sal.last_on)}` : "",
+    late ? `${sal.days_late} ${sal.days_late === 1 ? "day" : "days"} late` : sal.next_due_on ? `next about ${formatDay(sal.next_due_on)}` : "",
+  ].filter(Boolean).join(" · ");
+  return html`
+    <a class="card row--link" href="#pay" aria-label="Salary">
+      <div class="card-head"><h2 class="card-title">Salary</h2><span class="amount num">${kes(sal.usual_minor)}</span></div>
+      ${parts ? html`<p class="row-meta" data-tone="${late ? "warn" : ""}">${parts}</p>` : ""}
+    </a>`;
+}
+
 function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccounts }) {
   const st = getState();
   // Arrange Home (23 Dec 2026): each section in the person's order, the hidden ones left out.
@@ -507,7 +545,7 @@ function page(d, { sortedAccounts, accountDeltas, selectedAccount, showAllAccoun
 
       ${sec("prompts", html`${recapCard()}<div id="questions-slot">${questionsCard(cachedQuestions())}</div>`)}
 
-      ${sec("plans", html`<div id="duo-slot">${homeDuo(cachedGoals(), cachedBills())}</div>
+      ${sec("plans", html`${salaryPill(d.salary)}<div id="duo-slot">${homeDuo(cachedGoals(), cachedBills())}</div>
       <div id="spotted-slot">${spottedCard(cachedBills())}</div>`)}
 
       <div class="stack home-section" data-css="order:${sectionStyle(layout, "totals").order}" ${sectionStyle(layout, "totals").hidden ? "hidden" : ""}>
@@ -658,7 +696,7 @@ function accountsSection(accounts, { accountDeltas, selectedAccount, showAllAcco
               <div class="account-tile-bottom">
                 <span class="account-tile-amount num" data-tone="${a.balance_minor < 0 ? "neg" : ""}">
                   ${a.balance_known === false ? "—" : a.currency && a.currency !== "KES" && a.native_balance_minor != null
-                    ? formatKES(a.native_balance_minor, { cents: false }).replace("KES", a.currency)
+                    ? formatMoney(a.native_balance_minor, a.currency, { cents: false })
                     : formatKES(a.balance_minor, { cents: false })}
                 </span>
                 ${trendDir === "up"

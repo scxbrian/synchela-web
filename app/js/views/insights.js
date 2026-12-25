@@ -362,7 +362,16 @@ function barRows(items, totalMinor, emptyText, { clickableCounterparty = false, 
   `;
 }
 
-function scoresSection(s) {
+const TARGET_SAVE_PCT = 20;
+
+/** The ledger score (25 Dec 2026, as on the phone): each part says what would raise it and goes there. */
+function scoresSection(s, income) {
+  const gap = income > 0 ? Math.max(0, Math.round(income * TARGET_SAVE_PCT / 100) - s.saved_minor) : 0;
+  const kept = income > 0
+    ? (gap > 0 ? `Keeping ${TARGET_SAVE_PCT}% would mean ${formatKES(gap, { cents: false })} more. Set a goal ›`
+      : `You kept ${TARGET_SAVE_PCT}% or more. A goal puts it to work ›`)
+    : "";
+  const n = s.uncategorised;
   return html`
     <section class="card stack" aria-labelledby="ins-score-title">
       <div class="card-head">
@@ -372,25 +381,25 @@ function scoresSection(s) {
       <div class="grid-cards">
         <div class="stack">
           <div class="insight-bar-top">
-            <span class="row-title">Savings score</span>
+            <span class="row-title">Money kept</span>
             <span class="amount num">${s.savingsScore} / 100</span>
           </div>
           <progress class="insight-progress" value="${s.savingsScore}" max="100"></progress>
           <span class="row-meta">
             ${s.savingsRatePct !== null
-              ? `${s.savingsRatePct}% retained · ${formatKES(s.saved_minor, { sign: true, cents: false })}`
-              : "Record income to measure savings rate"}
+              ? `${s.savingsRatePct}% of what came in · ${formatKES(s.saved_minor, { sign: true, cents: false })}`
+              : "No income in this period to measure against"}
           </span>
+          ${kept ? html`<a class="card-link" href="#goals">${kept}</a>` : ""}
         </div>
         <div class="stack">
           <div class="insight-bar-top">
-            <span class="row-title">Spend discipline</span>
+            <span class="row-title">Spending sorted</span>
             <span class="amount num">${s.spendScore} / 100</span>
           </div>
           <progress class="insight-progress" value="${s.spendScore}" max="100"></progress>
-          <span class="row-meta">
-            ${s.categorisedPct}% categorised${s.uncategorised > 0 ? ` (${s.uncategorised} uncategorised)` : ""}
-          </span>
+          <span class="row-meta">${s.categorisedPct}% of spending has a category</span>
+          ${n > 0 ? html`<a class="card-link" href="#categories">Sort ${n} ${n === 1 ? "payment" : "payments"} (${formatKES(s.uncatMinor, { cents: false })}) to raise this. SyncHela suggests most ›</a>` : ""}
         </div>
       </div>
     </section>
@@ -449,7 +458,7 @@ function page(data, transactions) {
 
       ${leakSignalsCard({ spent, fees, categories, channels, scores })}
 
-      ${scoresSection(scores)}
+      ${scoresSection(scores, income)}
 
       ${!hasActivity
         ? notice({
@@ -469,7 +478,8 @@ function page(data, transactions) {
                 <div class="card-head">
                   <h2 id="ins-cat-title" class="card-title">Spending by category</h2>
                 </div>
-                ${barRows(categories, catTotal, "No categorized expenses yet.")}
+                ${barRows(categories.filter((c) => c.name !== "Uncategorised"), catTotal, "Nothing sorted into a category yet.")}
+                ${scores.uncategorised > 0 ? html`<a class="card-link" href="#categories">Not sorted yet: ${formatKES(scores.uncatMinor, { cents: false })} in ${scores.uncategorised} ${scores.uncategorised === 1 ? "payment" : "payments"} · Sort ›</a>` : ""}
               </section>
             </div>
 

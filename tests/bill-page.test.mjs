@@ -17,7 +17,7 @@ test("a Kenya Power bill shows units, the price per unit and where the money wen
   globalThis.fetch = async () => jsonResponse({ bill: {
     id: "b1", name: "Kenya Power", kind: "topup", auto: true, remind: false, cadence: "monthly", amount_minor: 150000, next_due: "2027-01-05",
     months: months(12), total_minor: 1800000, count: 12, monthly_average_minor: 150000,
-    meter: { months: [{ month: "2026-12", units: 52.3, paid_minor: 150000, per_unit_minor: 2868 }], units: 52.3, paid_minor: 150000,
+    meter: { months: [{ month: "2026-12", units: 52.3, paid_minor: 150000, token_minor: 110000, other_minor: 40000, per_unit_minor: 2868, estimate: { vat_minor: 20000, fuel_forex_minor: 15000, levies_minor: 5000 } }], units: 52.3, paid_minor: 150000,
       token_minor: 110000, other_minor: 40000, per_unit_minor: 2868, token_per_unit_minor: 2103, estimate: { vat_minor: 20000, fuel_forex_minor: 15000, levies_minor: 5000 } },
     payments: [{ on: "2026-12-05", amount_minor: 150000, transaction_id: "t1", name: "KPLC PREPAID" }],
   } });
@@ -26,7 +26,7 @@ test("a Kenya Power bill shows units, the price per unit and where the money wen
   await render(o, { signal: undefined, params: { id: "b1" } });
   const page = String(o.innerHTML);
   for (const text of ["Prepaid · about KES 1,500 a month", "We track this automatically", "Reminders are off", "Not a bill",
-    "52.3 units for KES 1,500", "KES 28.68 a unit", "KES 21.03", "Electricity (your tokens)", "73%", "≈ VAT (16%)", "Payments · KES 1,500 · 1", "data-tx-id=\"t1\""]) {
+    "52.3 units for KES 1,500", "KES 28.68 <small>a unit</small>", "KES 21.03", "Electricity (your tokens)", "73%", "≈ VAT (16%)", "Payments · KES 1,500 · 1", "data-tx-id=\"t1\""]) {
     assert.ok(page.includes(text), text);
   }
 });

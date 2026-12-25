@@ -5,7 +5,7 @@
 import { api, isAbort } from "../api/client.js";
 import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
-import { formatDay, formatDaySmart } from "../lib/dates.js";
+import { formatDay, formatDaySmart, formatMonth } from "../lib/dates.js";
 import { errorNotice } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
 import { openBillSheet } from "./bills.js";
@@ -168,6 +168,36 @@ function waterCard(w) {
     </section>`;
 }
 
+/** Payments grouped by month, newest first (as on the phone, 1.0.54). */
+function byMonth(list) {
+  const groups = new Map();
+  for (const p of list) {
+    const m = p.on.slice(0, 7);
+    if (!groups.has(m)) groups.set(m, []);
+    groups.get(m).push(p);
+  }
+  return [...groups.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+}
+
+/** What it costs and when that changed (the phone's price line, 1.0.54): the price now, then
+ * each change; months that were only small top-ups are left out of the reading. */
+function priceCard(b) {
+  const pr = b.prices;
+  if (!pr?.points?.length || pr.points.length < 2) return "";
+  const real = pr.points.filter((x) => !x.topups_only);
+  const lo = Math.min(...real.map((x) => x.minor)), hi = Math.max(...real.map((x) => x.minor));
+  return html`
+    <section class="card" aria-label="What it costs">
+      <div class="card-head"><h3 class="card-title">What it costs</h3><span class="amount num">${kes(pr.current_minor)}</span></div>
+      ${pr.changes?.length
+        ? html`<ul class="rows">${[...pr.changes].reverse().map((c) => html`
+            <li class="row"><div class="row-main"><span class="row-title">${c.to_minor > c.from_minor ? "Went up" : "Went down"} in ${formatMonth(c.month)}</span>
+              <span class="row-meta">${kes(c.from_minor)} → ${kes(c.to_minor)}</span></div></li>`)}</ul>`
+        : html`<p class="row-meta">${lo === hi ? `The same ${kes(hi)} every time.` : `Between ${kes(lo)} and ${kes(hi)}, with no lasting change.`}</p>`}
+      ${pr.small_below_minor ? html`<p class="field-hint">Months of only small top-ups (under ${kes(pr.small_below_minor)}) aren't read as a price.</p>` : ""}
+    </section>`;
+}
+
 function paymentsCard(b, picked, since) {
   const paid = (b.payments || []).filter((p) => p.mark !== "skipped" && covers(picked, p.on) && (picked != null || !since || p.on >= since));
   const sum = paid.reduce((s, p) => s + p.amount_minor, 0);
@@ -175,15 +205,38 @@ function paymentsCard(b, picked, since) {
     <section class="card" aria-label="Payments">
       <div class="card-head"><h3 class="card-title">Payments${picked != null ? ` in ${periodName(picked)}` : ""} · ${kes(sum)} · ${paid.length}</h3></div>
       ${paid.length
-        ? html`<ul class="rows">${paid.map((p) => html`
+        ? byMonth(paid).map(([month, list]) => html`
+            <h4 class="eyebrow bill-month-head">${formatMonth(month)} · ${kes(list.reduce((t, p) => t + p.amount_minor, 0))}</h4>
+            <ul class="rows">${list.map((p) => html`
             <li class="row${p.transaction_id ? " row--link" : ""}" ${p.transaction_id ? html`data-tx-id="${p.transaction_id}" tabindex="0" role="link"` : ""}>
               <div class="row-main">
                 <span class="row-title">${p.name || (p.mark === "paid" ? "Marked as paid" : b.name)}</span>
                 <span class="row-meta">${formatDaySmart(p.on)}</span>
               </div>
               <span class="amount num">-${kes(p.amount_minor)}</span>
-            </li>`)}</ul>`
+            </li>`)}</ul>`)
         : html`<p class="row-meta">No payments seen yet.</p>`}
+    </section>`;
+}
+
+/** A subscription's trial, share and newest price change (1.0.54, on the web 1.0.56). */
+function subFacts(b) {
+  const rows = [];
+  if (b.price_change) {
+    const c = b.price_change;
+    rows.push([`Price went ${c.to_minor > c.from_minor ? "up" : "down"}`, `${kes(c.from_minor)} → ${kes(c.to_minor)} · ${formatDay(c.on)}`]);
+  }
+  if (b.trial_ends_on) rows.push(["Free trial ends", `${formatDay(b.trial_ends_on)} · cancel before then if you don't want it`]);
+  if (b.share) {
+    const s = b.share;
+    rows.push([`Shared by ${s.people}`, `Your part ${kes(s.yours_minor)}${s.refs?.length ? ` · ${kes(s.back_minor)} of ${kes(s.expected_back_minor)} paid back this time` : ""}`]);
+  }
+  if (!rows.length && b.group !== "subscription") return "";
+  return html`
+    <section class="card" aria-label="About this subscription">
+      ${rows.length ? html`<ul class="rows">${rows.map(([t, m]) => html`
+        <li class="row"><div class="row-main"><span class="row-title">${t}</span><span class="row-meta">${m}</span></div></li>`)}</ul>` : ""}
+      ${b.group === "subscription" ? html`<button type="button" class="btn btn-soft btn-sm" data-edit>Free trial or sharing…</button>` : ""}
     </section>`;
 }
 
@@ -228,6 +281,8 @@ export async function render(outlet, { signal, params }) {
         ${moneyCard(b, allTime, picked, list)}
         ${meter ? powerCard(power, picked, list, meterMonths) : ""}
         ${b.water ? waterCard(b.water) : ""}
+        ${priceCard(b)}
+        ${subFacts(b)}
         ${paymentsCard(b, picked, since)}
       </div>`);
   };

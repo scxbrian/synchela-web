@@ -112,6 +112,42 @@ function billRow(b, { interactive = true } = {}) {
   `;
 }
 
+// ---------------------------------------------------------------- subscriptions and fuel (1.0.54, on the web 1.0.56)
+function subsCard(s) {
+  if (!s?.count) return "";
+  const shared = s.yours_monthly_minor && s.yours_monthly_minor < s.monthly_minor;
+  const notes = [
+    s.trials ? `${s.trials} on a free trial` : "",
+    s.price_changes ? `${s.price_changes} changed price lately` : "",
+  ].filter(Boolean).join(" · ");
+  return html`
+    <section class="card bills-summary" aria-label="Subscriptions">
+      <div>
+        <span class="eyebrow">${s.count} ${s.count === 1 ? "subscription" : "subscriptions"} a month</span>
+        <strong class="num">${formatKES(s.monthly_minor, { cents: false })}</strong>
+        ${shared ? html`<span class="row-meta">Your part ${formatKES(s.yours_monthly_minor, { cents: false })}</span>` : ""}
+      </div>
+      <div>
+        <span class="eyebrow">A year</span>
+        <strong class="num">${formatKES(s.yearly_minor, { cents: false })}</strong>
+        ${notes ? html`<span class="row-meta">${notes}</span>` : ""}
+      </div>
+    </section>`;
+}
+
+function fuelCard(f) {
+  if (!f || (!f.fuel_minor && !f.toll_minor)) return "";
+  return html`
+    <a class="card row--link fuel-card" href="#fuel" aria-label="Fuel and tolls">
+      <div class="card-head"><h2 class="card-title">Fuel and tolls</h2><span class="card-link">See all ›</span></div>
+      <div class="bills-summary">
+        <div><span class="eyebrow">Fuel this month</span><strong class="num">${formatKES(f.month_fuel_minor, { cents: false })}</strong></div>
+        <div><span class="eyebrow">Tolls this month</span><strong class="num">${formatKES(f.month_toll_minor, { cents: false })}</strong></div>
+      </div>
+      ${f.ask ? html`<p class="row-meta">How many litres was your last fill-up? Add it to see your price per litre.</p>` : ""}
+    </a>`;
+}
+
 // ---------------------------------------------------------------- loans
 // Fuliza (from statements) and any loan wallet: what is owed, and what borrowing cost.
 function loanOwedText(l) {
@@ -428,6 +464,13 @@ export async function openBillSheet(id, onDone) {
             </span>
             <input type="checkbox" class="hub-switch" name="remind" ${bill.remind ? "checked" : ""}>
           </label>
+          ${bill.group === "subscription" ? html`
+            <label class="field"><span class="field-label">Free trial ends</span>
+              <input type="date" name="trial_ends_on" class="input" value="${bill.trial_ends_on || ""}">
+              <span class="field-hint">SyncHela reminds you two days before, so you can cancel in time. Leave empty for none.</span></label>
+            <label class="field"><span class="field-label">Shared by how many people</span>
+              <input type="number" name="share_people" class="input" min="1" max="20" step="1" value="${bill.share?.people || 1}">
+              <span class="field-hint">Counting you. Your part is what counts in your subscriptions total.</span></label>` : ""}
           <button type="submit" class="btn btn-primary btn-block">Save</button>
         </form>
         ${bill.payments?.length
@@ -457,6 +500,15 @@ export async function openBillSheet(id, onDone) {
     const body = readForm(form, err);
     if (!body) return;
     body.remind = form.remind.checked;
+    if (form.trial_ends_on) {
+      if (form.trial_ends_on.value) body.trial_ends_on = form.trial_ends_on.value;
+      else if (bill.trial_ends_on) body.no_trial = true;
+      const people = Math.max(1, Math.min(20, Number(form.share_people.value) || 1));
+      if (people !== (bill.share?.people || 1)) {
+        body.share_people = people;
+        body.share_refs = people > 1 ? (bill.share?.refs || []) : [];
+      }
+    }
     const btn = form.querySelector("button[type=submit]");
     btn.disabled = true;
     try {
@@ -525,6 +577,7 @@ export async function render(outlet, { signal }) {
                   <strong class="num">${formatKES(data.next_30_days_minor, { cents: false })}</strong>
                 </div>
               </section>
+              ${subsCard(data.subscriptions)}
               ${groups.map(([group, title]) => {
                 // 1.0.45: bills (what the home runs on), subscriptions (cancel any time), loans.
                 const inGroup = bills.filter((b) => (b.group || "bill") === group);
@@ -576,7 +629,8 @@ export async function render(outlet, { signal }) {
               <ul class="rows">${bills.map((b) => billRow(b))}</ul>
             </section>`
           : ""}
-        ${loansView ? "" : html`<div id="chamas-slot"></div>`}
+        ${loansView ? "" : fuelCard(data.fuel)}
+        ${loansView ? "" : html`<div id="rent-slot"></div><div id="chamas-slot"></div>`}
         ${loansView ? "" : html`<div class="bill-actions">
           <button type="button" id="bill-add-btn" class="btn btn-primary">${icon("plus")} Add a bill</button>
           <button type="button" id="sub-add-btn" class="btn btn-soft">${icon("plus")} Add a subscription</button>
@@ -592,6 +646,13 @@ export async function render(outlet, { signal }) {
 
   outlet.querySelector("#bill-add-btn")?.addEventListener("click", () => openAddSheet(reload));
   // Chamas (Pro, 24 Dec 2026): loaded after the bills so a slow answer never holds the page.
+  const rentSlot = outlet.querySelector("#rent-slot");
+  if (rentSlot) {
+    api.get("/chamas?kind=rent", { signal }).then((list) => {
+      setHTML(rentSlot, chamasCard(list, "rent"));
+      wireChamasCard(rentSlot, (c) => { location.hash = `#chama/${encodeURIComponent(c.id)}`; });
+    }).catch(() => {});
+  }
   const chamaSlot = outlet.querySelector("#chamas-slot");
   if (chamaSlot) {
     api.get("/chamas?kind=chama", { signal }).then((list) => {

@@ -28,7 +28,7 @@ function line(l) {
 
 function page(d, year) {
   const pay = d.lines.filter((l) => l.group === "pay");
-  const savings = d.lines.filter((l) => l.group === "savings");
+  const savings = d.lines.filter((l) => l.group === "savings" && Number(l.amount_minor) !== 0);
   const spending = d.lines.filter((l) => l.group !== "pay" && l.group !== "savings");
   return html`
     <div class="stack stack--gap4">
@@ -73,14 +73,6 @@ function page(d, year) {
         ? html`<section class="card">
             <div class="card-head"><h2 class="card-title">On what you earn from savings</h2></div>
             <ul class="rows">${savings.map(line)}</ul>
-          </section>`
-        : ""}
-
-      ${d.pending?.length
-        ? html`<section class="card">
-            <div class="card-head"><h2 class="card-title">Coming once checked</h2></div>
-            <ul class="rows">${d.pending.map((p) => html`<li class="row"><div class="row-main">
-              <span class="row-title">${p.label}</span><span class="row-meta">${p.why}</span></div></li>`)}</ul>
           </section>`
         : ""}
 

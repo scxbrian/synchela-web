@@ -26,15 +26,18 @@ export function statusOf(m) {
 
 const WHY = { late: "It came after the due day.", part: "It looks like part of the month's contribution.", amount: "It's a different amount from usual." };
 
-/** The Chamas card on Bills & subs. */
-export function chamasCard(list) {
+/** The Chamas card on Bills & subs; with kind "rent", the Rent card (1.0.54 on the phone, 1.0.56 here). */
+export function chamasCard(list, kind = "chama") {
   if (!list) return "";
+  const rent = kind === "rent";
   if (!list.pro) {
-    return proLock({ title: "Chamas", body: "Track what you pay your chama each month: paid on time, late, in parts or missed. Part of Pro.", cta: "See Pro" });
+    return rent
+      ? proLock({ title: "Rent", body: "Track rent each month: paid in parts, water and other extras, and a rent rise from the month it starts. Part of Pro.", cta: "See Pro" })
+      : proLock({ title: "Chamas", body: "Track what you pay your chama each month: paid on time, late, in parts or missed. Part of Pro.", cta: "See Pro" });
   }
   return html`
-    <section class="card" aria-labelledby="chamas-title">
-      <div class="card-head"><h2 id="chamas-title" class="card-title">Chamas</h2></div>
+    <section class="card" aria-labelledby="${kind}s-title">
+      <div class="card-head"><h2 id="${kind}s-title" class="card-title">${rent ? "Rent" : "Chamas"}</h2></div>
       ${list.chamas.length
         ? html`<ul class="rows">${list.chamas.map((c) => {
             const [text, tone] = c.current ? statusOf(c.current) : ["", ""];
@@ -46,8 +49,8 @@ export function chamasCard(list) {
               <span class="row-meta chama-status" data-tone="${tone}">${text}</span>
             </li>`;
           })}</ul>`
-        : html`<p class="field-hint">Track a chama: what you pay each month, on time, late, in parts or missed.</p>`}
-      <button type="button" class="btn btn-soft btn-block" data-chama-add>Add a chama</button>
+        : html`<p class="field-hint">${rent ? "Track rent: paid on time, late or in parts, with water and other extras paid to the same landlord." : "Track a chama: what you pay each month, on time, late, in parts or missed."}</p>`}
+      ${rent && list.chamas.length ? "" : html`<button type="button" class="btn btn-soft btn-block" data-chama-add="${kind}">${rent ? "Track rent" : "Add a chama"}</button>`}
     </section>`;
 }
 
@@ -58,27 +61,31 @@ export function wireChamasCard(root, onDone) {
     row.addEventListener("click", open);
     row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   });
-  root.querySelector("[data-chama-add]")?.addEventListener("click", () => openAddChama(onDone));
+  const add = root.querySelector("[data-chama-add]");
+  add?.addEventListener("click", () => openAddChama(onDone, add.dataset.chamaAdd || "chama"));
 }
 
-function openAddChama(onDone) {
+function openAddChama(onDone, kind = "chama") {
+  const rent = kind === "rent";
   const sheet = document.getElementById("sheet");
   if (!sheet) return;
   setHTML(sheet, html`
     <div class="sheet-body">
-      <div class="sheet-head"><h2 class="sheet-title">Add a chama</h2><button type="button" class="sheet-close" data-close>Close</button></div>
+      <div class="sheet-head"><h2 class="sheet-title">${rent ? "Track rent" : "Add a chama"}</h2><button type="button" class="sheet-close" data-close>Close</button></div>
       <form id="chama-form" class="stack form-stack--mt4" novalidate>
         <p id="chama-err" class="form-error" role="alert" hidden></p>
-        <label class="field"><span>Name</span><input class="input" name="name" maxlength="80" placeholder="e.g. Wamama Group, Family chama" required></label>
-        <label class="field"><span>Paid to</span>
+        <label class="field"><span>Name</span><input class="input" name="name" maxlength="80" placeholder="${rent ? "e.g. Rent, House in Kilimani" : "e.g. Wamama Group, Family chama"}" value="${rent ? "Rent" : ""}" required></label>
+        <label class="field"><span>${rent ? "Landlord or agent" : "Paid to"}</span>
           <select class="input" name="paid_via"><option value="person" selected>A person</option><option value="payee">A paybill or business</option></select>
         </label>
         <input type="hidden" name="via_ref"><input type="hidden" name="via_label">
         <div id="chama-via"></div>
-        <label class="field"><span>Contribution (KES)</span><input class="input" name="amount" inputmode="decimal" placeholder="0" required></label>
+        <label class="field"><span>${rent ? "Monthly rent (KES)" : "Contribution (KES)"}</span><input class="input" name="amount" inputmode="decimal" placeholder="0" required></label>
         <label class="field"><span>Day of the month it's due</span><input class="input" name="day" inputmode="numeric" maxlength="2" placeholder="e.g. 3" required></label>
-        <p class="field-hint">Payments to them each month add up, up to 10 days early. If one comes late, in parts or for another amount, SyncHela asks whether it's your contribution.</p>
-        <button type="submit" class="btn btn-primary btn-block">Track chama</button>
+        ${rent ? html`<label class="field"><span>Water each month (KES, optional)</span><input class="input" name="water" inputmode="decimal" placeholder="0"></label>
+        <label class="field"><span>Other extras, e.g. garbage or service charge (KES, optional)</span><input class="input" name="other" inputmode="decimal" placeholder="0"></label>` : ""}
+        <p class="field-hint">Payments to them each month add up, up to 10 days early. If one comes late, in parts or for another amount, SyncHela asks whether it's ${rent ? "rent" : "your contribution"}.</p>
+        <button type="submit" class="btn btn-primary btn-block">${rent ? "Track rent" : "Track chama"}</button>
       </form>
     </div>`);
   const form = sheet.querySelector("#chama-form");
@@ -124,22 +131,24 @@ function openAddChama(onDone) {
     const ref = via() === "person" ? form.via_ref.value : payee;
     const amount = parseKES(form.amount.value);
     const day = Number(form.day.value);
-    if (!name) return fail("Give the chama a name.");
+    if (!name) return fail(rent ? "Give it a name." : "Give the chama a name.");
     if (!ref || ref.length < 3) return fail(via() === "person" ? "Pick the person you pay." : "Type the paybill or business name.");
-    if (!(amount > 0)) return fail("Type the contribution.");
+    if (!(amount > 0)) return fail(rent ? "Type the monthly rent." : "Type the contribution.");
+    const extras = rent ? [["Water", form.water.value], ["Other", form.other.value]]
+      .map(([n, v]) => ({ name: n, amount_minor: parseKES(v || "0") || 0 })).filter((x) => x.amount_minor > 0) : [];
     if (!(day >= 1 && day <= 31)) return fail("The due day is a number from 1 to 31.");
     const btn = form.querySelector("button[type=submit]");
     btn.disabled = true;
     try {
       const c = await api.post("/chamas", {
-        name, paid_via: via(), via_ref: ref, via_label: via() === "person" ? form.via_label.value : payee, amount_minor: amount, day_of_month: day,
+        name, paid_via: via(), via_ref: ref, via_label: via() === "person" ? form.via_label.value : payee, amount_minor: amount, day_of_month: day, kind, extras,
       });
       sheet.close();
       showToast(`Tracking ${c.name}.`);
       onDone?.(c);
     } catch (error) {
       if (error?.status === 402) sheet.close();
-      fail(error?.message || "Couldn't add the chama.");
+      fail(error?.message || (rent ? "Couldn't track rent." : "Couldn't add the chama."));
       btn.disabled = false;
     }
   });
@@ -188,6 +197,7 @@ export async function render(outlet, { signal, params }) {
   const paint = () => {
     const title = document.getElementById("page-title");
     if (title) title.textContent = c.name;
+    const rent = c.kind === "rent";
     const cur = c.current;
     const [curText, curTone] = cur ? statusOf(cur) : ["", ""];
     setHTML(outlet, html`
@@ -207,7 +217,7 @@ export async function render(outlet, { signal, params }) {
             <div class="stat"><span class="eyebrow">On time in a row</span><div class="stat-value num">${c.streak}</div></div>
           </div>
         </section>
-        ${c.questions_list?.length ? html`<section class="card"><div class="card-head"><h3 class="card-title">Is this your contribution?</h3></div>
+        ${c.questions_list?.length ? html`<section class="card"><div class="card-head"><h3 class="card-title">${rent ? "Is this rent?" : "Is this your contribution?"}</h3></div>
           <ul class="rows">${c.questions_list.map(questionRow)}</ul></section>` : ""}
         <section class="card"><div class="card-head"><h3 class="card-title">Every month</h3></div>
           ${c.months?.length ? html`<ul class="rows chama-months">${c.months.map(monthBlock)}</ul>` : html`<p class="row-meta">No months yet.</p>`}</section>
@@ -217,7 +227,7 @@ export async function render(outlet, { signal, params }) {
             <input type="checkbox" class="hub-switch" data-remind ${c.remind ? "checked" : ""}></label>
           ${editing
             ? html`<form class="stack" data-edit-form>
-                <label class="field"><span>Contribution (KES)</span><input class="input" name="amount" inputmode="decimal" value="${String(c.amount_minor / 100)}"></label>
+                <label class="field"><span>${rent ? "Monthly rent (KES)" : "Contribution (KES)"}</span><input class="input" name="amount" inputmode="decimal" value="${String(c.amount_minor / 100)}"></label>
                 <label class="field"><span>Day of the month it's due</span><input class="input" name="day" inputmode="numeric" maxlength="2" value="${String(c.day_of_month)}"></label>
                 <div class="bill-actions"><button type="button" class="btn btn-soft" data-cancel>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
               </form>`

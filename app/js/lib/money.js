@@ -20,6 +20,16 @@ export function parseKES(input) {
 export const toMinor = parseKES;
 
 // 125050 -> "KES 1,250.50". Options: sign (show "+" on positives), cents (default true).
+// Signs people know (as on the phone, 24 Dec 2026): "$120.50", "€80"; others keep their code ("UGX 5,000").
+export const CURRENCY_SIGNS = { USD: "$", EUR: "€", GBP: "£", INR: "₹", CNY: "¥", NGN: "₦", ZAR: "R" };
+
+/** An amount in an account's own currency: KES as formatKES writes it, else "$120.50" or "UGX 5,000". */
+export function formatMoney(minor, currency = "KES", opts = {}) {
+  const kes = formatKES(minor, opts);
+  if (!currency || currency === "KES") return kes;
+  return kes.replace("KES ", CURRENCY_SIGNS[currency] || `${currency} `);
+}
+
 export function formatKES(minor, { sign = false, cents = true } = {}) {
   if (!Number.isSafeInteger(minor)) return "KES —";
 
