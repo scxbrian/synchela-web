@@ -41,6 +41,40 @@ async function loadPrices() {
   }
 }
 
+// "Banks we read" (25 Dec 2026): the live list, so a newly added bank shows here by itself.
+async function loadSupported() {
+  const box = document.querySelector("[data-supported]");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/supported", { headers: { Accept: "application/json" } });
+    if (!res.ok) return;
+    const { groups = [] } = await res.json();
+    const cards = groups.filter((g) => g.items && g.items.length).map((g) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      const h = document.createElement("h3");
+      h.textContent = g.name;
+      const list = document.createElement("ul");
+      list.className = "bank-list";
+      for (const item of g.items) {
+        const li = document.createElement("li");
+        li.textContent = item.name;
+        if (item.reads && item.reads.includes("statement")) {
+          const tag = document.createElement("small");
+          tag.textContent = " · statements too";
+          li.append(tag);
+        }
+        list.append(li);
+      }
+      card.append(h, list);
+      return card;
+    });
+    if (cards.length) box.replaceChildren(...cards);
+  } catch {
+    /* offline or API down: the fallback list in the page stays */
+  }
+}
+
 function menu() {
   const btn = document.querySelector(".menu");
   const nav = document.getElementById("mnav");
@@ -145,4 +179,5 @@ document.querySelectorAll("[data-year]").forEach((el) => { el.textContent = Stri
 menu();
 playWhenVisible();
 loadPrices();
+loadSupported();
 waitlist();

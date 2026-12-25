@@ -149,10 +149,17 @@ function avatar(member, photos) {
     : html`<span class="member-photo member-photo--letter" aria-hidden="true">${(member.name.trim()[0] || "?").toUpperCase()}</span>`;
 }
 
+// Rises green, drops red (25 Dec 2026): the server keeps them for 2 hours from when you open the board.
+function rankMove(move) {
+  if (!move) return "";
+  const up = move > 0;
+  return html`<span class="rank-move ${up ? "up" : "down"}" aria-label="${up ? "Up" : "Down"} ${Math.abs(move)}">${up ? "▲" : "▼"}${Math.abs(move)}</span>`;
+}
+
 export function memberRow(m, photos = {}) {
   return html`
     <li class="member-row" ${m.you ? html`data-you` : ""}>
-      <span class="member-rank num">${m.rank}</span>
+      <span class="member-rank num">${m.rank}${rankMove(m.move)}</span>
       ${avatar(m, photos)}
       <span class="row-main">
         <span class="member-head"><span class="row-title">${m.name}${m.you ? " (you)" : ""}</span><strong class="num">${kes(m.amount_minor)}</strong></span>

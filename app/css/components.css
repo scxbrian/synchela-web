@@ -3071,7 +3071,10 @@ button.via-pick { width: 100%; border: 0; background: none; text-align: left; fo
 .member-head .num { white-space: nowrap; }
 .member-row .row-meta { font-size: var(--fs-sm); }
 .member-row[data-you] .row-title { color: var(--accent); }
-.member-rank { width: 22px; text-align: center; font-weight: 800; color: var(--ink-2); }
+.member-rank { width: 22px; text-align: center; font-weight: 800; color: var(--ink-2); display: flex; flex-direction: column; align-items: center; }
+.rank-move { font-size: 10px; font-weight: 700; line-height: 1; margin-top: 2px; }
+.rank-move.up { color: var(--pos); }
+.rank-move.down { color: var(--neg); }
 .member-photo { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .member-photo--letter { display: grid; place-items: center; background: var(--surface-2); font-weight: 800; }
 
