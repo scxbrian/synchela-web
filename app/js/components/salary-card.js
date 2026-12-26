@@ -43,13 +43,29 @@ export function growthText(g) {
   return [
     change,
     g.bonus_minor > 0 ? `${kes(g.bonus_minor)} in bonuses` : "",
-    g.late_count ? `late ${g.late_count} of ${g.paydays} times` : "never late",
+    // Typed past salaries (26 Dec 2026) have no real dates, so they don't count here.
+    !g.paydays ? "" : g.late_count ? `late ${g.late_count} of ${g.paydays} times` : "never late",
   ].filter(Boolean).join(" · ");
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function paydayRow(p) {
   const change = paydayChange(p);
   const down = ["cut", "short", "lower"].includes(p.change);
+  if (p.typed) {
+    // A past salary typed in the app (Pro): a month, no payment to open.
+    return html`
+      <li class="row">
+        <div class="row-main">
+          <span class="row-title">${MONTHS[Number(p.due_on.slice(5, 7)) - 1]} ${p.due_on.slice(0, 4)}</span>
+          <span class="row-meta">${["Typed by you", p.employer].filter(Boolean).join(" · ")}</span>
+          ${change ? html`<span class="row-meta bill-due detail-wrap" data-tone="${down ? "neg" : "pos"}">${change}</span>` : ""}
+        </div>
+        <span class="amount num">${kes(p.amount_minor)}</span>
+      </li>
+    `;
+  }
   return html`
     <li class="row row--interactive" data-payday-tx="${p.transaction_id}" tabindex="0" role="button">
       <div class="row-main">
