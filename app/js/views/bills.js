@@ -199,6 +199,7 @@ export function loanCostText(l) {
   if (c.per_1000_minor != null) parts.push(`${formatKES(c.per_1000_minor)} for every KES 1,000 borrowed`);
   let text = parts.join(": ");
   if (c.yearly_rate_pct != null) text += `. That's like a loan at ${c.yearly_rate_pct.toLocaleString("en-KE")}% a year`;
+  if (c.month_rate_pct != null) text += c.yearly_rate_pct != null ? `, or ${c.month_rate_pct}% a month` : `. That's ${c.month_rate_pct}% a month`;
   return `${text}.`;
 }
 

@@ -68,6 +68,7 @@ test("a loan's real cost reads as per-1,000 and a yearly rate", async () => {
     loanCostText({ name: "Fuliza", cost }),
     "Fuliza cost you KES 2.07 in the last 12 months: KES 10.00 for every KES 1,000 borrowed. That's like a loan at 1,095% a year.",
   );
+  assert.match(loanCostText({ name: "Fuliza", cost: { ...cost, yearly_rate_pct: 182, month_rate_pct: 15 } }), /182% a year, or 15% a month\.$/);
   assert.equal(loanCostText({ name: "Fuliza", cost: null }), ""); // Free: the Pro line says it instead
   assert.equal(loanCostText({ name: "Fuliza", cost: { ...cost, fees_minor: 0 } }), "");
 });
