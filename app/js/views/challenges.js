@@ -1,5 +1,6 @@
 // Savings challenges (#challenges) and one challenge's board (#challenge/<id>). Join by code with
 // one account, which stays locked in; amounts come from messages and statements only. Pro.
+// Group trips (27 Dec 2026): costs in the order they get paid for, split between the members.
 import { api, isAbort } from "../api/client.js";
 import { formatDay, todayISO } from "../lib/dates.js";
 import { html, setHTML } from "../lib/dom.js";
@@ -27,20 +28,71 @@ function challengeRow(c) {
       <a class="challenge-link" href="#challenge/${c.id}">
         <span class="goal-head">
           <span class="row-title">${c.name}</span>
-          <span class="num goal-figures"><strong>${kes(c.you.amount_minor)}</strong><span class="goal-of"> of ${kes(c.target_minor)}</span></span>
+          <span class="num goal-figures"><strong>${kes(c.you.amount_minor)}</strong><span class="goal-of"> of ${isTrip(c) ? `your ${kes(c.target_minor)} share` : kes(c.target_minor)}</span></span>
         </span>
         <progress class="insight-progress goal-bar" data-tone="${c.you.pct >= 100 ? "pos" : ""}" max="100" value="${c.you.pct}" aria-label="${c.name}: ${c.you.pct}%">${c.you.pct}%</progress>
-        <span class="row-meta">Number ${c.you.rank} of ${c.members_count} · ${timeText(c)}</span>
+        <span class="row-meta">${isTrip(c) ? `Group trip · ${people(c.members_count)}` : `Number ${c.you.rank} of ${c.members_count}`} · ${timeText(c)}</span>
       </a>
     </li>
   `;
 }
 
-const accountPicker = (accounts) => html`
+export const isTrip = (c) => c?.kind === "trip" && !!c.trip;
+
+/** Typed cost rows as [{name, amount_minor}] in order, or an Error saying what's missing. */
+export function parseCosts(rows) {
+  const filled = rows.filter((r) => r.name.trim() || r.amount.trim());
+  if (!filled.length) return new Error("Add what the trip costs: fuel, the car, where you'll stay.");
+  const out = [];
+  for (const r of filled) {
+    const amount = parseKES(r.amount);
+    if (!r.name.trim()) return new Error("Give every cost a name.");
+    if (!amount || amount <= 0) return new Error(`${r.name.trim()} needs an amount in KES.`);
+    out.push({ name: r.name.trim().slice(0, 60), amount_minor: amount });
+  }
+  return out.length > 20 ? new Error("A trip can have 20 costs at most.") : out;
+}
+
+/** "Your part KES 4,000, KES 1,000 to go" for one cost. */
+export function partText(cost) {
+  const left = cost.your_part_minor - cost.your_funded_minor;
+  return `Your part ${kes(cost.your_part_minor)}${left <= 0 ? ", covered" : cost.your_funded_minor > 0 ? `, ${kes(left)} to go` : ""}`;
+}
+
+const costRow = (name = "", amount = "") => html`
+  <div class="cost-row" data-cost>
+    <input class="input" name="cost_name" type="text" maxlength="60" placeholder="e.g. Airbnb" value="${name}" aria-label="Cost">
+    <input class="input num" name="cost_amount" type="text" inputmode="decimal" placeholder="KES" value="${amount}" aria-label="Amount in KES">
+    <button type="button" class="btn btn-soft" data-up aria-label="Pay for this sooner">${icon("arrow-up")}</button>
+    <button type="button" class="btn btn-soft" data-remove aria-label="Take this cost out">${icon("close")}</button>
+  </div>`;
+
+const costEditor = (costs) => html`
+  <p class="field-label"><strong>Costs, in the order they get paid for</strong></p>
+  <p class="field-hint">Money goes to the first cost until it's covered, then the next. Put what must be paid first, like fuel, at the top.</p>
+  <div class="stack" data-costs>${costs.map((c) => costRow(c.name, c.amount))}</div>
+  <button type="button" class="btn btn-soft" data-add-cost>${icon("plus")} Add a cost</button>`;
+
+/** The cost rows in a sheet: add, move up, take out; read back with readCosts. */
+function wireCosts(sheet) {
+  const box = sheet.querySelector("[data-costs]");
+  sheet.addEventListener("click", (event) => {
+    const row = event.target.closest?.("[data-cost]");
+    if (event.target.closest?.("[data-add-cost]")) box.insertAdjacentHTML("beforeend", String(costRow()));
+    else if (row && event.target.closest?.("[data-up]") && row.previousElementSibling) box.insertBefore(row, row.previousElementSibling);
+    else if (row && event.target.closest?.("[data-remove]") && box.children.length > 1) row.remove();
+  });
+}
+const readCosts = (sheet) => [...sheet.querySelectorAll("[data-cost]")].map((r) => ({
+  name: r.querySelector("[name=cost_name]").value, amount: r.querySelector("[name=cost_amount]").value,
+}));
+
+const accountPicker = (accounts, trip = false) => html`
   <label class="field">
     <span>Save in</span>
     <select class="input" name="account" required>${accounts.length > 1 ? html`<option value="">Choose an account</option>` : ""}${accounts.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select>
   </label>
+  ${trip ? html`<p class="field-hint"><strong>Pick an account you use only for this trip, so trip money doesn't mix with anything else. It can't be in another challenge.</strong></p>` : ""}
   <p class="field-hint">You can't change this account later, only leave. What's already in it doesn't count: everyone starts from zero.</p>
   <p class="field-hint">${WHAT_SHOWS}</p>
 `;
@@ -109,6 +161,85 @@ function openCreate(accounts) {
   });
 }
 
+function openTrip(accounts) {
+  const sheet = openSheet("New group trip", html`
+    <label class="field"><span>Trip name</span>
+      <input class="input" name="name" type="text" maxlength="60" placeholder="e.g. Mombasa in April" required></label>
+    <label class="field"><span>Trip date</span>
+      <input class="input" name="ends_on" type="date" min="${todayISO()}" required></label>
+    ${costEditor([{ name: "Fuel", amount: "" }, { name: "Car hire", amount: "" }, { name: "Where we'll stay", amount: "" }])}
+    ${accountPicker(accounts, true)}
+    <button type="submit" class="btn btn-primary btn-block">Start trip</button>
+  `);
+  wireCosts(sheet);
+  onSubmit(sheet, async (form) => {
+    if (!form.name.value.trim()) throw new Error("Give the trip a name, like Mombasa in April.");
+    if (!form.ends_on.value || form.ends_on.value <= todayISO()) throw new Error("Pick the trip date, after today.");
+    const costs = parseCosts(readCosts(sheet));
+    if (costs instanceof Error) throw costs;
+    if (!form.account.value) throw new Error("Choose the account you'll save in.");
+    const made = await api.post("/challenges", {
+      name: form.name.value.trim(), kind: "trip", ends_on: form.ends_on.value, account_id: form.account.value, costs,
+    });
+    sheet.close();
+    location.hash = `#challenge/${made.id}`;
+  });
+}
+
+function openEditCosts(c, redraw) {
+  const sheet = openSheet("Trip costs", html`
+    ${costEditor(c.trip.costs.map((x) => ({ name: x.name, amount: String(x.amount_minor / 100) })))}
+    <p class="field-hint">Everyone in the trip gets a notification with their new share.</p>
+    <button type="submit" class="btn btn-primary btn-block">Save costs</button>
+  `);
+  wireCosts(sheet);
+  onSubmit(sheet, async () => {
+    const costs = parseCosts(readCosts(sheet));
+    if (costs instanceof Error) throw costs;
+    redraw(await api.put(`/challenges/${encodeURIComponent(c.id)}/costs`, { costs }));
+    sheet.close();
+  });
+}
+
+function openShares(c, redraw) {
+  const sheet = openSheet("Shares", html`
+    <p class="field-hint">Everyone pays one share unless you change it. Someone bringing a partner can cover 2.</p>
+    ${c.members.map((m) => html`
+      <label class="field"><span>${m.name}${m.you ? " (you)" : ""} · ${kes(m.share_minor ?? 0)}</span>
+        <select class="input" data-member="${m.id}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => html`<option value="${w}" ${w === (m.weight ?? 1) ? "selected" : ""}>${w === 1 ? "1 share" : `${w} shares`}</option>`)}</select>
+      </label>`)}
+    <button type="submit" class="btn btn-primary btn-block">Done</button>
+  `);
+  sheet.addEventListener("change", async (event) => {
+    const pick = event.target.closest?.("[data-member]");
+    if (!pick) return;
+    try {
+      redraw(await api.put(`/challenges/${encodeURIComponent(c.id)}/shares`, { member_id: pick.dataset.member, weight: Number(pick.value) }));
+    } catch (error) {
+      showToast(error?.message || "That didn't work. Try again.");
+    }
+  });
+  onSubmit(sheet, async () => sheet.close());
+}
+
+/** A trip's costs in order, each with the group's progress and your part. */
+export function tripCard(c) {
+  const t = c.trip;
+  return html`
+    <section class="card stack" aria-labelledby="trip-costs-title">
+      <h2 id="trip-costs-title" class="card-title">Costs, paid for in this order</h2>
+      <p class="row-meta">${kes(t.total_minor)} in all, split between ${people(c.members_count)}${t.your_weight > 1 ? `. Your share covers ${t.your_weight} people.` : "."}</p>
+      <ol class="rows">${t.costs.map((x) => html`
+        <li class="goal">
+          <span class="goal-head"><span class="row-title">${x.name}</span><span class="num goal-figures">${x.state === "done" ? "✓ " : ""}${kes(x.funded_minor)}<span class="goal-of"> of ${kes(x.amount_minor)}</span></span></span>
+          <progress class="insight-progress goal-bar" data-tone="${x.state === "done" ? "pos" : ""}" max="${x.amount_minor}" value="${Math.min(x.funded_minor, x.amount_minor)}" aria-label="${x.name}">${x.funded_minor}</progress>
+          <span class="row-meta">${partText(x)}</span>
+        </li>`)}</ol>
+      <p class="row-meta">${t.your_next_cost ? `What you save next goes to ${t.your_next_cost}.` : "Your share is covered. Thank you."}</p>
+      ${c.mine && !c.ended ? html`<div class="challenge-code"><button type="button" class="btn btn-soft" data-edit-costs>Change costs</button><button type="button" class="btn btn-soft" data-shares>Shares</button></div>` : ""}
+    </section>`;
+}
+
 function openJoin(accounts) {
   const sheet = openSheet("Join a challenge", html`
     <label class="field"><span>Code</span>
@@ -130,8 +261,10 @@ function openJoin(accounts) {
 
 function openConfirm(c, code, accounts) {
   const sheet = openSheet(c.name, html`
-    <p>Save ${kes(c.target_minor)} each by ${day(c.ends_on)}. ${c.created_by ? `Started by ${c.created_by}. ` : ""}${people(c.members)} in it.</p>
-    ${accountPicker(accounts)}
+    <p>${c.kind === "trip"
+      ? `A group trip on ${day(c.ends_on)}: ${kes(c.target_minor)} in all, split between everyone. ${c.share_if_joined_minor ? `With you in it, your share is about ${kes(c.share_if_joined_minor)}. ` : ""}`
+      : `Save ${kes(c.target_minor)} each by ${day(c.ends_on)}. `}${c.created_by ? `Started by ${c.created_by}. ` : ""}${people(c.members)} in it.</p>
+    ${accountPicker(accounts, c.kind === "trip")}
     <button type="submit" class="btn btn-primary btn-block">Join</button>
   `);
   onSubmit(sheet, async (form) => {
@@ -156,13 +289,13 @@ function rankMove(move) {
   return html`<span class="rank-move ${up ? "up" : "down"}" aria-label="${up ? "Up" : "Down"} ${Math.abs(move)}">${up ? "▲" : "▼"}${Math.abs(move)}</span>`;
 }
 
-export function memberRow(m, photos = {}) {
+export function memberRow(m, photos = {}, trip = false) {
   return html`
     <li class="member-row" ${m.you ? html`data-you` : ""}>
       <span class="member-rank num">${m.rank}${rankMove(m.move)}</span>
       ${avatar(m, photos)}
       <span class="row-main">
-        <span class="member-head"><span class="row-title">${m.name}${m.you ? " (you)" : ""}</span><strong class="num">${kes(m.amount_minor)}</strong></span>
+        <span class="member-head"><span class="row-title">${m.name}${m.you ? " (you)" : ""}</span><strong class="num">${kes(m.amount_minor)}${trip && m.share_minor != null ? html`<span class="goal-of"> of ${kes(m.share_minor)}${m.weight > 1 ? ` (×${m.weight})` : ""}</span>` : ""}</strong></span>
         <span class="row-meta">${m.last_top_up_on ? `Last top-up ${kes(m.last_top_up_minor)}, ${formatDay(m.last_top_up_on)}` : "No top-up yet"}</span>
       </span>
     </li>
@@ -170,6 +303,9 @@ export function memberRow(m, photos = {}) {
 }
 
 function shareText(c) {
+  if (isTrip(c)) {
+    return `Join our trip "${c.name}" on SyncHela: ${kes(c.trip.total_minor)} in all, split between us, by ${day(c.ends_on)}. Tap to join and see your share: ${location.origin}/c/${c.code} (or enter the code ${spacedCode(c.code)} under Goals, Challenges).`;
+  }
   return `Join my SyncHela challenge "${c.name}": save ${kes(c.target_minor)} by ${day(c.ends_on)}. Tap to join: ${location.origin}/c/${c.code} (or enter the code ${spacedCode(c.code)} under Goals, Challenges).`;
 }
 
@@ -198,7 +334,7 @@ async function renderOne(outlet, { signal, id }) {
       <a class="card-link" href="#challenges">All challenges</a>
       <section class="card stack challenge-card" aria-labelledby="challenge-title">
         <h2 id="challenge-title" class="card-title">${c.name}</h2>
-        <p class="num goal-figures"><strong>${kes(c.you.amount_minor)}</strong><span class="goal-of"> of ${kes(c.target_minor)}</span></p>
+        <p class="num goal-figures"><strong>${kes(c.you.amount_minor)}</strong><span class="goal-of"> of ${isTrip(c) ? `your ${kes(c.target_minor)} share` : kes(c.target_minor)}</span></p>
         <progress class="insight-progress goal-bar" data-tone="${c.you.pct >= 100 ? "pos" : ""}" max="100" value="${c.you.pct}" aria-label="Your progress">${c.you.pct}%</progress>
         <span class="row-meta">${timeText(c)} · saving in ${c.account_name}</span>
         ${c.ended ? "" : html`
@@ -207,19 +343,27 @@ async function renderOne(outlet, { signal, id }) {
             <button type="button" class="btn btn-soft" data-share>Invite</button>
           </div>`}
       </section>
+      ${isTrip(c) ? tripCard(c) : ""}
       <section class="card" aria-labelledby="board-title">
-        <div class="card-head"><h2 id="board-title" class="card-title">${c.ended ? "Final board" : "Board"}</h2><span class="eyebrow">${people(c.members_count)}</span></div>
-        <ul class="rows">${c.members.map((m) => memberRow(m, photos))}</ul>
+        <div class="card-head"><h2 id="board-title" class="card-title">${isTrip(c) ? "Who's in" : c.ended ? "Final board" : "Board"}</h2><span class="eyebrow">${people(c.members_count)}</span></div>
+        <ul class="rows">${c.members.map((m) => memberRow(m, photos, isTrip(c)))}</ul>
       </section>
-      <p class="field-hint">Counts money in minus money out since each person joined, from messages and statements only. Entries typed in by hand don't count.</p>
+      <p class="field-hint">${isTrip(c) ? "When someone joins or leaves, the shares are worked out again and everyone is told. " : ""}Counts money in minus money out since each person joined, from messages and statements only. Entries typed in by hand don't count.</p>
       <button type="button" class="btn btn-soft btn-block" data-leave>Leave challenge</button>
     </div>
   `);
-  draw({});
+  let photos = {};
+  draw(photos);
+  const redraw = (fresh) => { c = fresh; draw(photos); };
   outlet.addEventListener("click", async (event) => {
     if (event.target.closest?.("[data-share]")) share(c);
+    if (event.target.closest?.("[data-edit-costs]")) openEditCosts(c, redraw);
+    if (event.target.closest?.("[data-shares]")) openShares(c, redraw);
     if (event.target.closest?.("[data-leave]")) {
-      if (!confirm(`Leave ${c.name}? Your place goes, and joining again starts from zero.`)) return;
+      const words = isTrip(c)
+        ? `Leave ${c.name}? The others' shares go up to cover yours, and they'll be told.`
+        : `Leave ${c.name}? Your place goes, and joining again starts from zero.`;
+      if (!confirm(words)) return;
       try {
         await api.post(`/challenges/${encodeURIComponent(c.id)}/leave`);
         showToast(`You left ${c.name}.`);
@@ -231,7 +375,7 @@ async function renderOne(outlet, { signal, id }) {
   });
   if (c.members.some((m) => m.avatar_key)) {
     api.get(`/challenges/${encodeURIComponent(id)}/avatars`, { signal })
-      .then((found) => { if (!signal?.aborted) draw(found.avatars || {}); })
+      .then((found) => { if (!signal?.aborted) { photos = found.avatars || {}; draw(photos); } })
       .catch(() => {}); // letters stay
   }
 }
@@ -265,6 +409,7 @@ export async function render(outlet, { signal, params }) {
         ? notice({ title: "Add an account first", body: "A challenge needs an account SyncHela reads from messages or a statement, such as M-Shwari, Ziidi or a bank." })
         : html`
             <button type="button" class="btn btn-primary btn-block" data-new>${icon("plus")} New challenge</button>
+            <button type="button" class="btn btn-soft btn-block" data-trip>Plan a group trip</button>
             <button type="button" class="btn btn-soft btn-block" data-join>Join with a code</button>`}
       ${pro ? "" : html`<p class="field-hint">${canJoin
         ? "On Free you can join one challenge at a time. Starting your own is part of SyncHela Pro."
@@ -272,11 +417,12 @@ export async function render(outlet, { signal, params }) {
     </div>
   `);
   outlet.addEventListener("click", (event) => {
-    const start = event.target.closest?.("[data-new]");
+    const trip = event.target.closest?.("[data-trip]");
+    const start = event.target.closest?.("[data-new]") || trip;
     if (!start && !event.target.closest?.("[data-join]")) return;
-    if (start && !canCreate) openPlanSheet({ reason: "Starting a challenge is part of SyncHela Pro." });
+    if (start && !canCreate) openPlanSheet({ reason: trip ? "Starting a group trip is part of SyncHela Pro. Joining one is free." : "Starting a challenge is part of SyncHela Pro." });
     else if (!start && !canJoin) openPlanSheet({ reason: "Being in more than one challenge at a time is part of SyncHela Pro." });
-    else (start ? openCreate : openJoin)(accounts);
+    else (trip ? openTrip : start ? openCreate : openJoin)(accounts);
   });
   return undefined;
 }
