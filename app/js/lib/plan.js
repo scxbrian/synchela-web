@@ -32,24 +32,25 @@ export function pricesLine(plan) {
 
 // The Free / Pro split, shown on the plan sheet and in onboarding. Mirrors the API's gates
 // (app/services/plans.py) and the table in docs/api-contract.md.
+// 27 Dec 2026: the split as the server enforces it.
 export const FEATURE_TABLE = [
-  { label: "Manual entries, all wallets, Home & Ledger", free: "✓", pro: "✓" },
-  { label: "SMS auto-capture (M-Pesa, banks, MMFs)", free: "✓", pro: "✓" },
-  { label: "Statement imports", free: "3 / month", pro: "Unlimited" },
-  { label: "Auto-categorisation rules", free: "10", pro: "Unlimited" },
-  { label: "Budgets", free: "3 categories", pro: "Unlimited + alerts" },
-  { label: "Budget builder", free: "Sees all, sets 3", pro: "Sets all" },
-  { label: "Bills & reminders", free: "3 bills", pro: "Unlimited" },
-  { label: "Fuliza & loan fees", free: "This month", pro: "Whole year" },
-  { label: "Savings goals", free: "2 goals", pro: "Unlimited" },
-  { label: "Savings challenges with friends", free: "—", pro: "✓" },
-  { label: "Insights & health scores", free: "This month", pro: "Any period" },
-  { label: "Salary & PAYE calculator", free: "—", pro: "✓" },
+  { label: "SMS capture (M-Pesa, banks, MMFs) and statements", free: "Unlimited", pro: "Unlimited" },
+  { label: "Wallets, Home, Ledger, categories and rules", free: "✓", pro: "✓" },
+  { label: "Bills and subscriptions", free: "Tracked", pro: "+ reminder the day before" },
+  { label: "Salary", free: "Tracking, last 3 paydays", pro: "Every payday, older salaries, growth graph" },
+  { label: "Net pay calculator (PAYE, SHIF, NSSF, Levy)", free: "✓", pro: "✓" },
+  { label: "Budgets", free: "3 + over-budget alert", pro: "Unlimited + 80% warning" },
+  { label: "Savings goals", free: "2", pro: "Unlimited" },
+  { label: "Chama and rent tracking", free: "One", pro: "All of them" },
+  { label: "Savings challenges", free: "Join one at a time", pro: "Start your own, join any" },
+  { label: "Insights", free: "This month and last", pro: "Any period" },
+  { label: "Net worth history", free: "3 months", pro: "Full history" },
+  { label: "Monthly recap", free: "Last month", pro: "Every month" },
+  { label: "Loans and Fuliza", free: "Tracked", pro: "Real yearly rate, fees this year" },
+  { label: "Tax", free: "This year's total", pro: "Line by line, earlier years, export" },
+  { label: "Receipts", free: "Scanning, last price", pro: "Price history, per kg, cheapest shop" },
   { label: "Balance reconciliation", free: "—", pro: "✓" },
-  { label: "Receipt scanning, items and shops", free: "✓", pro: "✓" },
-  { label: "Item price history, per kg, cheapest shop", free: "Last price", pro: "✓" },
-  { label: "Export & backup (your data)", free: "✓", pro: "✓" },
-  { label: "Coming: safe-to-spend, fee-leak alerts, MMF yield, chama splits", free: "—", pro: "✓" },
+  { label: "Export and backup of your data", free: "✓", pro: "✓" },
 ];
 
 export function planState() {

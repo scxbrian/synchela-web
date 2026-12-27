@@ -7,6 +7,7 @@ import { formatKES, parseKES } from "../lib/money.js";
 import { formatDay, formatDaySmart } from "../lib/dates.js";
 import { errorNotice, proLock } from "../components/notice.js";
 import { showToast } from "../components/toast.js";
+import { openPlanSheet } from "../components/plan-sheet.js";
 
 const kes = (minor) => formatKES(minor, { cents: false });
 const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
@@ -30,7 +31,9 @@ const WHY = { late: "It came after the due day.", part: "It looks like part of t
 export function chamasCard(list, kind = "chama") {
   if (!list) return "";
   const rent = kind === "rent";
-  if (!list.pro) {
+  // 27 Dec 2026: Free tracks one chama or rent; older servers (no can_add) locked it all.
+  const canAdd = list.can_add ?? list.pro;
+  if (!list.pro && list.can_add === undefined) {
     return rent
       ? proLock({ title: "Rent", body: "Track rent each month: paid in parts, water and other extras, and a rent rise from the month it starts. Part of Pro.", cta: "See Pro" })
       : proLock({ title: "Chamas", body: "Track what you pay your chama each month: paid on time, late, in parts or missed. Part of Pro.", cta: "See Pro" });
@@ -46,11 +49,14 @@ export function chamasCard(list, kind = "chama") {
                 <span class="row-title">${c.name}</span>
                 <span class="row-meta">${kes(c.amount_minor)} on the ${ordinal(c.day_of_month)}${c.questions ? ` · ${c.questions} to check` : ""}</span>
               </div>
-              <span class="row-meta chama-status" data-tone="${tone}">${text}</span>
+              <span class="row-meta chama-status" data-tone="${c.paused ? "" : tone}">${c.paused ? "Paused on Free" : text}</span>
             </li>`;
           })}</ul>`
         : html`<p class="field-hint">${rent ? "Track rent: paid on time, late or in parts, with water and other extras paid to the same landlord." : "Track a chama: what you pay each month, on time, late, in parts or missed."}</p>`}
-      ${rent && list.chamas.length ? "" : html`<button type="button" class="btn btn-soft btn-block" data-chama-add="${kind}">${rent ? "Track rent" : "Add a chama"}</button>`}
+      ${rent && list.chamas.length ? "" : canAdd
+        ? html`<button type="button" class="btn btn-soft btn-block" data-chama-add="${kind}">${rent ? "Track rent" : "Add a chama"}</button>`
+        : html`<p class="field-hint">Free tracks one chama or rent. Track them all with Pro.</p>
+            <button type="button" class="btn btn-soft btn-block" data-chama-pro>See Pro</button>`}
     </section>`;
 }
 
@@ -61,6 +67,7 @@ export function wireChamasCard(root, onDone) {
     row.addEventListener("click", open);
     row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   });
+  root.querySelector("[data-chama-pro]")?.addEventListener("click", () => openPlanSheet({ reason: "Tracking more than one chama or rent is part of SyncHela Pro." }));
   const add = root.querySelector("[data-chama-add]");
   add?.addEventListener("click", () => openAddChama(onDone, add.dataset.chamaAdd || "chama"));
 }

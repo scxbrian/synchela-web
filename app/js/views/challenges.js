@@ -246,6 +246,9 @@ export async function render(outlet, { signal, params }) {
     return undefined;
   }
   const { challenges = [], accounts = [], pro } = data;
+  // 27 Dec 2026: Free joins one challenge at a time; starting one is Pro. Older servers: Pro only.
+  const canJoin = data.can_join ?? pro;
+  const canCreate = data.can_create ?? pro;
   setHTML(outlet, html`
     <div class="stack stack--gap4">
       <a class="card-link" href="#goals">Goals</a>
@@ -258,18 +261,21 @@ export async function render(outlet, { signal, params }) {
             title: "Save together",
             body: "Set a goal like KES 100,000 by July, share the code, and see who is ahead. The amounts come from messages and statements, so nobody can type their way up.",
           })}
-      ${pro && !accounts.length
+      ${(canJoin || canCreate) && !accounts.length
         ? notice({ title: "Add an account first", body: "A challenge needs an account SyncHela reads from messages or a statement, such as M-Shwari, Ziidi or a bank." })
         : html`
             <button type="button" class="btn btn-primary btn-block" data-new>${icon("plus")} New challenge</button>
             <button type="button" class="btn btn-soft btn-block" data-join>Join with a code</button>`}
-      ${pro ? "" : html`<p class="field-hint">Challenges are part of SyncHela Pro.</p>`}
+      ${pro ? "" : html`<p class="field-hint">${canJoin
+        ? "On Free you can join one challenge at a time. Starting your own is part of SyncHela Pro."
+        : "On Free you can be in one challenge at a time. Join another when this one ends, or go Pro."}</p>`}
     </div>
   `);
   outlet.addEventListener("click", (event) => {
     const start = event.target.closest?.("[data-new]");
     if (!start && !event.target.closest?.("[data-join]")) return;
-    if (!pro) openPlanSheet({ reason: "Challenges are part of SyncHela Pro." });
+    if (start && !canCreate) openPlanSheet({ reason: "Starting a challenge is part of SyncHela Pro." });
+    else if (!start && !canJoin) openPlanSheet({ reason: "Being in more than one challenge at a time is part of SyncHela Pro." });
     else (start ? openCreate : openJoin)(accounts);
   });
   return undefined;

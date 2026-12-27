@@ -62,12 +62,13 @@ test("a challenge's board shows ranks and top-ups, and only photos kept by SyncH
   assert.ok(!page.includes("evil.example"));
 });
 
-test("Free sees what challenges are, with Pro named", async () => {
-  serve({ "/challenges": { challenges: [], accounts: [], pro: false } });
+test("Free can join one challenge; starting one names Pro", async () => {
+  serve({ "/challenges": { challenges: [], accounts: [{ id: "a1", name: "M-Shwari" }], pro: false, can_join: true, can_create: false } });
   const { render } = await import("../app/js/views/challenges.js");
   const outlet = outletFor();
   await render(outlet, { signal: undefined, params: {} });
-  assert.match(outlet.innerHTML, /part of SyncHela Pro/);
+  assert.match(outlet.innerHTML, /join one challenge at a time/);
+  assert.match(outlet.innerHTML, /Starting your own is part of SyncHela Pro/);
 });
 
 test("invites stay closed until launch", async () => {

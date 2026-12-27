@@ -77,6 +77,12 @@ function page(d, year) {
         : ""}
 
       <section class="card">
+        <div class="card-head"><h2 class="card-title">Export for filing</h2></div>
+        <p class="field-hint">A spreadsheet of ${d.year}: each tax, its monthly figure, what it was worked out from, and the rates used. Bring it when you file on iTax.</p>
+        <button type="button" class="btn btn-soft btn-block" data-tax-csv>Save ${d.year} as a spreadsheet (CSV)</button>
+      </section>
+
+      <section class="card">
         <div class="card-head"><h2 class="card-title">Rates used</h2></div>
         <ul class="rows">${(d.rates || []).map((r) => html`<li class="row"><div class="row-main">
           <span class="row-title">${r.label} · since ${formatDay(r.effective_from)}</span>
@@ -84,6 +90,34 @@ function page(d, year) {
       </section>`}
     </div>
   `;
+}
+
+const GROUPS = { pay: "From your pay", spending: "On what you buy", savings: "On savings interest" };
+
+function shillings(minor) {
+  const m = Math.abs(minor);
+  return `${minor < 0 ? "-" : ""}${Math.floor(m / 100)}.${String(m % 100).padStart(2, "0")}`;
+}
+
+function cell(value) {
+  let s = String(value ?? "");
+  // A leading = + @ (or a - that isn't a number) would run as a formula in a spreadsheet.
+  if (/^[=+@]/.test(s) || (/^-/.test(s) && Number.isNaN(Number(s)))) s = `'${s}`;
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** The Tax page's export for filing (Pro, 27 Dec 2026); the phone builds the same file. */
+export function taxCsv(d) {
+  const row = (...cells) => cells.map(cell).join(",");
+  const out = [row("Year", "Group", "Tax", "Amount (KES)", "Monthly (KES)", "Worked out from")];
+  for (const l of d.lines || []) {
+    out.push(row(d.year, GROUPS[l.group] || l.group, l.label, shillings(l.amount_minor),
+      l.monthly_minor == null ? "" : shillings(l.monthly_minor), l.basis || ""));
+  }
+  out.push(row(d.year, "", "Total", shillings(d.total_minor), "", ""), "", row("Rate", "In force since", "Source"));
+  for (const r of d.rates || []) out.push(row(r.label, r.effective_from, r.source || ""));
+  out.push("", row(d.note || ""));
+  return out.join("\n") + "\n";
 }
 
 export async function render(outlet, { signal }, year = thisYear()) {
@@ -100,4 +134,12 @@ export async function render(outlet, { signal }, year = thisYear()) {
   outlet.querySelectorAll("[data-year]").forEach((b) =>
     b.addEventListener("click", () => render(outlet, { signal }, Number(b.dataset.year))));
   outlet.querySelector("[data-see-plans]")?.addEventListener("click", () => openPlanSheet({ reason: "Pay" }));
+  outlet.querySelector("[data-tax-csv]")?.addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([taxCsv(data)], { type: "text/csv" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `SyncHela-tax-${data.year}.csv` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 }
