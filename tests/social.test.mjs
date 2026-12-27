@@ -80,15 +80,15 @@ test("invites stay closed until launch", async () => {
   assert.ok(!outlet.innerHTML.includes("data-share"));
 });
 
-test("a trip shows its costs in order, your part of each, and everyone's share", async () => {
-  const trip = {
-    ...challenge, kind: "trip", mine: true, name: "Mombasa", target_minor: 2000000,
-    trip: { total_minor: 6000000, funded_minor: 1500000, your_share_minor: 2000000, your_weight: 1, your_next_cost: "Airbnb", costs: [
+test("a group plan shows its costs in order, your part of each, and everyone's share", async () => {
+  const plan = {
+    ...challenge, kind: "group", mine: true, name: "Mombasa", target_minor: 2000000,
+    plan: { total_minor: 6000000, funded_minor: 1500000, your_share_minor: 2000000, your_weight: 1, your_next_cost: "Airbnb", costs: [
       { id: "k1", name: "Fuel", amount_minor: 1200000, funded_minor: 1200000, your_part_minor: 400000, your_funded_minor: 400000, state: "done" },
       { id: "k2", name: "Airbnb", amount_minor: 4800000, funded_minor: 300000, your_part_minor: 1600000, your_funded_minor: 300000, state: "part" }] },
     members: [member({ share_minor: 4000000, weight: 2 }), member({ id: "m2", name: "Brian", you: true, share_minor: 2000000 })],
   };
-  serve({ "/challenges/c1": trip });
+  serve({ "/challenges/c1": plan });
   const { render } = await import("../app/js/views/challenges.js");
   const outlet = outletFor();
   await render(outlet, { signal: undefined, params: { id: "c1" } });
@@ -98,10 +98,22 @@ test("a trip shows its costs in order, your part of each, and everyone's share",
   assert.ok(page.indexOf("Fuel") < page.indexOf("Airbnb"));
 });
 
-test("trip costs keep their order and say what's missing", async () => {
+test("plan costs keep their order and say what's missing", async () => {
   const { parseCosts } = await import("../app/js/views/challenges.js");
   assert.deepEqual(parseCosts([{ name: "Fuel", amount: "12,000" }, { name: "", amount: "" }, { name: "Airbnb", amount: "30000" }]),
     [{ name: "Fuel", amount_minor: 1200000 }, { name: "Airbnb", amount_minor: 3000000 }]);
   assert.match(parseCosts([{ name: "Fuel", amount: "" }]).message, /Fuel needs an amount/);
-  assert.match(parseCosts([]).message, /Add what the trip costs/);
+  assert.match(parseCosts([]).message, /Add what it costs/);
+});
+
+test("a short group plan offers its creator hold or call off; on hold it offers a new date", async () => {
+  const { shortCard, timeText } = await import("../app/js/views/challenges.js");
+  const base = { ...challenge, kind: "group", mine: true, days_left: 3, plan: { short_minor: 1200000, costs: [] } };
+  const short = String(shortCard({ ...base, decide: true }));
+  for (const text of ["KES 12,000 short", "3 days to go", "data-hold", "data-call-off"]) assert.ok(short.includes(text), text);
+  const held = String(shortCard({ ...base, frozen: true }));
+  assert.ok(held.includes("On hold") && held.includes("data-new-date") && held.includes("KES 12,000 is still to go"));
+  assert.ok(!String(shortCard({ ...base, frozen: true, mine: false })).includes("data-new-date"));
+  assert.equal(timeText({ ...base, frozen: true }), "On hold, no date for now");
+  assert.equal(timeText({ ...base, disbanded: true, ended: true }), "Called off");
 });
