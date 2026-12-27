@@ -5,6 +5,7 @@ import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
 import { formatDay } from "../lib/dates.js";
 import { errorNotice } from "../components/notice.js";
+import { inCurrency } from "./interest.js";
 import { count, detailHeader, historyCard, PAGE_SIZE, spanOf, stat, wireDetail } from "../components/detail-page.js";
 
 const SUBTYPES = {
@@ -18,10 +19,13 @@ function interestCard(i) {
   return html`
     <section class="card" aria-label="What it earns">
       <div class="card-head"><h3 class="card-title">What it earns</h3></div>
-      <p class="row-meta detail-wrap">About ${formatKES(i.monthly_minor)} a month on average, ${formatKES(i.this_year_minor)} so far this year.</p>
-      ${i.last_on ? html`<p class="row-meta detail-wrap">Last: ${formatKES(i.last_minor)} on ${formatDay(i.last_on.slice(0, 10))}.</p>` : ""}
+      <p class="row-meta detail-wrap">About ${inCurrency(i.monthly_minor, i.currency)} a month on average, ${inCurrency(i.this_year_minor, i.currency)} so far this year.</p>
+      ${i.last_on ? html`<p class="row-meta detail-wrap">Last: ${inCurrency(i.last_minor, i.currency)} on ${formatDay(i.last_on.slice(0, 10))}.</p>` : ""}
+      ${i.rate_pct != null && i.gross_rate_pct != null && i.tax_rate_pct != null
+        ? html`<p class="row-meta detail-wrap">About ${i.rate_pct}% a year after the ${i.tax_rate_pct}% tax, ${i.gross_rate_pct}% before it (the rate funds advertise).</p>`
+        : ""}
       ${i.tax_rate_pct != null && i.tax_this_year_minor > 0
-        ? html`<p class="row-meta detail-wrap">Withholding tax (${i.tax_rate_pct}%) already taken this year: about ${formatKES(i.tax_this_year_minor)}.</p>`
+        ? html`<p class="row-meta detail-wrap">Withholding tax (${i.tax_rate_pct}%) already taken this year: about ${inCurrency(i.tax_this_year_minor, i.currency)}.</p>`
         : ""}
       <p class="field-hint">The rate and the tax are estimates.</p>
     </section>

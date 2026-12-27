@@ -74,6 +74,7 @@ function summaryCard(b, allTime, picked, bars, power) {
   const scope = picked != null ? `in ${periodName(picked)}` : allTime ? "since the first token" : "over the last 12 months";
   return html`
     <section class="card stack" aria-label="${b.name}">
+      ${b.account ? html`<p class="field-hint">Only payments for ${b.account}</p>` : ""}
       <p class="row-meta">${line}</p>
       ${power?.per_unit_minor != null
         ? html`<div class="bill-rate">

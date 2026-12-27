@@ -283,6 +283,7 @@ function headingCard(d) {
         ${e.year_minor > 0 ? html`<li class="row"><span class="row-main"><span class="row-title">Over the last year</span></span><strong class="num" data-tone="pos">${signed(e.year_minor)}</strong></li>` : ""}
         ${e.accounts.filter((a) => a.rate_pct != null).map((a) => html`<li class="row"><span class="row-main"><span class="row-title">${a.name}</span></span><span class="num">${a.rate_pct}% a year</span></li>`)}
       </ul>` : ""}
+      <a class="link" href="#interest">Every rate, before and after tax, beside your loans ›</a>
       ${p ? html`<p class="row-meta wealth-wrap">${p.on
         ? `At ${signed(p.pace_minor)} a month, you'd reach ${kes(p.goal_minor)} by ${monthYear(p.on)}.`
         : `Your net worth went down ${kes(-p.pace_minor)} a month lately. Next milestone: ${kes(p.goal_minor)}.`}</p>` : ""}

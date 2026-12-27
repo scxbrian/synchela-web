@@ -43,6 +43,7 @@ export const routes = {
   invite:     { title: "Invite friends",             load: () => import("./views/invite.js") },
   billing:    { title: "Plan & billing",             load: () => import("./views/billing.js") },
   tax:        { title: "Tax",                        load: () => import("./views/tax.js") },
+  interest:   { title: "Interest",                   load: () => import("./views/interest.js") },
   sources:    { title: "Account records",            load: () => import("./views/sources.js") },
   receipts:   { title: "Receipts",                   load: () => import("./views/receipts.js") },
   receipt:    { title: "Receipt",     bare: true,    load: () => import("./views/receipt-detail.js") },
@@ -95,7 +96,7 @@ function markActive(name) {
     ? "ledger"
     : ["budgets", "bills", "bill", "chama", "loans", "fuel", "goals", "pay", "budget-builder", "wallet", "loan", "challenges", "challenge"].includes(name)
       ? "plan" // Plan's views
-      : name === "insights"
+      : name === "insights" || name === "interest"
         ? "wealth" // the old Insights is Wealth's spending breakdown now
       : name === "settings" || name === "sources" || name === "invite" || name === "phones" || name === "billing"
         ? "account" // the gear opens You at its settings
