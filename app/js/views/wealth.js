@@ -418,6 +418,13 @@ export async function render(outlet, { signal }) {
       ${movedCard(d)}
       ${ownCard(d.groups || [])}
       ${headingCard(d)}
+      <section class="card" aria-labelledby="investing-title">
+        <div class="card-head"><h2 id="investing-title" class="card-title">Investing</h2></div>
+        <ul class="rows">
+          <li><a class="row" href="#funds"><span class="row-main"><span class="row-title">Money market funds you could join</span><span class="row-meta">Latest published yields, before and after tax</span></span></a></li>
+          <li><a class="row" href="#holdings"><span class="row-main"><span class="row-title">Shares, T-bills and bonds</span><span class="row-meta">Type in what you own; see coupons and maturities</span></span></a></li>
+        </ul>
+      </section>
       ${oweCard(d.owe || [])}
       ${healthCard(d)}
       <button type="button" id="holding-add-btn" class="btn btn-soft btn-block">${icon("plus")} Add an investment</button>
