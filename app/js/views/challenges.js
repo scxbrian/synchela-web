@@ -1,6 +1,6 @@
 // Savings challenges (#challenges) and one challenge's board (#challenge/<id>). Join by code with
 // one account, which stays locked in; amounts come from messages and statements only. Pro.
-// Group plans (27 Dec 2026): a plan, a party; costs in the order they get paid for, split between the
+// Group plans (27 Dec 2026): a trip, a party; costs in the order they get paid for, split between the
 // members. Short near its date: its creator puts it on hold or calls it off.
 import { api, isAbort } from "../api/client.js";
 import { formatDay, todayISO } from "../lib/dates.js";
@@ -34,7 +34,7 @@ function challengeRow(c) {
           <span class="num goal-figures"><strong>${kes(c.you.amount_minor)}</strong><span class="goal-of"> of ${isPlan(c) ? `your ${kes(c.target_minor)} share` : kes(c.target_minor)}</span></span>
         </span>
         <progress class="insight-progress goal-bar" data-tone="${c.you.pct >= 100 ? "pos" : ""}" max="100" value="${c.you.pct}" aria-label="${c.name}: ${c.you.pct}%">${c.you.pct}%</progress>
-        <span class="row-meta">${isPlan(c) ? `Group plan · ${people(c.members_count)}` : `Number ${c.you.rank} of ${c.members_count}`} · ${timeText(c)}</span>
+        <span class="row-meta">${isPlan(c) ? `Plan With Me · ${people(c.members_count)}` : `Number ${c.you.rank} of ${c.members_count}`} · ${timeText(c)}</span>
       </a>
     </li>
   `;
@@ -167,7 +167,7 @@ function openCreate(accounts) {
 function openPlan(accounts) {
   const sheet = openSheet("New group plan", html`
     <label class="field"><span>Name</span>
-      <input class="input" name="name" type="text" maxlength="60" placeholder="e.g. Mombasa plan, birthday party" required></label>
+      <input class="input" name="name" type="text" maxlength="60" placeholder="e.g. Mombasa trip, birthday party" required></label>
     <label class="field"><span>Date</span>
       <input class="input" name="ends_on" type="date" min="${todayISO()}" required></label>
     ${costEditor([{ name: "Venue or stay", amount: "" }, { name: "Transport", amount: "" }, { name: "Food and drinks", amount: "" }])}
@@ -176,7 +176,7 @@ function openPlan(accounts) {
   `);
   wireCosts(sheet);
   onSubmit(sheet, async (form) => {
-    if (!form.name.value.trim()) throw new Error("Give it a name, like Mombasa plan or Wanjiku's birthday.");
+    if (!form.name.value.trim()) throw new Error("Give it a name, like Mombasa trip or Wanjiku's birthday.");
     if (!form.ends_on.value || form.ends_on.value <= todayISO()) throw new Error("Pick the date, after today.");
     const costs = parseCosts(readCosts(sheet));
     if (costs instanceof Error) throw costs;
@@ -328,7 +328,7 @@ export function memberRow(m, photos = {}, plan = false) {
 
 function shareText(c) {
   if (isPlan(c)) {
-    return `Join "${c.name}" on SyncHela: ${kes(c.plan.total_minor)} in all, split between us, by ${day(c.ends_on)}. Tap to join and see your share: ${location.origin}/c/${c.code} (or enter the code ${spacedCode(c.code)} under Goals, Challenges).`;
+    return `Join "${c.name}" on SyncHela: ${kes(c.plan.total_minor)} in all, split between us, by ${day(c.ends_on)}. Tap to join and see your share: ${location.origin}/c/${c.code} (or enter the code ${spacedCode(c.code)} under Goals, Plan With Me).`;
   }
   return `Join my SyncHela challenge "${c.name}": save ${kes(c.target_minor)} by ${day(c.ends_on)}. Tap to join: ${location.origin}/c/${c.code} (or enter the code ${spacedCode(c.code)} under Goals, Challenges).`;
 }
@@ -423,7 +423,31 @@ async function renderOne(outlet, { signal, id }) {
   }
 }
 
-export async function render(outlet, { signal, params }) {
+/** Plan With Me (#plans, 27 Dec 2026): group plans on their own page under Goals, apart from
+ * challenges: a commitment, not a race. Joining one is free; starting one is Pro. */
+export function plansPage(plans, accounts, pro) {
+  return html`
+    <div class="stack stack--gap4">
+      <a class="card-link" href="#goals">Goals</a>
+      ${plans.length
+        ? html`<section class="card" aria-labelledby="plans-title">
+            <div class="card-head"><h2 id="plans-title" class="card-title">Your plans</h2></div>
+            <ul class="rows goals">${plans.map(challengeRow)}</ul>
+          </section>`
+        : notice({
+            title: "Plan with friends",
+            body: "Plan a trip, a party or anything else together. List what it costs, in the order it gets paid for, and SyncHela splits it: everyone sees their share and which cost their money goes to next.",
+          })}
+      ${!accounts.length
+        ? notice({ title: "Add an account first", body: "A plan needs an account SyncHela reads from messages or a statement, such as M-Shwari, Ziidi or a bank." })
+        : html`
+            <button type="button" class="btn btn-primary btn-block" data-plan>${icon("plus")} Start a plan</button>
+            <button type="button" class="btn btn-soft btn-block" data-join>Join with a code</button>`}
+      ${pro ? "" : html`<p class="field-hint">Joining a plan is free. Starting one is part of SyncHela Pro.</p>`}
+    </div>`;
+}
+
+export async function render(outlet, { signal, params, plans: plansOnly = false }) {
   if (params?.id) return renderOne(outlet, { signal, id: params.id });
   let data;
   try {
@@ -432,10 +456,21 @@ export async function render(outlet, { signal, params }) {
     if (!isAbort(error)) setHTML(outlet, errorNotice(error));
     return undefined;
   }
-  const { challenges = [], accounts = [], pro } = data;
+  const { accounts = [], pro } = data;
+  const challenges = (data.challenges || []).filter((c) => !isPlan(c));
   // 27 Dec 2026: Free joins one challenge at a time; starting one is Pro. Older servers: Pro only.
   const canJoin = data.can_join ?? pro;
   const canCreate = data.can_create ?? pro;
+  if (plansOnly) {
+    setHTML(outlet, plansPage((data.challenges || []).filter(isPlan), accounts, pro));
+    outlet.addEventListener("click", (event) => {
+      if (event.target.closest?.("[data-plan]")) {
+        if (!canCreate) openPlanSheet({ reason: "Starting a plan is part of SyncHela Pro. Joining one is free." });
+        else openPlan(accounts);
+      } else if (event.target.closest?.("[data-join]")) openJoin(accounts);
+    });
+    return undefined;
+  }
   setHTML(outlet, html`
     <div class="stack stack--gap4">
       <a class="card-link" href="#goals">Goals</a>
@@ -452,7 +487,6 @@ export async function render(outlet, { signal, params }) {
         ? notice({ title: "Add an account first", body: "A challenge needs an account SyncHela reads from messages or a statement, such as M-Shwari, Ziidi or a bank." })
         : html`
             <button type="button" class="btn btn-primary btn-block" data-new>${icon("plus")} New challenge</button>
-            <button type="button" class="btn btn-soft btn-block" data-plan>Plan something together</button>
             <button type="button" class="btn btn-soft btn-block" data-join>Join with a code</button>`}
       ${pro ? "" : html`<p class="field-hint">${canJoin
         ? "On Free you can join one challenge at a time. Starting your own is part of SyncHela Pro."
@@ -460,12 +494,11 @@ export async function render(outlet, { signal, params }) {
     </div>
   `);
   outlet.addEventListener("click", (event) => {
-    const plan = event.target.closest?.("[data-plan]");
-    const start = event.target.closest?.("[data-new]") || plan;
+    const start = event.target.closest?.("[data-new]");
     if (!start && !event.target.closest?.("[data-join]")) return;
-    if (start && !canCreate) openPlanSheet({ reason: plan ? "Starting a group plan is part of SyncHela Pro. Joining one is free." : "Starting a challenge is part of SyncHela Pro." });
+    if (start && !canCreate) openPlanSheet({ reason: "Starting a challenge is part of SyncHela Pro." });
     else if (!start && !canJoin) openPlanSheet({ reason: "Being in more than one challenge at a time is part of SyncHela Pro." });
-    else (plan ? openPlan : start ? openCreate : openJoin)(accounts);
+    else (start ? openCreate : openJoin)(accounts);
   });
   return undefined;
 }

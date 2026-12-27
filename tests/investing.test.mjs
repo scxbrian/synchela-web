@@ -33,3 +33,11 @@ test("the holdings form says what's missing", () => {
   assert.deepEqual(bodyFrom({ kind: "stock", name: "Safaricom", quantity: "1,000", price: "25.50" }),
     { kind: "stock", name: "Safaricom", quantity: 1000, price_minor: 2550 });
 });
+
+test("Plan With Me has its own page: start a plan, join with a code, joining is free", async () => {
+  const { plansPage } = await import("../app/js/views/challenges.js");
+  const html = String(plansPage([], [{ id: "a", name: "M-Shwari" }], false));
+  assert.ok(html.includes("Start a plan") && html.includes("data-join") && html.includes("Joining a plan is free"));
+  assert.ok(!html.includes("New challenge"));
+  assert.ok(String(plansPage([], [], true)).includes("A plan needs an account"));
+});

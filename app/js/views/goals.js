@@ -259,6 +259,14 @@ export async function render(outlet, { signal }) {
           </span>
           ${icon("chevron-right")}
         </a>
+        <a class="card bills-nudge" href="#plans">
+          <span class="tile tile--circle" data-cat-tone="green">${icon("user")}</span>
+          <span class="row-main">
+            <span class="row-title">Plan With Me</span>
+            <span class="row-meta">A trip, a party: split the costs and save for your share</span>
+          </span>
+          ${icon("chevron-right")}
+        </a>
         ${usage.unlimited ? "" : html`<p class="field-hint">${usage.used ?? goals.length} of ${usage.limit ?? 2} free goals. Pro keeps any number.</p>`}
       </div>
     `,
