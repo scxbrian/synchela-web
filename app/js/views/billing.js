@@ -1,11 +1,12 @@
 // Billing (#billing, 1.0.54): your plan, when it renews or ends, what Pro gives, changing plan,
-// and every payment with a receipt. Payments aren't live yet: the plan sheet's checkout is the
-// server's test stub, and real M-Pesa and card payments (Paystack) come later. Nothing here
-// charges anyone.
+// and every payment with a receipt. Paystack's card page sends people back here with
+// ?payment=<id> (29 Dec 2026): the page asks the server to check it with Paystack first, so
+// the plan shown is already up to date. Nothing here charges anyone.
 import { api, isAbort } from "../api/client.js";
 import { html, setHTML } from "../lib/dom.js";
 import { formatKES } from "../lib/money.js";
 import { errorNotice } from "../components/notice.js";
+import { showToast } from "../components/toast.js";
 import { featureTable } from "../components/plan-sheet.js";
 import { PLAN_LABELS, planSummaryLine, refreshPlan } from "../lib/plan.js";
 
@@ -50,8 +51,33 @@ function receipt(p, who) {
   w.focus();
 }
 
+// Back from Paystack's card page: settle the payment before drawing, then tidy the address.
+async function checkReturn() {
+  const url = new URL(window.location.href);
+  const id = url.searchParams.get("payment");
+  if (!id) return;
+  url.searchParams.delete("payment");
+  url.searchParams.delete("reference");
+  url.searchParams.delete("trxref");
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  try {
+    const res = await api.post(`/billing/payments/${encodeURIComponent(id)}/check`, {});
+    if (res.status === "paid") {
+      await refreshPlan();
+      showToast("Welcome to SyncHela Pro.");
+    } else if (res.status === "failed") {
+      showToast("The card payment didn't go through. You have not been charged.");
+    } else {
+      showToast("We're still waiting for the card payment. Pro turns on by itself when it's confirmed.");
+    }
+  } catch {
+    // the page below still shows the plan as the server has it
+  }
+}
+
 export async function render(outlet, { signal }) {
   let plan, payments, me;
+  await checkReturn();
   try {
     [plan, { payments }, me] = await Promise.all([
       api.get("/billing/plan", { signal }),

@@ -1,9 +1,11 @@
-// The plan sheet: Free vs Pro, the three prices, and a stubbed M-Pesa checkout.
+// The plan sheet: Free vs Pro, the three prices, and checkout.
 //
-// Payments are web-only (no app-store billing) and not live yet: POST /billing/checkout
-// records a pending payment. While the server runs the billing stub, a "Confirm test
-// payment" step activates Pro with no money moving. When a real provider is wired, this is
-// the only file whose checkout step changes.
+// Payments are web-only (no app-store billing). With Paystack on the server (29 Dec 2026),
+// POST /billing/checkout sends an M-Pesa prompt to the number given, and the sheet waits,
+// asking the server every few seconds whether it went through (the server asks Paystack, so
+// the browser's word never counts). "Pay by card" goes to Paystack's card page and comes back
+// to #billing. Without Paystack the server answers with its test stub: a "Confirm test
+// payment" step activates Pro with no money moving.
 import { api } from "../api/client.js";
 import { html, setHTML } from "../lib/dom.js";
 import { FEATURE_TABLE, PLAN_LABELS, offerNote, planState, planSummaryLine, priceLabel, refreshPlan } from "../lib/plan.js";
@@ -58,7 +60,9 @@ export function openPlanSheet({ reason = "" } = {}) {
   const plan = planState();
   const prices = plan?.prices?.length ? plan.prices : FALLBACK_PRICES;
   let selected = "yearly";
-  let stage = "choose"; // choose → pay → done
+  let stage = "choose"; // choose → pay (stub) | wait (M-Pesa prompt) → done
+  let waitTimer = null;
+  let waitNote = "";
   let payment = null;
   let stubActive = false;
 
@@ -111,8 +115,19 @@ export function openPlanSheet({ reason = "" } = {}) {
                 <button type="submit" class="btn btn-primary btn-block">
                   Get ${meta.name} · ${price ? priceLabel(price) : ""}
                 </button>
+                <button type="button" id="plan-card-btn" class="btn btn-soft btn-block">Pay by card instead</button>
               </form>
-              <p class="plan-fine">Pay on the web with M-Pesa. Cancel anytime: Weekly and Yearly simply stop when they run out. Your data stays yours on every plan.</p>
+              <p class="plan-fine">Pay with M-Pesa or a card, through Paystack. Nothing renews by itself: each plan simply stops when it runs out. Your data stays yours on every plan.</p>
+            `
+          : stage === "wait"
+          ? html`
+              <div class="plan-pending stack">
+                <p><strong>${meta.name} · ${price ? priceLabel(price) : ""}</strong></p>
+                <p class="notice-body">${waitNote || "Check your phone and enter your M-Pesa PIN to pay."}</p>
+                <p class="row-meta">Waiting for M-Pesa… this page updates by itself.</p>
+                <p id="plan-err" class="form-error" role="alert" hidden></p>
+                <button type="button" id="plan-back-btn" class="btn btn-soft btn-block">Didn't get the prompt? Try again</button>
+              </div>
             `
           : html`
               <div class="plan-pending stack">
@@ -132,7 +147,10 @@ export function openPlanSheet({ reason = "" } = {}) {
       </div>
     `);
 
-    sheet.querySelector("[data-close]")?.addEventListener("click", () => sheet.close());
+    sheet.querySelector("[data-close]")?.addEventListener("click", () => {
+      stopWaiting();
+      sheet.close();
+    });
     sheet.querySelectorAll(".plan-price").forEach((btn) =>
       btn.addEventListener("click", () => {
         selected = btn.dataset.plan;
@@ -154,6 +172,14 @@ export function openPlanSheet({ reason = "" } = {}) {
       try {
         const res = await api.post("/billing/checkout", { plan: selected, ...(raw ? { phone: raw } : {}) });
         payment = res.payment;
+        if (res.provider === "paystack") {
+          if (res.payment?.status === "paid") return finish();
+          waitNote = res.message || "";
+          stage = "wait";
+          draw();
+          startWaiting();
+          return;
+        }
         stubActive = Boolean(res.stub);
         stage = "pay";
         draw();
@@ -161,6 +187,21 @@ export function openPlanSheet({ reason = "" } = {}) {
         fail(ex);
         btn.disabled = false;
       }
+    });
+
+    sheet.querySelector("#plan-card-btn")?.addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      try {
+        const res = await api.post("/billing/checkout", { plan: selected, method: "card" });
+        if (res.url) {
+          window.location.assign(res.url); // Paystack's card page; it comes back to #billing
+          return;
+        }
+        fail({ message: "Card payments aren't available yet. Please use M-Pesa." });
+      } catch (ex) {
+        fail(ex);
+      }
+      e.target.disabled = false;
     });
 
     sheet.querySelector("#plan-confirm-btn")?.addEventListener("click", async (e) => {
@@ -179,9 +220,56 @@ export function openPlanSheet({ reason = "" } = {}) {
     });
 
     sheet.querySelector("#plan-back-btn")?.addEventListener("click", () => {
+      stopWaiting();
       stage = "choose";
       draw();
     });
+  }
+
+  async function finish() {
+    stopWaiting();
+    await refreshPlan();
+    stage = "done";
+    showToast("Welcome to SyncHela Pro.");
+    window.dispatchEvent(new HashChangeEvent("hashchange")); // redraw the current screen unlocked
+    draw();
+  }
+
+  function stopWaiting() {
+    if (waitTimer) clearInterval(waitTimer);
+    waitTimer = null;
+  }
+
+  // Asks every 4 s for up to 3 minutes; M-Pesa prompts time out well before that.
+  function startWaiting() {
+    stopWaiting();
+    let tries = 0;
+    waitTimer = setInterval(async () => {
+      if (!sheet.open || stage !== "wait") return stopWaiting();
+      tries += 1;
+      try {
+        const res = await api.post(`/billing/payments/${encodeURIComponent(payment.id)}/check`, {});
+        if (res.status === "paid") return finish();
+        if (res.status === "failed") {
+          stopWaiting();
+          stage = "choose";
+          draw();
+          const err = sheet.querySelector("#plan-err");
+          if (err) {
+            err.textContent = "M-Pesa didn't go through (cancelled, wrong PIN or not enough balance). You have not been charged. Try again.";
+            err.hidden = false;
+          }
+          return;
+        }
+      } catch {
+        // a blip: ask again next time
+      }
+      if (tries >= 45) {
+        stopWaiting();
+        waitNote = "We haven't heard back from M-Pesa yet. If you paid, Pro turns on by itself within a few minutes.";
+        draw();
+      }
+    }, 4000);
   }
 
   draw();
